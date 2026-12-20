@@ -1,0 +1,196 @@
+const extOf = p => (p.split('.').pop() || '').toLowerCase();
+const dirOf = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+
+function decodeName(bytes, utf8Flag) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch (e) { try { return new TextDecoder('gb18030').decode(bytes); } catch (e2) { return new TextDecoder('utf-8').decode(bytes); } }
+}
+
+/* 读 ZIP 中央目录，返回 Map<路径, {method, data, usize}> */
+async function readZip(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const u16 = o => dv.getUint16(o, true), u32 = o => dv.getUint32(o, true);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) { if (u32(i) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error('不是有效的 ZIP 文件');
+  let count = u16(eocd + 10), cdOff = u32(eocd + 16);
+  if (count === 0xffff || cdOff === 0xffffffff) {            // ZIP64
+    const loc = eocd - 20;
+    if (loc >= 0 && u32(loc) === 0x07064b50) {
+      const z64 = Number(dv.getBigUint64(loc + 8, true));
+      if (u32(z64) === 0x06064b50) { count = Number(dv.getBigUint64(z64 + 32, true)); cdOff = Number(dv.getBigUint64(z64 + 48, true)); }
+    }
+  }
+  const files = new Map();
+  let p = cdOff;
+  for (let n = 0; n < count && p + 46 <= buf.length; n++) {
+    if (u32(p) !== 0x02014b50) break;
+    const flags = u16(p + 8), method = u16(p + 10);
+    let csize = u32(p + 20), usize = u32(p + 24), lho = u32(p + 42);
+    const nlen = u16(p + 28), elen = u16(p + 30), clen = u16(p + 32);
+    const name = decodeName(buf.subarray(p + 46, p + 46 + nlen), flags & 0x800).replace(/\\/g, '/');
+    if (csize === 0xffffffff || usize === 0xffffffff || lho === 0xffffffff) {
+      let e = p + 46 + nlen; const end = e + elen;
+      while (e + 4 <= end) {
+        const id = u16(e), sz = u16(e + 2);
+        if (id === 1) {
+          let q = e + 4;
+          if (usize === 0xffffffff) { usize = Number(dv.getBigUint64(q, true)); q += 8; }
+          if (csize === 0xffffffff) { csize = Number(dv.getBigUint64(q, true)); q += 8; }
+          if (lho === 0xffffffff) { lho = Number(dv.getBigUint64(q, true)); q += 8; }
+        }
+        e += 4 + sz;
+      }
+    }
+    p += 46 + nlen + elen + clen;
+    if (name.endsWith('/') || name.includes('__MACOSX/') || name.split('/').pop().startsWith('._')) continue;
+    if (flags & 1) throw new Error('不支持加密的 ZIP');
+    if (method !== 0 && method !== 8) continue;
+    if (lho + 30 > buf.length) continue;
+    const start = lho + 30 + u16(lho + 26) + u16(lho + 28);
+    files.set(name, { method, data: buf.subarray(start, Math.min(buf.length, start + csize)), usize });
+  }
+  return files;
+}
+
+function inflate(entry) {
+  if (entry.method === 0) return Promise.resolve(new Blob([entry.data]));
+  const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Response(stream).blob();
+}
+
+function findEntry(names) {
+  const lower = names.map(n => [n.toLowerCase(), n]);
+  const exact = lower.find(([l]) => l === 'index.html');
+  if (exact) return exact[1];
+  const nested = lower.filter(([l]) => /(^|\/)index\.html?$/.test(l)).sort((a, b) => a[1].split('/').length - b[1].split('/').length)[0];
+  if (nested) return nested[1];
+  const any = lower.find(([l]) => /\.html?$/.test(l));
+  return any ? any[1] : null;
+}
+
+/* 把 ZIP 变成可运行的站点：{ url, urls, entry, page, pages, resolve }；entryName 可指定要打开的包内页面 */
+async function buildSite(blob, entryName) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持 DecompressionStream，无法解包');
+  const files = await readZip(blob);
+  const entry = entryName && files.has(entryName) ? entryName : findEntry([...files.keys()]);
+  if (!entry) throw new Error('包里没有 index.html');
+
+  const blobs = new Map();
+  await Promise.all([...files].map(async ([name, e]) => { blobs.set(name, await inflate(e)); }));
+
+  const urls = new Map();
+  const lowerMap = new Map([...blobs.keys()].map(n => [n.toLowerCase(), n]));
+  const lookup = path => urls.get(path) || urls.get(lowerMap.get(path.toLowerCase())) || null;
+
+  const resolveRef = (base, ref) => {
+    if (!ref) return null;
+    const s = ref.trim();
+    if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(s)) return null;      // 绝对地址 / 协议相对 / 页内锚点都不动
+    const m = s.match(/^([^?#]*)([?#].*)?$/);
+    let p = m[1]; const tail = m[2] || '';
+    if (!p) return null;
+    try { p = decodeURIComponent(p); } catch (e) { /* 保留原样 */ }
+    if (p.startsWith('/')) p = p.slice(1); else p = base + p;
+    const parts = [];
+    for (const seg of p.split('/')) { if (!seg || seg === '.') continue; if (seg === '..') parts.pop(); else parts.push(seg); }
+    return { path: parts.join('/'), tail };
+  };
+  const rewriteCss = (css, base) => {
+    css = css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (m, q, ref) => {
+      const r = resolveRef(base, ref); if (!r) return m;
+      const u = lookup(r.path); return u ? `url("${u}${r.tail}")` : m;
+    });
+    return css.replace(/@import\s+(['"])([^'"]+)\1/gi, (m, q, ref) => {
+      const r = resolveRef(base, ref); if (!r) return m;
+      const u = lookup(r.path); return u ? `@import "${u}${r.tail}"` : m;
+    });
+  };
+  const rewriteJs = (js, base) => {
+    const rep = (m, pre, q, ref, post) => {                         // 只有 4 个捕获组的正则才会给出 post，否则第 5 个参数是偏移量
+      const r = resolveRef(base, ref); if (!r) return m;
+      const u = lookup(r.path); return u ? pre + q + u + r.tail + q + (typeof post === 'string' ? post : '') : m;
+    };
+    /* 引号里只要不是绝对地址就尝试解析；包里有这个文件才替换，所以 from 'react' 这类不会被动到 */
+    js = js.replace(/(\bfrom\s*)(['"])([^'"]+)\2/g, rep);
+    js = js.replace(/(\bimport\s*)(['"])([^'"]+)\2/g, rep);
+    js = js.replace(/(\bimport\s*\(\s*)(['"])([^'"]+)\2(\s*\))/g, rep);
+    js = js.replace(/(\bfetch\s*\(\s*)(['"])([^'"]+)\2/g, rep);
+    js = js.replace(/(\bnew\s+Worker\s*\(\s*)(['"])([^'"]+)\2/g, rep);
+    js = js.replace(/(\bnew\s+URL\s*\(\s*)(['"])([^'"]+)\2(\s*,\s*import\.meta\.url\s*\))/g, rep);
+    js = js.replace(/(\.open\s*\(\s*['"][A-Za-z]+['"]\s*,\s*)(['"])([^'"]+)\2/g, rep);
+    js = js.replace(/(\.src\s*=\s*)(['"])([^'"]+)\2/g, rep);
+    js = js.replace(/(\bsetAttribute\s*\(\s*['"](?:src|href)['"]\s*,\s*)(['"])([^'"]+)\2/g, rep);
+    return js;
+  };
+
+  /* 先给所有文件发 blob URL；CSS / JS 改写后重新发一次 */
+  for (const [name, b] of blobs) urls.set(name, URL.createObjectURL(new Blob([b], { type: mimeOf(name) })));
+  for (const [name, b] of blobs) {
+    const ext = extOf(name);
+    if (ext !== 'css' && ext !== 'js' && ext !== 'mjs') continue;
+    const text = await b.text();
+    const out = ext === 'css' ? rewriteCss(text, dirOf(name)) : rewriteJs(text, dirOf(name));
+    if (out !== text) { URL.revokeObjectURL(urls.get(name)); urls.set(name, URL.createObjectURL(new Blob([out], { type: mimeOf(name) }))); }
+  }
+
+  /* 每个 HTML 页面都改写一遍（用 DOMParser 改引用，再用 outerHTML 序列化）。
+     页面之间的链接保持相对路径：blob 文档里相对地址无法解析，所以由运行器在点击时接管（见 80-ui.js） */
+  const pages = new Map();
+  for (const [name, b] of blobs) { const ext = extOf(name); if (ext === 'html' || ext === 'htm') pages.set(name, new DOMParser().parseFromString(await b.text(), 'text/html')); }
+  const isPage = path => { const real = urls.has(path) ? path : lowerMap.get(path.toLowerCase()); return !!real && pages.has(real); };
+  for (const [name, doc] of pages) {
+    const root = dirOf(name);
+    doc.querySelectorAll('base').forEach(e => e.remove());
+    doc.querySelectorAll('*').forEach(el => {
+      for (const a of ['src', 'href', 'poster', 'data', 'action']) {
+        if (!el.hasAttribute(a)) continue;
+        const r = resolveRef(root, el.getAttribute(a)); if (!r || isPage(r.path)) continue;
+        const u = lookup(r.path); if (u) el.setAttribute(a, u + r.tail);
+      }
+      if (el.hasAttribute('srcset')) {
+        const next = el.getAttribute('srcset').split(',').map(part => {
+          const m = part.trim().match(/^(\S+)(\s+.*)?$/); if (!m) return part;
+          const r = resolveRef(root, m[1]); const u = r && !isPage(r.path) && lookup(r.path);
+          return u ? u + r.tail + (m[2] || '') : part;
+        }).join(', ');
+        el.setAttribute('srcset', next);
+      }
+      if (el.hasAttribute('style')) el.setAttribute('style', rewriteCss(el.getAttribute('style'), root));
+      if (el.tagName === 'STYLE') el.textContent = rewriteCss(el.textContent, root);
+      if (el.tagName === 'SCRIPT' && !el.hasAttribute('src')) el.textContent = rewriteJs(el.textContent, root);
+    });
+    const final = URL.createObjectURL(new Blob(['<!doctype html>\n' + doc.documentElement.outerHTML], { type: MIME.html }));
+    URL.revokeObjectURL(urls.get(name));                           // 原始 HTML 的 blob URL 不再需要
+    urls.set(name, final);
+  }
+  return {
+    url: urls.get(entry), urls: [...urls.values()], entry: entry.slice(dirOf(entry).length), count: files.size,
+    page: entry, pages: [...pages.keys()], resolve: ref => resolveRef(dirOf(entry), ref),
+  };
+}
+
+/* =========================================================
+   30 · 内置示例程序（每个都是一份完整的单文件网页，点卡即运行）
+   ========================================================= */
+const DEMO_FONTS = '<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">';
+const DEMO_CSS = `
+:root{--paper:#F4F1EA;--ink:#1C2A23;--ink2:#55625A;--line:rgba(28,42,35,.14);--acc:#2F6BFF}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:14px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:baseline;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+header b{font:700 22px/1 "Barlow Condensed","Noto Sans SC",sans-serif;letter-spacing:.06em}
+header span{color:var(--ink2);font-size:12px}
+main{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.panel{position:absolute;left:14px;right:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 14px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px}
+label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2)}
+input[type=range]{accent-color:var(--acc);width:130px}
+button{font:inherit;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:999px;padding:6px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+output{font:700 18px/1 "Barlow Condensed",sans-serif;min-width:2.2em}
+.read{margin-left:auto;font-size:12px;color:var(--ink2)}
+.read b{font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--ink);margin:0 3px}
+`;
+const demoDoc = (title, accent, body, js, css = '') =>
