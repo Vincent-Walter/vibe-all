@@ -1,0 +1,235 @@
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.font = `500 25px ${FONT_CN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('沿虚线撕开  →', cx, TEAR + 35);
+  /* 标志 */
+  g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `700 124px ${FONT_EN}`; setLS(g, 2); g.fillText('VIBE', 50, 300);
+  g.font = `600 30px ${FONT_EN}`; g.textAlign = 'right'; setLS(g, 6); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(pack.en, W - 52, 300);
+  g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `700 36px ${FONT_CN}`; setLS(g, 0); g.fillText('作品集卡包', 52, 1098);
+  g.textAlign = 'right'; g.font = `600 34px ${FONT_EN}`; setLS(g, 2); g.fillText(count + ' 张', W - 52, 1098); setLS(g, 0);
+  /* 上下封边 */
+  for (const [y0, y1] of [[0, CR], [H - CR, H]]) {
+    g.fillStyle = mixHex(col, '#000000', 0.22); g.fillRect(0, y0, W, y1 - y0);
+    for (let x = 0; x < W; x += 10) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x, y0, 5, y1 - y0); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 5, y0, 5, y1 - y0); }
+    const yl = y0 === 0 ? y1 : y0;
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, yl - 2, W, 4); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(0, yl + (y0 === 0 ? 2 : -3), W, 1);
+  }
+  /* 锯齿边 */
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+  for (let x = 0; x < W; x += 20) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 10, 17); g.lineTo(x + 20, 0); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(x, H); g.lineTo(x + 10, H - 17); g.lineTo(x + 20, H); g.closePath(); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+/* ---------- 卡包星标的表情 ---------- */
+function drawFace() {
+  const c = newCanvas(256, 256), g = c.getContext('2d');
+  g.strokeStyle = '#1C2A23'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 11;
+  for (const s of [-1, 1]) { g.beginPath(); g.arc(128 + s * 42, 134, 17, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+  g.lineWidth = 9; g.beginPath(); g.arc(128, 150, 15, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+  return c;
+}
+/* ---------- 柔和阴影 ---------- */
+function drawShadow() {
+  const c = newCanvas(128, 128), g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(20,30,24,.5)'); gr.addColorStop(0.55, 'rgba(20,30,24,.2)'); gr.addColorStop(1, 'rgba(20,30,24,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  if ('filter' in g) { g.filter = 'blur(12px)'; rr(g, 28, 28, 72, 72, 14); g.fillStyle = 'rgba(20,30,24,.42)'; g.fill(); g.filter = 'none'; }
+  return c;
+}
+
+/* =========================================================
+   60 · 3D 场景（Three.js r160）
+   ========================================================= */
+const PW = 2.3, PH = 3.5, TEAR_V = 0.90;          // 卡包尺寸、撕线位置（uv.y）
+const CW = 1.5, CH = 2.15;                         // 卡片尺寸
+const CAM_Z = 11, FOV = 35;
+const TEAR_Y = (TEAR_V - 0.5) * PH;
+const N_CONF = 300;
+
+let THREE = null;
+async function loadThree() {
+  const urls = [
+    'https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js',
+  ];
+  let err = null;
+  for (const u of urls) { try { THREE = await import(u); return; } catch (e) { err = e; } }
+  throw err || new Error('three.js 加载失败');
+}
+
+/* 阻尼弹簧：所有卡片运动都走它 */
+class Spring {
+  constructor(x = 0, k = 120, c = 17) { this.x = x; this.v = 0; this.t = x; this.k = k; this.c = c; }
+  step(dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+    for (let i = 0; i < n; i++) { this.v += (-this.k * (this.x - this.t) - this.c * this.v) * h; this.x += this.v * h; }
+  }
+  snap(x) { this.x = this.t = x; this.v = 0; }
+}
+
+const GLSL = `
+vec3 spectrum(float t){ return 0.5 + 0.5*cos(6.28318*(t + vec3(0.0, 0.33, 0.67))); }
+float hash21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.0-2.0*f);
+  return mix(mix(hash21(i), hash21(i+vec2(1.0,0.0)), u.x), mix(hash21(i+vec2(0.0,1.0)), hash21(i+vec2(1.0,1.0)), u.x), u.y); }
+float fbm(vec2 p){ float a = 0.5, s = 0.0; for(int i=0;i<4;i++){ s += a*vnoise(p); p = p*2.03 + vec2(17.1, 9.2); a *= 0.5; } return s; }
+`;
+
+const G = {
+  renderer: null, scene: null, camera: null, ray: null, cardGeo: null, shadowGeo: null, shadowTex: null,
+  time: { value: 0 }, tilt: { value: null }, bg: null, pack: null, fan: null, cards: [], conf: null,
+};
+
+/* ---------- 卡包几何 ---------- */
+function packBulge(u, v) {
+  const eu = Math.sin(Math.PI * u), ev = Math.sin(Math.PI * clamp((v - 0.07) / 0.86));
+  return 0.22 * Math.pow(Math.max(eu, 0), 0.7) * Math.pow(Math.max(ev, 0), 0.7);
+}
+function packGrid(rows, zigRow, NX) {
+  const pos = [], uv = [], idx = [], w = NX + 1;
+  rows.forEach((v0, r) => {
+    for (let j = 0; j <= NX; j++) {
+      const u = j / NX, v = v0 + (r === zigRow ? (j % 2 ? 1 : -1) * 0.0055 : 0);
+      pos.push((u - 0.5) * PW, (v - 0.5) * PH, packBulge(u, v)); uv.push(u, v);
+    }
+  });
+  for (let r = 0; r < rows.length - 1; r++) for (let j = 0; j < NX; j++) { const a = r * w + j, b = a + 1, c = a + w, d = c + 1; idx.push(a, b, d, a, d, c); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+function flapGeom(NF) {
+  const pos = [], idx = [], w = NF + 1;
+  for (let r = 0; r < 2; r++) for (let j = 0; j <= NF; j++) pos.push(j / NF, r === 0 ? TEAR_V + (j % 2 ? 1 : -1) * 0.0055 : 1, 0);
+  for (let j = 0; j < NF; j++) { const a = j, b = j + 1, c = w + j, d = c + 1; idx.push(a, b, d, a, d, c); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/* ---------- 卡包着色器：箔面彩虹 + 四角星浮雕 ---------- */
+const PACK_VS = `
+varying vec2 vUv; varying vec3 vN; varying vec3 vView;
+void main(){
+  vUv = uv;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vN = normalMatrix * normal; vView = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}`;
+const PACK_FS = `
+uniform sampler2D map; uniform sampler2D uFace;
+uniform float uTime, uGlow, uHint, uPivot; uniform vec2 uTilt;
+varying vec2 vUv; varying vec3 vN; varying vec3 vView;
+${GLSL}
+void main(){
+  #ifdef STRIP
+    if (vUv.x < uPivot) discard;
+  #endif
+  vec4 tex = texture2D(map, vUv);
+  if (tex.a < 0.5) discard;
+  vec3 col = tex.rgb;
+  vec3 N = normalize(vN), V = normalize(vView);
+  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.0);
+  /* 箔面：细碎褒皱让彩虹带不那么平 */
+  float cr = fbm(vUv*vec2(7.0, 15.0) + vec2(0.0, uTilt.y*0.4));
+  float band = vUv.x*0.7 + vUv.y*1.9 + uTilt.x*0.55 + uTilt.y*0.35 + sin(vUv.y*9.0)*0.04 + (cr - 0.5)*0.22;
+  col += spectrum(band) * (0.035 + 0.16*fres + 0.05*length(uTilt));
+  col *= 0.965 + 0.07*cr;
+  col += 0.03 * sin(vUv.x*46.0 + sin(vUv.y*7.0)*2.0) * (0.3 + 0.7*fres);
+  /* 主光从左上来：鼓起的包面左上一块柔和高光，右下略暗 */
+  vec3 L = normalize(vec3(-0.42, 0.58, 0.70));
+  col *= 0.84 + 0.26*dot(N, L);
+  col += pow(max(dot(N, normalize(L + V)), 0.0), 26.0) * 0.26;
+  /* 四角星：超椭圆隐式曲线，中心在贴图 (400,640)，半径 150px */
+  vec2 q = (vUv - vec2(0.5, 0.4737)) * vec2(0.6579, 1.0);
+  const float R = 0.1234; const float pe = 0.62;
+  float d = pow(pow(abs(q.x), pe) + pow(abs(q.y), pe), 1.0/pe) - R;
+  float star = smoothstep(0.0035, -0.0035, d);
+  float sh = smoothstep(0.045, 0.0, pow(pow(abs(q.x - 0.012), pe) + pow(abs(q.y + 0.02), pe), 1.0/pe) - R);
+  col *= 1.0 - 0.24*sh*(1.0 - star);
+  vec3 sc = spectrum(q.x*3.2 + q.y*2.4 + uTilt.x*1.6 - uTilt.y*1.1 + uTime*0.04);
+  sc = mix(vec3(0.97, 0.96, 0.93), sc, 0.78);
+  vec2 gd = normalize(vec2(dFdx(d), dFdy(d)) + 1e-6);
+  float lit = dot(gd, vec2(-0.55, 0.83));
+  sc *= 0.86 + 0.24*lit + 0.3*smoothstep(-0.014, 0.0, d)*lit;
+  sc += 0.10*smoothstep(0.0, -R*0.9, d);
+  col = mix(col, sc, star);
+  vec2 fuv = q / (2.0*R) + 0.5;
+  if (fuv.x > 0.0 && fuv.x < 1.0 && fuv.y > 0.0 && fuv.y < 1.0){ vec4 f = texture2D(uFace, fuv); col = mix(col, f.rgb, f.a); }
+  /* 待机时封条上扫过一道光，提示这里可以撕 */
+  float glint = smoothstep(0.10, 0.0, abs(vUv.x - fract(uTime*0.32)*1.5 + 0.25 + (vUv.y - 0.95)*0.6)) * step(0.9, vUv.y) * uHint;
+  col += glint * 0.24;
+  /* 撕口处透出的光 */
+  col = mix(col, vec3(1.0, 0.98, 0.92), uGlow * smoothstep(0.80, 0.90, vUv.y) * 0.6);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+/* 撕下的封条：沿撕口卷起（曲率积分），背面是银色内衬 */
+const FLAP_VS = `
+uniform float uPivot, uLen, uTheta;
+varying vec2 vUv; varying float vFront;
+void main(){
+  float d = 1.0 - position.x;
+  float L = uLen * ${PW.toFixed(3)};
+  float k = max(uTheta, 0.001);
+  float a = k * d;
+  vec3 p = vec3(-L*sin(a)/k, (position.y - 0.5) * ${PH.toFixed(3)}, L*(1.0 - cos(a))/k);
+  vUv = vec2(uPivot - d*uLen, position.y);
+  vFront = (normalMatrix * vec3(sin(a), 0.0, cos(a))).z;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+const FLAP_FS = `
+uniform sampler2D map; varying vec2 vUv; varying float vFront;
+void main(){
+  vec4 t = texture2D(map, vUv);
+  if (t.a < 0.5) discard;
+  vec3 col = t.rgb;
+  if (vFront < 0.0){ float c = sin(vUv.x*90.0)*0.5 + 0.5; col = mix(vec3(0.78, 0.81, 0.85), vec3(0.95, 0.96, 0.97), c*0.6); }
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+/* ---------- 卡片着色器：镭射随倾斜流动 ---------- */
+const CARD_VS = `
+varying vec2 vUv;
+void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const CARD_FS = `
+uniform sampler2D map; uniform float uTime, uHolo, uHover, uDim; uniform vec2 uTilt;
+varying vec2 vUv;
+${GLSL}
+void main(){
+  vec4 tex = texture2D(map, vUv);
+  if (tex.a < 0.02) discard;
+  vec3 col = tex.rgb;
+  vec2 px = vec2(vUv.x*360.0, (1.0 - vUv.y)*515.0);
+  float inArt = step(16.0, px.x)*step(px.x, 344.0)*step(16.0, px.y)*step(px.y, 308.0);
+  float band = vUv.x*0.9 + vUv.y*1.3 + uTilt.x*0.8 - uTilt.y*0.6 + uTime*0.035;
+  float wob = sin(vUv.y*16.0 + uTilt.x*5.0)*0.05 + sin(vUv.x*11.0 + uTilt.y*4.0)*0.04;
+  vec3 holo = spectrum(band + wob);
+  float cells = hash21(floor(px/5.0) + floor((uTilt + 1.0)*9.0));
+  float spark = step(0.975, cells) * (0.55 + 0.45*sin(uTime*5.0 + cells*60.0));
+  float amt = (0.10 + 0.30*uHolo + 0.60*uHover) * mix(0.30, 1.0, inArt);
+  col = mix(col, col + holo*(0.55 - 0.35*col), amt*0.62);
+  col += spark * amt * 0.55;
+  /* 悬停时一道斜向高光来回扫过 */
+  float sweep = smoothstep(0.20, 0.0, abs(vUv.x + (1.0 - vUv.y)*0.55 - (fract(uTime*0.30)*2.6 - 0.8)));
+  col += sweep * uHover * 0.18;
+  vec2 gp = (vUv - (0.5 + uTilt*0.32)) * vec2(1.0, 1.35);
+  col += smoothstep(0.62, 0.0, length(gp)) * (0.05 + 0.20*uHover) * (0.4 + 0.6*uHolo);
+  col *= 1.0 - uDim*0.16;
+  gl_FragColor = vec4(col, tex.a);
+}`;
+
+/* ---------- 晨曦光束 ---------- */
+const FAN_FS = `
+uniform float uTime, uReveal, uPower; varying vec2 vUv;
+${GLSL}
+void main(){
+  vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
+  float r = length(p);
+  float a = atan(p.x, p.y);
+  float an = a / 1.2;
+  float wave = sin(r*9.0 - uTime*2.4 + sin(a*7.0)*1.4)*0.09 + sin(a*15.0 + uTime*1.1)*0.04;
