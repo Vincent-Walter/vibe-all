@@ -1,0 +1,165 @@
+  <label>进度 <input id="sc" type="range" min="0" max="1000" value="0"><output id="sco">0.0 km</output></label>
+  <span class="read">海拔<b id="el">0</b>m · 爬升<b id="as">0</b>m</span>
+</div></main>`, `
+(function(){
+  var c=document.getElementById('c'),g=c.getContext('2d'),W=0,H=0,M=360;
+  var P=[],E=[],D=[],total=0,ascent=0,prog=0,playing=true;
+  var sc=document.getElementById('sc'),sco=document.getElementById('sco'),el=document.getElementById('el'),as=document.getElementById('as'),go=document.getElementById('go');
+  var KM=1.6;
+  function build(){
+    P=[];E=[];D=[];total=0;ascent=0;
+    for(var i=0;i<=M;i++){
+      var th=i/M*Math.PI*2,r=1+0.22*Math.sin(3*th+1.3)+0.1*Math.sin(5*th+0.4)+0.05*Math.sin(9*th+2.1);
+      P.push([Math.cos(th)*r*1.35,Math.sin(th)*r*0.95]);
+      E.push(1180+240*(0.5+0.5*Math.sin(2*th+0.5))+90*Math.sin(5*th+2)+30*Math.sin(11*th));
+      if(i){var dx=P[i][0]-P[i-1][0],dy=P[i][1]-P[i-1][1];total+=Math.sqrt(dx*dx+dy*dy);var de=E[i]-E[i-1];if(de>0)ascent+=de;}
+      D.push(total);
+    }
+  }
+  build();
+  function fit(){var r=c.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);}
+  addEventListener('resize',fit);fit();
+  go.onclick=function(){playing=!playing;go.textContent=playing?'暂停':'播放';};
+  sc.oninput=function(){prog=+sc.value/1000;};
+  var eMin=Math.min.apply(null,E),eMax=Math.max.apply(null,E);
+  function frame(){
+    if(playing){prog=(prog+1/1500)%1;sc.value=Math.round(prog*1000);}
+    var px=W/2,py=(H-210)/2+8,sc2=Math.max(20,Math.min(W*0.3/1.7,(H-230)*0.42/1.25)),i;
+    g.clearRect(0,0,W,H);
+    for(var k=1;k<=7;k++){var q=k/7*1.22;g.beginPath();for(i=0;i<=M;i++){var x=px+P[i][0]*sc2*q,y=py+P[i][1]*sc2*q;i?g.lineTo(x,y):g.moveTo(x,y);}g.closePath();g.strokeStyle='rgba(28,42,35,'+(0.05+0.012*k)+')';g.lineWidth=1;g.stroke();}
+    g.setLineDash([5,6]);g.beginPath();for(i=0;i<=M;i++){var x2=px+P[i][0]*sc2,y2=py+P[i][1]*sc2;i?g.lineTo(x2,y2):g.moveTo(x2,y2);}g.closePath();g.strokeStyle='rgba(28,42,35,.35)';g.lineWidth=1.6;g.stroke();g.setLineDash([]);
+    var fi=prog*M,idx=Math.floor(fi),fr=fi-idx,head=idx+1>M?M:idx+1;
+    g.beginPath();for(i=0;i<=idx;i++){var x3=px+P[i][0]*sc2,y3=py+P[i][1]*sc2;i?g.lineTo(x3,y3):g.moveTo(x3,y3);}
+    var hx=px+(P[idx][0]+(P[head][0]-P[idx][0])*fr)*sc2,hy=py+(P[idx][1]+(P[head][1]-P[idx][1])*fr)*sc2;g.lineTo(hx,hy);
+    g.strokeStyle='#6B47E0';g.lineWidth=3.2;g.lineJoin='round';g.lineCap='round';g.stroke();
+    g.fillStyle='#1C2A23';g.beginPath();g.arc(px+P[0][0]*sc2,py+P[0][1]*sc2,4.5,0,7);g.fill();
+    g.fillStyle='#fff';g.strokeStyle='#6B47E0';g.lineWidth=3;g.beginPath();g.arc(hx,hy,6,0,7);g.fill();g.stroke();
+    /* 海拔剖面 */
+    var x0=24,x1=W-24,yb=H-152,hh=78;
+    g.beginPath();g.moveTo(x0,yb);for(i=0;i<=M;i++){g.lineTo(x0+(x1-x0)*i/M,yb-(E[i]-eMin)/(eMax-eMin)*hh);}g.lineTo(x1,yb);g.closePath();g.fillStyle='rgba(107,71,224,.12)';g.fill();
+    g.beginPath();for(i=0;i<=M;i++){var xx=x0+(x1-x0)*i/M,yy=yb-(E[i]-eMin)/(eMax-eMin)*hh;i?g.lineTo(xx,yy):g.moveTo(xx,yy);}g.strokeStyle='#6B47E0';g.lineWidth=1.6;g.stroke();
+    var cx=x0+(x1-x0)*prog,ce=E[idx]+(E[head]-E[idx])*fr;
+    g.strokeStyle='rgba(28,42,35,.4)';g.lineWidth=1;g.beginPath();g.moveTo(cx,yb-hh-4);g.lineTo(cx,yb);g.stroke();
+    g.fillStyle='#6B47E0';g.beginPath();g.arc(cx,yb-(ce-eMin)/(eMax-eMin)*hh,4,0,7);g.fill();
+    var dist=(D[idx]+(D[head]-D[idx])*fr)*KM;
+    sco.textContent=dist.toFixed(1)+' km';el.textContent=Math.round(ce);as.textContent=Math.round(ascent);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();`),
+
+  /* ---------- 日出：时间 → 天空 ---------- */
+  sunrise: () => demoDoc('日出', '#EE4B7C', `
+<header><b>SUNRISE</b><span>日出 · 拖动时间，看天空换色</span></header>
+<main><canvas id="c"></canvas>
+<div class="panel">
+  <label>时间 <input id="tm" type="range" min="240" max="1200" value="378"><output id="tmo">06:18</output></label>
+  <button id="go">自动播放</button>
+  <span class="read" id="ph">日出</span>
+</div></main>`, `
+(function(){
+  var c=document.getElementById('c'),g=c.getContext('2d'),W=0,H=0;
+  var tm=document.getElementById('tm'),tmo=document.getElementById('tmo'),ph=document.getElementById('ph'),go=document.getElementById('go');
+  var m=378,auto=false,dir=1;
+  var K=[[240,'#0B1026','#1B2444'],[330,'#1C2A5A','#6A5A8E'],[372,'#3B5BA9','#FFB37A'],[430,'#4F8FD8','#FFD9A8'],[540,'#3F8FE6','#BFE0FA'],
+         [780,'#3A8BE8','#B9DEFA'],[1020,'#4A86D0','#F7D7A6'],[1090,'#46509A','#FF9A6B'],[1130,'#2B2E6E','#F0607A'],[1170,'#141A45','#4A3F78'],[1200,'#0B1026','#1B2444']];
+  var stars=[];(function(){var s=7;function r(){s=(s*16807)%2147483647;return s/2147483647;}
+    for(var i=0;i<90;i++)stars.push([r(),r()*0.6,0.4+r()*1.2,r()*6.28]);})();
+  function hex(h){var n=parseInt(h.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
+  function mix(a,b,t){var A=hex(a),B=hex(b);return 'rgb('+Math.round(A[0]+(B[0]-A[0])*t)+','+Math.round(A[1]+(B[1]-A[1])*t)+','+Math.round(A[2]+(B[2]-A[2])*t)+')';}
+  function sky(t){for(var i=0;i<K.length-1;i++){if(t>=K[i][0]&&t<=K[i+1][0]){var q=(t-K[i][0])/(K[i+1][0]-K[i][0]);return [mix(K[i][1],K[i+1][1],q),mix(K[i][2],K[i+1][2],q)];}}return [K[0][1],K[0][2]];}
+  function fit(){var r=c.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);}
+  addEventListener('resize',fit);fit();
+  tm.oninput=function(){m=+tm.value;};
+  go.onclick=function(){auto=!auto;go.textContent=auto?'停止':'自动播放';};
+  function ridge(base,amp,seed,col){g.beginPath();g.moveTo(0,H);for(var x=0;x<=W;x+=6){var n=Math.sin(x*0.006+seed)*0.55+Math.sin(x*0.017+seed*2.3)*0.3+Math.sin(x*0.041+seed*4.1)*0.15;g.lineTo(x,base-amp*(n*0.5+0.5));}g.lineTo(W,H);g.closePath();g.fillStyle=col;g.fill();}
+  var t0=performance.now();
+  function frame(now){
+    if(auto){m+=dir*1.6;if(m>=1200){m=1200;dir=-1;}if(m<=240){m=240;dir=1;}tm.value=Math.round(m);}
+    var hh=Math.floor(m/60),mm=Math.floor(m%60);tmo.textContent=(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;
+    ph.textContent=m<330?'蓝调时刻':m<372?'破晓':m<400?'日出':m<480?'黄金时刻':m<1020?'白昼':m<1090?'黄金时刻':m<1130?'日落':m<1170?'蓝调时刻':'夜';
+    var s=sky(m),hor=H*0.74,gr=g.createLinearGradient(0,0,0,hor);gr.addColorStop(0,s[0]);gr.addColorStop(1,s[1]);g.fillStyle=gr;g.fillRect(0,0,W,H);
+    var night=Math.max(0,Math.min(1,(360-m)/50))+Math.max(0,Math.min(1,(m-1120)/50));
+    if(night>0.01){for(var i=0;i<stars.length;i++){var st=stars[i];g.globalAlpha=night*(0.45+0.55*Math.sin(now*0.002+st[3]));g.fillStyle='#fff';g.beginPath();g.arc(st[0]*W,st[1]*H,st[2],0,7);g.fill();}g.globalAlpha=1;}
+    var q=(m-372)/(1130-372);
+    if(q>-0.06&&q<1.06){var sx=W*(0.08+0.84*q),sy=hor-Math.sin(Math.PI*Math.max(0,Math.min(1,q)))*H*0.6,low=1-Math.sin(Math.PI*Math.max(0,Math.min(1,q)));
+      var gl=g.createRadialGradient(sx,sy,0,sx,sy,H*0.45*(0.6+0.6*low));gl.addColorStop(0,'rgba(255,236,190,0.95)');gl.addColorStop(0.2,'rgba(255,200,130,'+(0.35+0.35*low)+')');gl.addColorStop(1,'rgba(255,180,120,0)');g.fillStyle=gl;g.fillRect(0,0,W,H);
+      g.fillStyle=mix('#FFFDF2','#FFB45A',low);g.beginPath();g.arc(sx,sy,Math.max(14,H*0.045),0,7);g.fill();}
+    var dk=0.35+0.55*Math.min(1,night);
+    ridge(hor+H*0.02,H*0.20,1.3,mix(s[1],'#1B2A36',dk*0.7));
+    ridge(hor+H*0.09,H*0.17,4.1,mix(s[1],'#14212B',dk*0.85));
+    ridge(hor+H*0.17,H*0.13,7.7,mix(s[1],'#0C161D',dk));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();`),
+};
+
+/* =========================================================
+   40 · 音效（WebAudio 实时合成，无音频文件）
+   ========================================================= */
+const sfx = { ctx: null, master: null, noise: null, on: true };
+
+function sfxResume() {
+  if (!sfx.on) return;
+  try {
+    if (!sfx.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      sfx.ctx = new AC();
+      sfx.master = sfx.ctx.createGain();
+      sfx.master.gain.value = 0.5;
+      sfx.master.connect(sfx.ctx.destination);
+      const len = sfx.ctx.sampleRate, buf = sfx.ctx.createBuffer(1, len, len), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      sfx.noise = buf;
+    }
+    if (sfx.ctx.state === 'suspended') sfx.ctx.resume();
+  } catch (e) { /* 音频不可用就静音运行 */ }
+}
+function sfxNoise({ dur = 0.05, freq = 3000, q = 1, gain = 0.15, when = 0, sweepTo = 0, type = 'bandpass' }) {
+  if (!sfx.on || !sfx.ctx) return;
+  const c = sfx.ctx, t = c.currentTime + when;
+  const src = c.createBufferSource(); src.buffer = sfx.noise; src.loop = true;
+  const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+  if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.012, dur * 0.3));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(sfx.master);
+  src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+}
+function sfxTone({ freq = 880, dur = 0.3, gain = 0.1, when = 0, type = 'sine' }) {
+  if (!sfx.on || !sfx.ctx) return;
+  const c = sfx.ctx, t = c.currentTime + when;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(sfx.master);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+const SFX = {
+  tick(p) { sfxNoise({ dur: 0.04, freq: 2400 + p * 3000, q: 2.2, gain: 0.13 }); },
+  burst() {
+    sfxNoise({ dur: 0.55, freq: 700, sweepTo: 7000, q: 0.7, gain: 0.22 });
+    [523.25, 659.25, 783.99, 987.77, 1318.51].forEach((f, i) => sfxTone({ freq: f, dur: 0.7, gain: 0.085, when: 0.02 + i * 0.055, type: 'triangle' }));
+  },
+  land(i) { sfxTone({ freq: 330 + i * 45, dur: 0.09, gain: 0.07 }); sfxNoise({ dur: 0.03, freq: 2000, q: 1.5, gain: 0.05 }); },
+  hover() { sfxNoise({ dur: 0.02, freq: 5200, q: 3, gain: 0.035 }); },
+  open() { sfxTone({ freq: 660, dur: 0.12, gain: 0.09, type: 'triangle' }); sfxTone({ freq: 990, dur: 0.2, gain: 0.07, when: 0.07, type: 'triangle' }); },
+  pack() { sfxNoise({ dur: 0.2, freq: 900, q: 0.8, gain: 0.08, sweepTo: 500 }); },
+  nope() { sfxTone({ freq: 220, dur: 0.12, gain: 0.07, type: 'triangle' }); },
+};
+const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* 忽略 */ } };
+
+/* =========================================================
+   50 · 贴图：全部用 Canvas 2D 现画（卡面风景、卡包、表情、阴影）
+   ========================================================= */
+const FONT_CN = '"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+const FONT_EN = '"Barlow Condensed","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
+const CARD_W = 360, CARD_H = 515, PACK_PX_W = 800, PACK_PX_H = 1216;
+
+function hexRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
