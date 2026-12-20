@@ -1,0 +1,174 @@
+  '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title +
+  '</title>' + DEMO_FONTS + '<style>' + DEMO_CSS + ':root{--acc:' + accent + '}' + css + '</style></head><body>' + body + '<script>' + js + '<\/script></body></html>';
+
+const DEMOS = {
+  /* ---------- 等高线：噪声高度场 + marching squares ---------- */
+  contour: () => demoDoc('等高线', '#2F6BFF', `
+<header><b>CONTOUR</b><span>等高线 · 在画面上移动，堆起一座山</span></header>
+<main><canvas id="c"></canvas>
+<div class="panel">
+  <label>等高距 <input id="iv" type="range" min="6" max="22" value="13"><output id="ivo">13</output></label>
+  <label>线宽 <input id="lw" type="range" min="0.6" max="3" step="0.1" value="1.3"><output id="lwo">1.3</output></label>
+  <button id="rs">换一个地形</button>
+</div></main>`, `
+(function(){
+  var c=document.getElementById('c'),g=c.getContext('2d'),N=72;
+  var iv=document.getElementById('iv'),lw=document.getElementById('lw'),ivo=document.getElementById('ivo'),lwo=document.getElementById('lwo');
+  var off=[Math.random()*100,Math.random()*100],W=0,H=0,s=0,t=0;
+  var ptr={x:-99,y:-99,tx:-99,ty:-99,a:0,on:false};
+  var h=new Float32Array((N+1)*(N+1));
+  function hash(x,y){var n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n);}
+  function vn(x,y){var xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+    var a=hash(xi,yi),b=hash(xi+1,yi),cc=hash(xi,yi+1),d=hash(xi+1,yi+1);return a+(b-a)*u+(cc-a)*v+(a-b-cc+d)*u*v;}
+  function fbm(x,y){return vn(x,y)*0.55+vn(x*2.1+5.2,y*2.1+1.3)*0.28+vn(x*4.3+9.1,y*4.3+7.7)*0.17;}
+  function fit(){var r=c.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);s=Math.max(W,H)/N;}
+  addEventListener('resize',fit);fit();
+  c.addEventListener('pointermove',function(e){var r=c.getBoundingClientRect();ptr.tx=(e.clientX-r.left)/s;ptr.ty=(e.clientY-r.top)/s;ptr.on=true;});
+  c.addEventListener('pointerleave',function(){ptr.on=false;});
+  document.getElementById('rs').onclick=function(){off=[Math.random()*100,Math.random()*100];};
+  var SEG=[[],[3,2],[2,1],[3,1],[0,1],[0,3,2,1],[0,2],[0,3],[0,3],[0,2],[0,1,2,3],[0,1],[1,3],[1,2],[2,3],[]];
+  var COL=[[94,143,90],[181,139,69],[138,90,60]];
+  function col(t){var a=t<0.5?COL[0]:COL[1],b=t<0.5?COL[1]:COL[2],k=t<0.5?t*2:(t-0.5)*2;
+    return 'rgb('+Math.round(a[0]+(b[0]-a[0])*k)+','+Math.round(a[1]+(b[1]-a[1])*k)+','+Math.round(a[2]+(b[2]-a[2])*k)+')';}
+  function frame(){
+    t+=0.0035;ptr.x+=(ptr.tx-ptr.x)*0.1;ptr.y+=(ptr.ty-ptr.y)*0.1;ptr.a+=((ptr.on?1:0)-ptr.a)*0.08;
+    var k=0,i,j,l,q;
+    for(j=0;j<=N;j++)for(i=0;i<=N;i++){
+      var v=fbm(i*0.085+off[0]+t,j*0.085+off[1]);
+      if(ptr.a>0.01){var dx=i-ptr.x,dy=j-ptr.y;v+=Math.exp(-(dx*dx+dy*dy)/70)*0.6*ptr.a;}
+      h[k++]=v;
+    }
+    g.fillStyle='#F4F1EA';g.fillRect(0,0,W,H);
+    var L=+iv.value;ivo.textContent=L;lwo.textContent=(+lw.value).toFixed(1);
+    for(l=1;l<L;l++){
+      var lv=0.14+0.92*l/L,idx=l%4===0;
+      g.beginPath();
+      for(j=0;j<N;j++)for(i=0;i<N;i++){
+        var a=h[j*(N+1)+i],b=h[j*(N+1)+i+1],cc=h[(j+1)*(N+1)+i+1],d=h[(j+1)*(N+1)+i];
+        var code=(a>lv?8:0)|(b>lv?4:0)|(cc>lv?2:0)|(d>lv?1:0);if(code===0||code===15)continue;
+        var x=i*s,y=j*s;
+        var pts=[[x+(lv-a)/(b-a)*s,y],[x+s,y+(lv-b)/(cc-b)*s],[x+(lv-d)/(cc-d)*s,y+s],[x,y+(lv-a)/(d-a)*s]];
+        for(q=0;q<SEG[code].length;q+=2){var p=pts[SEG[code][q]],r2=pts[SEG[code][q+1]];g.moveTo(p[0],p[1]);g.lineTo(r2[0],r2[1]);}
+      }
+      g.strokeStyle=col(l/L);g.lineWidth=(idx?1.9:0.9)*(+lw.value);g.stroke();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();`),
+
+  /* ---------- 罗盘：角度弹簧 ---------- */
+  compass: () => demoDoc('罗盘', '#EF6A2B', `
+<header><b>COMPASS</b><span>罗盘 · 拖动指针，松手后弹回目标方位</span></header>
+<main><canvas id="c"></canvas>
+<div class="panel">
+  <label>目标方位 <input id="tg" type="range" min="0" max="359" value="0"><output id="tgo">000°</output></label>
+  <button id="nz">指北</button>
+  <span class="read">当前<b id="cur">000°</b><span id="dir">N</span></span>
+</div></main>`, `
+(function(){
+  var c=document.getElementById('c'),g=c.getContext('2d'),W=0,H=0,R=0,cx=0,cy=0;
+  var ang=0.9,vel=0,target=0,drag=false;
+  var tg=document.getElementById('tg'),cur=document.getElementById('cur'),dir=document.getElementById('dir');
+  var NAMES=['N','NE','E','SE','S','SW','W','NW'];
+  function fit(){var r=c.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);
+    cx=W/2;cy=(H-74)/2;R=Math.max(40,Math.min(W,H-90)*0.36);}
+  addEventListener('resize',fit);fit();
+  function pad(n){n=((Math.round(n)%360)+360)%360;return (n<10?'00':n<100?'0':'')+n;}
+  function wrap(a){while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;}
+  function pos(e){var r=c.getBoundingClientRect();return [e.clientX-r.left-cx,e.clientY-r.top-cy];}
+  c.addEventListener('pointerdown',function(e){drag=true;try{c.setPointerCapture(e.pointerId);}catch(err){}var p=pos(e);ang=Math.atan2(p[0],-p[1]);vel=0;});
+  c.addEventListener('pointermove',function(e){if(!drag)return;var p=pos(e);ang=Math.atan2(p[0],-p[1]);});
+  c.addEventListener('pointerup',function(){drag=false;});
+  c.addEventListener('pointercancel',function(){drag=false;});
+  tg.oninput=function(){target=+tg.value*Math.PI/180;document.getElementById('tgo').textContent=pad(tg.value)+'°';};
+  document.getElementById('nz').onclick=function(){tg.value=0;tg.oninput();};
+  var last=performance.now();
+  function frame(now){
+    var dt=Math.min(0.033,(now-last)/1000);last=now;
+    if(!drag){vel+=(-70*wrap(ang-target)-4.2*vel)*dt;ang+=vel*dt;}
+    g.clearRect(0,0,W,H);
+    g.lineWidth=1.5;g.strokeStyle='rgba(28,42,35,.22)';
+    g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();g.beginPath();g.arc(cx,cy,R*0.82,0,7);g.stroke();
+    for(var d=0;d<360;d+=5){var a=d*Math.PI/180,r1=R*(d%90===0?0.82:d%15===0?0.88:0.93),cs=Math.cos(a),sn=Math.sin(a);
+      g.beginPath();g.moveTo(cx+cs*r1,cy+sn*r1);g.lineTo(cx+cs*R,cy+sn*R);g.strokeStyle=d%90===0?'#1C2A23':'rgba(28,42,35,.3)';g.lineWidth=d%90===0?2:1;g.stroke();}
+    g.font='700 '+Math.round(R*0.13)+'px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';
+    [['N',0,'#EF6A2B'],['E',90,'#1C2A23'],['S',180,'#1C2A23'],['W',270,'#1C2A23']].forEach(function(x){var a2=x[1]*Math.PI/180;g.fillStyle=x[2];g.fillText(x[0],cx+Math.sin(a2)*R*0.68,cy-Math.cos(a2)*R*0.68);});
+    g.fillStyle='#EF6A2B';g.beginPath();g.arc(cx+Math.sin(target)*R*1.09,cy-Math.cos(target)*R*1.09,4,0,7);g.fill();
+    g.save();g.translate(cx,cy);g.rotate(ang);
+    g.beginPath();g.moveTo(0,-R*0.56);g.lineTo(R*0.085,0);g.lineTo(0,R*0.56);g.lineTo(-R*0.085,0);g.closePath();g.fillStyle='#1C2A23';g.fill();
+    g.beginPath();g.moveTo(0,-R*0.56);g.lineTo(R*0.085,0);g.lineTo(-R*0.085,0);g.closePath();g.fillStyle='#EF6A2B';g.fill();
+    g.beginPath();g.arc(0,0,R*0.045,0,7);g.fillStyle='#F4F1EA';g.fill();
+    g.restore();
+    var deg=ang*180/Math.PI;cur.textContent=pad(deg)+'°';dir.textContent=NAMES[Math.round(((deg%360)+360)%360/45)%8];
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();`),
+
+  /* ---------- 步频：WebAudio 节拍器 ---------- */
+  cadence: () => demoDoc('步频', '#2E8B57', `
+<header><b>CADENCE</b><span>步频 · 徒步节拍器</span></header>
+<main><canvas id="c"></canvas>
+<div class="panel">
+  <label>步频 <input id="bpm" type="range" min="60" max="180" value="112"><output id="bpo">112</output></label>
+  <button id="go">开始</button><button id="tap" class="ghost">轻点测速</button>
+  <span class="read">已走<b id="st">0</b>步</span>
+</div></main>`, `
+(function(){
+  var c=document.getElementById('c'),g=c.getContext('2d'),W=0,H=0,cx=0,cy=0,R=0;
+  var bpmEl=document.getElementById('bpm'),bpo=document.getElementById('bpo'),go=document.getElementById('go'),tap=document.getElementById('tap'),stEl=document.getElementById('st');
+  var bpm=112,running=false,ac=null,next=0,beat=0,steps=0,taps=[],vis=[],lastBeat=-9999,lastSide=0;
+  function fit(){var r=c.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);
+    cx=W/2;cy=(H-74)/2;R=Math.max(40,Math.min(W,H-90)*0.3);}
+  addEventListener('resize',fit);fit();
+  function click(t,hi){
+    var o=ac.createOscillator(),gn=ac.createGain();
+    o.type='sine';o.frequency.value=hi?1040:780;
+    gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(0.5,t+0.004);gn.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
+    o.connect(gn);gn.connect(ac.destination);o.start(t);o.stop(t+0.1);
+  }
+  function tick(){
+    if(!running||!ac)return;
+    while(next<ac.currentTime+0.12){
+      click(next,beat%2===0);
+      vis.push({t:performance.now()+Math.max(0,(next-ac.currentTime)*1000),side:beat%2});
+      beat++;next+=60/bpm;
+    }
+  }
+  setInterval(tick,25);
+  go.onclick=function(){
+    running=!running;
+    if(running){ if(!ac){var AC=window.AudioContext||window.webkitAudioContext;if(!AC){running=false;go.textContent='浏览器不支持音频';return;}ac=new AC();} ac.resume();next=ac.currentTime+0.08;go.textContent='暂停'; }
+    else { go.textContent='开始'; }
+  };
+  bpmEl.oninput=function(){bpm=+bpmEl.value;bpo.textContent=bpm;};
+  tap.onclick=function(){
+    var now=performance.now();if(taps.length&&now-taps[taps.length-1]>2200)taps=[];
+    taps.push(now);if(taps.length>5)taps.shift();
+    if(taps.length>=2){var sum=0;for(var i=1;i<taps.length;i++)sum+=taps[i]-taps[i-1];
+      var b=Math.max(60,Math.min(180,Math.round(60000/(sum/(taps.length-1)))));bpm=b;bpmEl.value=b;bpo.textContent=b;}
+  };
+  function frame(now){
+    while(vis.length&&now>=vis[0].t){lastBeat=vis[0].t;lastSide=vis[0].side;vis.shift();steps++;stEl.textContent=steps;}
+    var k=Math.exp(-(now-lastBeat)/120);
+    g.clearRect(0,0,W,H);
+    g.lineWidth=1.5;g.strokeStyle='rgba(28,42,35,.18)';g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();
+    g.strokeStyle='rgba(46,139,87,'+(0.15+0.6*k)+')';g.lineWidth=3;g.beginPath();g.arc(cx,cy,R*(1+0.28*(1-k)),0,7);g.stroke();
+    g.fillStyle='rgba(46,139,87,'+(0.10+0.25*k)+')';g.beginPath();g.arc(cx,cy,R*0.78,0,7);g.fill();
+    for(var s=-1;s<=1;s+=2){var on=(s<0?0:1)===lastSide;
+      g.fillStyle=on?'#2E8B57':'rgba(28,42,35,.16)';g.beginPath();g.ellipse(cx+s*R*1.5,cy,R*0.13*(1+0.25*k*on),R*0.22*(1+0.25*k*on),0,0,7);g.fill();}
+    g.fillStyle='#1C2A23';g.textAlign='center';g.textBaseline='middle';
+    g.font='700 '+Math.round(R*0.62)+'px "Barlow Condensed",sans-serif';g.fillText(String(bpm),cx,cy-R*0.04);
+    g.font='500 '+Math.round(Math.max(11,R*0.11))+'px "Noto Sans SC",sans-serif';g.fillStyle='#55625A';g.fillText('步 / 分',cx,cy+R*0.36);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();`),
+
+  /* ---------- 轨迹：环线回放 + 海拔剖面 ---------- */
+  track: () => demoDoc('轨迹', '#6B47E0', `
+<header><b>TRACK</b><span>轨迹 · 环线回放与海拔剖面</span></header>
+<main><canvas id="c"></canvas>
+<div class="panel">
+  <button id="go">暂停</button>
