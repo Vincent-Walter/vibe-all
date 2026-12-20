@@ -1,0 +1,222 @@
+  if (S.hidden || S.phase !== 'browse' || !S.ptr.inside || !S.ptr.ndc) { S.hover = -1; S.hoverUv = null; canvas.style.cursor = ''; return; }
+  const hit = pickCard(), prev = S.hover;
+  S.hover = hit ? hit.index : -1;
+  S.hoverUv = hit ? hit.uv : null;
+  if (S.hover !== prev && S.hover >= 0) SFX.hover();
+  canvas.style.cursor = S.hover >= 0 ? 'pointer' : '';
+}
+function render(dt) {
+  G.time.value += dt;
+  G.tilt.value.set(S.ptr.nx * 0.6, S.ptr.ny * 0.6);
+  const bu = G.bg.material.uniforms;
+  bu.uPar.value.set(S.ptr.nx, S.ptr.ny);
+  S.bgAlpha += (S.bgTarget - S.bgAlpha) * (1 - Math.exp(-dt * 7));
+  if (Math.abs(S.bgTarget - S.bgAlpha) < 0.004) S.bgAlpha = S.bgTarget;
+  bu.uAlpha.value = S.bgAlpha; G.bg.visible = S.bgAlpha > 0;
+  const k = 1 - Math.exp(-dt * 3);
+  G.camera.position.x += (S.ptr.nx * 0.32 - G.camera.position.x) * k;
+  G.camera.position.y += (S.ptr.ny * 0.18 - G.camera.position.y) * k;
+  G.camera.lookAt(0, 0, 0);
+  G.renderer.render(G.scene, G.camera);
+}
+function tick(dt) {
+  S.clock += dt;
+  for (let i = 0; i < S.queue.length; i++) { if (S.queue[i].t <= S.clock) { const q = S.queue.splice(i, 1)[0]; i--; q.fn(); } }
+  stepTear(dt); stepPack(dt); stepHover(); stepCards(dt); stepConfetti(dt); render(dt);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000 || 0.016)) * (S.timeScale ?? 1); lastT = now;
+  if (S.paused || document.hidden || !G.renderer || dt <= 0) return;
+  if (S.hidden && S.hideK.x > 0.995 && now - lastQuiet < 500) return;     // 卡包已收起：低频刷新，省电
+  lastQuiet = now;
+  tick(dt);
+}
+
+/* ---------- 指针与键盘 ---------- */
+function bindPointer() {
+  const canvas = $('#gl'), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hitP = new THREE.Vector3();
+  const setPtr = e => {
+    const r = canvas.getBoundingClientRect();
+    S.ptr.x = e.clientX - r.left; S.ptr.y = e.clientY - r.top;
+    S.ptr.nx = (S.ptr.x / r.width) * 2 - 1; S.ptr.ny = -((S.ptr.y / r.height) * 2 - 1);
+    if (!S.ptr.ndc) S.ptr.ndc = new THREE.Vector2();
+    S.ptr.ndc.set(S.ptr.nx, S.ptr.ny); S.ptr.inside = true;
+  };
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button || S.hidden) return;
+    sfxResume(); setPtr(e);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+    S.tap = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+    if (S.phase === 'idle') {
+      G.ray.setFromCamera(S.ptr.ndc, G.camera);
+      const hit = G.ray.intersectObjects([G.pack.body, G.pack.strip], false)[0];
+      if (hit && hit.uv && hit.uv.y > 0.56) {
+        S.drag = { x0: hit.point.x / G.pack.group.scale.x }; S.auto = false;
+        setPhase('tear'); e.preventDefault();
+      }
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (S.hidden) return;
+    setPtr(e);
+    if (S.tap && Math.hypot(e.clientX - S.tap.x, e.clientY - S.tap.y) > 8) S.tap.moved = true;
+    if (S.drag && S.phase === 'tear') {
+      G.ray.setFromCamera(S.ptr.ndc, G.camera);
+      if (G.ray.ray.intersectPlane(plane, hitP)) S.tearTarget = clamp(((hitP.x / G.pack.group.scale.x) - S.drag.x0) * 1.3 / PW);
+    }
+  });
+  const end = e => {
+    if (S.hidden) { S.tap = null; S.drag = null; return; }
+    if (S.drag) {
+      S.drag = null;
+      if (S.phase === 'tear') { if (S.tear >= 0.72) burst(); else { S.tearTarget = 0; SFX.nope(); setPhase('idle'); } }
+      S.tap = null; return;
+    }
+    if (e.type === 'pointerup' && S.tap && !S.tap.moved && performance.now() - S.tap.t < 600) {
+      if (S.phase === 'idle') { S.shake = 1; toast('按住卡包顶部，向右拖动撕开'); }
+      else if (S.phase === 'browse') { const hit = pickCard(); if (hit) openWork(G.cards[hit.index].work); }   // 触屏没有悬停，抬手时直接拾取
+    }
+    S.tap = null;
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('pointerleave', () => { S.ptr.inside = false; });
+  canvas.addEventListener('keydown', e => {
+    if (S.hidden || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    if (S.phase === 'idle') autoTear();
+    else if (S.phase === 'browse' && S.hover >= 0) openWork(G.cards[S.hover].work);
+  });
+  window.addEventListener('resize', () => { layoutScene(); });
+}
+
+/* =========================================================
+   75 · 背景（图片 / 自己的网页程序 / 作品里的程序）与卡包显隐
+   ========================================================= */
+const BG = { kind: null, name: '', url: '', blob: null, id: '', objs: [], sites: [], sig: '' };
+const BG_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals';
+let bgTimer = 0, bgToken = 0;
+
+const bgWork = () => (BG.kind === 'work' ? store.works.find(w => w.id === BG.id) || null : null);
+function bgLabel() {
+  if (BG.kind === 'html' || BG.kind === 'image') return BG.name;
+  if (BG.kind === 'url') return BG.url;
+  if (BG.kind === 'work') { const w = bgWork(); return w ? w.name + '（作品）' : BG.name + '（已不在作品集里）'; }
+  return '等高线地形';
+}
+function releaseBg() {
+  BG.objs.forEach(u => URL.revokeObjectURL(u)); BG.objs = [];
+  BG.sites.forEach(s => revokeSite(s)); BG.sites = [];
+  BG.sig = '';
+}
+function loadBg(rec) {
+  releaseBg();
+  Object.assign(BG, { kind: rec ? rec.kind : null, name: rec ? rec.name || '' : '', url: rec ? rec.url || '' : '', blob: rec ? rec.blob || null : null, id: rec ? rec.id || '' : '' });
+}
+const bgObj = blob => { const u = URL.createObjectURL(blob); BG.objs.push(u); return u; };
+function hideBgEls() {
+  const frame = $('#bgFrame'), img = $('#bgImg');
+  frame.hidden = img.hidden = true;
+  frame.dataset.ready = img.dataset.ready = ''; frame.dataset.src = img.dataset.src = '';
+}
+
+/* 把当前背景装进页面：图片 / iframe 在 3D 画布下层，地形等它加载好再淡出 */
+async function showBg(instant) {
+  const token = ++bgToken, frame = $('#bgFrame'), img = $('#bgImg'), on = !!BG.kind;
+  clearTimeout(bgTimer);
+  document.body.classList.toggle('has-bg', on);
+  $('#btnBg').classList.toggle('on', on);
+  $('#btnBg').title = on ? '背景：' + bgLabel() : '背景：换成图片或自己的网页程序';
+  if (!on) {
+    hideBgEls(); frame.removeAttribute('src'); img.removeAttribute('src'); BG.sig = '';
+    S.bgTarget = 1; if (instant) S.bgAlpha = 1;
+    wake(); return;
+  }
+  const work = bgWork();
+  if (BG.kind === 'work' && !work) { toast('背景选中的作品已不在作品集里 · 已恢复地形背景'); await clearBg(true); return; }
+  const el = BG.kind === 'image' ? img : frame;
+  const sig = [BG.kind, BG.url, BG.id, BG.name, work ? work.url || '' : '', work ? work.name : ''].join('|');
+  const reveal = () => {
+    if (token !== bgToken) return;
+    clearTimeout(bgTimer); frame.onload = img.onload = img.onerror = null;
+    el.hidden = false; (el === img ? frame : img).hidden = true;
+    S.bgTarget = 0;
+    if (instant) { S.bgAlpha = 0; if (G.bg) G.bg.visible = false; }
+    wake();
+  };
+  if (BG.sig === sig && el.dataset.ready === '1') { reveal(); return; }      // 还是同一个背景，不重新加载
+  let src = '', sandbox = false, site = null;
+  try {
+    if (BG.kind === 'url') { const p = parseLink(BG.url); src = p.ok ? p.href : BG.url; sandbox = !(p.ok && p.rel); }   // 相对本页的文件不设沙箱
+    else if (BG.kind === 'html') src = bgObj(new Blob([BG.blob], { type: MIME.html }));
+    else if (BG.kind === 'image') src = bgObj(BG.blob);
+    else if (work.url) { const p = parseLink(work.url); src = p.ok ? p.href : work.url; sandbox = !(p.ok && p.rel); }   // 作品填了跳转地址：背景就是那个地址
+    else if (work.kind === 'demo') src = bgObj(new Blob([DEMOS[work.demo]()], { type: MIME.html }));
+    else if (work.kind === 'html') src = bgObj(new Blob([work.blob], { type: MIME.html }));
+    else {                                                                      // ZIP 文件包：解包后把入口页放进背景
+      site = await buildSite(work.blob);
+      if (token !== bgToken) { revokeSite(site); return; }
+      BG.sites.push(site); src = site.url;
+    }
+  } catch (e) { console.error(e); toast('背景程序运行失败：' + (e.message || e)); await clearBg(true); return; }
+  hideBgEls(); BG.sig = sig;
+  el.onload = () => { el.dataset.ready = '1'; reveal(); };
+  if (el === img) el.onerror = () => { if (token === bgToken) { toast('这张图片打不开 · 已恢复地形背景'); clearBg(true); } };
+  else if (sandbox) frame.setAttribute('sandbox', BG_SANDBOX); else frame.removeAttribute('sandbox');
+  el.dataset.src = src; el.src = src;
+  bgTimer = setTimeout(reveal, 3000);
+  if (site) hookWinLinks(frame.contentWindow, work, site, { w: frame.contentWindow, sites: BG.sites });   // 包内页面跳转由本页接管
+}
+
+async function setBg(rec, msg) {
+  loadBg(rec); store.bg = rec;
+  await saveMeta('bg', rec);
+  showBg(false); closeBgModal(); toast(msg);
+}
+async function setBgFile(file, kind) {
+  if (!file) return;
+  if (kind === 'image') {
+    if (!/^image\//i.test(file.type) && !/\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(file.name)) { toast('请选择图片文件'); return; }
+    if (file.size > MAX_FILE) { toast(`「${file.name}」超过 80 MB`); return; }
+    await setBg({ kind: 'image', name: file.name, blob: file }, '背景已换成图片「' + file.name + '」');
+  } else {
+    if (!/\.html?$/i.test(file.name)) { toast('请选择 .html 文件'); return; }
+    if (file.size > MAX_FILE) { toast(`「${file.name}」超过 80 MB`); return; }
+    await setBg({ kind: 'html', name: file.name, blob: file }, '背景已换成「' + file.name + '」');
+  }
+}
+async function setBgUrl(raw) {
+  const v = String(raw || '').trim(), p = parseLink(v);
+  if (!p.ok || p.empty) { toast('请输入程序文件名（如 compass.html），或 http(s) 开头的网址'); return; }
+  const name = p.rel ? v : (() => { try { return new URL(v).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })();
+  await setBg({ kind: 'url', url: v, name }, '背景已换成 ' + (name || v));
+}
+async function setBgWork(id) {
+  const w = store.works.find(x => x.id === id);
+  if (!w) { toast('先选一个作品'); return; }
+  await setBg({ kind: 'work', id: w.id, name: w.name }, '背景已换成作品「' + w.name + '」');
+}
+async function clearBg(quiet) {
+  if (!BG.kind && !store.bg) return;
+  loadBg(null); store.bg = null;
+  await dbDel('meta', 'bg');
+  showBg(false); renderBgModal();
+  if (!quiet) { closeBgModal(); toast('已恢复地形背景'); }
+}
+
+function renderBgModal() {
+  $('#bgNow').innerHTML = '当前背景：<b>' + esc(bgLabel()) + '</b>';
+  $('#bgReset').disabled = !BG.kind;
+  const works = store.works;
+  $('#bgWork').innerHTML = works.length
+    ? works.map(w => `<option value="${esc(w.id)}"${w.id === BG.id ? ' selected' : ''}>${esc(w.name)} · ${esc(kindLabel(w))}</option>`).join('')
+    : '<option value="">作品集里还没有作品</option>';
+  $('#bgWorkGo').disabled = !works.length;
+}
+function openBgModal() { renderBgModal(); $('#bgUrl').value = ''; $('#bgFile').value = ''; $('#bgImgFile').value = ''; $('#bgModal').hidden = false; $('#bgClose').focus(); }
+function closeBgModal() { $('#bgModal').hidden = true; }
+
+/* 隐藏卡包：卡包和卡片沉到画面外，3D 层不再拦截指针，背景程序可以直接操作 */
+function setPackHidden(h, silent) {
+  h = !!h; S.hidden = h;
