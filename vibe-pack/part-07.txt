@@ -1,0 +1,192 @@
+  vec3 col = spectrum(an*1.25 + wave + 0.02);
+  col = mix(col, vec3(1.0), 0.10);
+  float rimR = 0.80 + 0.07*sin(a*9.0 + uTime*1.7) + 0.04*sin(a*23.0 - uTime);
+  float alpha = smoothstep(rimR, rimR - 0.34, r) * smoothstep(1.0, 0.80, abs(an));
+  alpha *= smoothstep(uReveal + 0.10, uReveal - 0.02, (an + 1.0)*0.5) * uPower;
+  col = mix(col, vec3(1.0, 0.99, 0.94), smoothstep(0.26, 0.0, r)*0.85);
+  gl_FragColor = vec4(col, alpha);
+}`;
+
+/* ---------- 彩纸 ---------- */
+const CONF_VS = `
+attribute vec3 aOff; attribute vec3 aRot; attribute vec4 aColor; attribute vec3 aSize;
+varying vec4 vColor; varying vec2 vUv; varying float vShape; varying float vShade;
+mat3 rotX(float a){ float c = cos(a), s = sin(a); return mat3(1.0,0.0,0.0, 0.0,c,s, 0.0,-s,c); }
+mat3 rotY(float a){ float c = cos(a), s = sin(a); return mat3(c,0.0,-s, 0.0,1.0,0.0, s,0.0,c); }
+mat3 rotZ(float a){ float c = cos(a), s = sin(a); return mat3(c,s,0.0, -s,c,0.0, 0.0,0.0,1.0); }
+void main(){
+  vec3 p = position * vec3(aSize.x, aSize.y, 1.0);
+  mat3 R = rotZ(aRot.z) * rotY(aRot.y) * rotX(aRot.x);
+  p = R * p;
+  vShade = 0.72 + 0.28*abs((R * vec3(0.0, 0.0, 1.0)).z);
+  vUv = uv; vColor = aColor; vShape = aSize.z;
+  gl_Position = projectionMatrix * viewMatrix * vec4(p + aOff, 1.0);
+}`;
+const CONF_FS = `
+varying vec4 vColor; varying vec2 vUv; varying float vShape; varying float vShade;
+void main(){
+  if (vShape > 0.5 && vShape < 1.5 && length(vUv - 0.5) > 0.5) discard;
+  gl_FragColor = vec4(vColor.rgb * vShade, vColor.a);
+}`;
+
+function initScene() {
+  const canvas = $('#gl');
+  THREE.ColorManagement.enabled = false;            // 贴图与颜色都按 sRGB 原值直通
+  /* 画布带透明通道：地形淡出后露出下层的自定义背景网页 */
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor('#F4F1EA', 0);                 // 清成全透明：地形铺满时看不出差别，淡出后露出下层的背景网页
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 60);
+  camera.position.set(0, 0, CAM_Z);
+  Object.assign(G, { renderer, scene, camera, ray: new THREE.Raycaster() });
+  G.tilt.value = new THREE.Vector2();
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  /* 背景：等高线地形。放在最远的深度并走透明队列，这样 uAlpha 淡出时不会盖住卡包和卡片 */
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    transparent: true, depthTest: true, depthWrite: false,
+    uniforms: { uTime: G.time, uRes: { value: new THREE.Vector2(1, 1) }, uPar: { value: new THREE.Vector2() }, uAlpha: { value: 1 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime, uAlpha; uniform vec2 uRes; uniform vec2 uPar; varying vec2 vUv;
+      ${GLSL}
+      void main(){
+        vec2 p = (vUv - 0.5) * vec2(uRes.x/uRes.y, 1.0);
+        float f = fbm((p + uPar*0.05) * 1.35 + vec2(3.1, 1.7)) * 16.0;
+        float w = clamp(fwidth(f), 0.0005, 1.0);
+        float d1 = abs(fract(f + 0.5) - 0.5);
+        float d5 = abs(fract(f/5.0 + 0.5) - 0.5) * 5.0;
+        float fade = smoothstep(0.55, 0.12, w);
+        float line = max((1.0 - smoothstep(0.0, w*1.4, d1))*0.42, (1.0 - smoothstep(0.0, w*2.2, d5))*0.85) * fade;
+        vec3 col = mix(vec3(0.965, 0.953, 0.925), vec3(0.914, 0.890, 0.835), smoothstep(0.2, 0.95, length(p)));
+        col = mix(col, vec3(0.76, 0.72, 0.63), line*0.5);
+        col += (hash21(gl_FragCoord.xy + fract(uTime)*61.0) - 0.5) * 0.014;
+        gl_FragColor = vec4(col, uAlpha);
+      }`,
+  }));
+  bg.frustumCulled = false; bg.renderOrder = -10; scene.add(bg); G.bg = bg;
+
+  /* 卡包 */
+  const shadowTex = new THREE.CanvasTexture(drawShadow());
+  const faceTex = new THREE.CanvasTexture(drawFace());
+  G.shadowTex = shadowTex; G.shadowGeo = new THREE.PlaneGeometry(1, 1); G.cardGeo = new THREE.PlaneGeometry(CW, CH);
+  const packU = { map: { value: null }, uFace: { value: faceTex }, uTime: G.time, uTilt: G.tilt, uPivot: { value: 0 }, uGlow: { value: 0 }, uHint: { value: 1 } };
+  const body = new THREE.Mesh(packGrid([0, 0.035, 0.07, 0.16, 0.27, 0.39, 0.5, 0.61, 0.73, 0.83, 0.89, TEAR_V], 11, 48), new THREE.ShaderMaterial({ uniforms: packU, vertexShader: PACK_VS, fragmentShader: PACK_FS, alphaToCoverage: true }));
+  const strip = new THREE.Mesh(packGrid([TEAR_V, 0.93, 0.965, 1], 0, 48), new THREE.ShaderMaterial({ uniforms: packU, vertexShader: PACK_VS, fragmentShader: PACK_FS, defines: { STRIP: 1 }, alphaToCoverage: true }));
+  const flapU = { map: packU.map, uPivot: { value: 0 }, uLen: { value: 0 }, uTheta: { value: 0 } };
+  const flap = new THREE.Mesh(flapGeom(28), new THREE.ShaderMaterial({ uniforms: flapU, vertexShader: FLAP_VS, fragmentShader: FLAP_FS, side: THREE.DoubleSide, alphaToCoverage: true }));
+  flap.frustumCulled = false;
+  const flapGroup = new THREE.Group(); flapGroup.add(flap);
+  const packShadow = new THREE.Mesh(G.shadowGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.5 }));
+  packShadow.scale.set(PW * 1.1, 0.36, 1); packShadow.position.set(0, -PH / 2 - 0.14, -0.2);
+  const fan = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uTime: G.time, uReveal: { value: 0 }, uPower: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: FAN_FS,
+  }));
+  fan.position.set(0, TEAR_Y + 1.5 - 0.06, -0.4); fan.renderOrder = 1; fan.visible = false;
+  const group = new THREE.Group();
+  group.add(body, strip, flapGroup, packShadow, fan);
+  scene.add(group);
+  G.fan = fan;
+  G.pack = { group, body, strip, flap, flapGroup, packShadow, fan, packU, flapU, tex: null, aniso };
+
+  /* 彩纸 */
+  const base = new THREE.PlaneGeometry(1, 1), geo = new THREE.InstancedBufferGeometry();
+  geo.index = base.index; geo.setAttribute('position', base.attributes.position); geo.setAttribute('uv', base.attributes.uv);
+  const mk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N_CONF * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  const aOff = mk(3), aRot = mk(3), aColor = mk(4), aSize = mk(3);
+  geo.setAttribute('aOff', aOff); geo.setAttribute('aRot', aRot); geo.setAttribute('aColor', aColor); geo.setAttribute('aSize', aSize);
+  geo.instanceCount = 0;
+  const conf = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: CONF_VS, fragmentShader: CONF_FS, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+  conf.frustumCulled = false; conf.renderOrder = 5; scene.add(conf);
+  G.conf = { mesh: conf, geo, aOff, aRot, aColor, aSize, parts: [] };
+}
+
+function setPackTexture(canvas) {
+  const p = G.pack;
+  if (p.tex) p.tex.dispose();
+  p.tex = new THREE.CanvasTexture(canvas);
+  p.tex.anisotropy = p.aniso;
+  p.packU.map.value = p.tex;
+}
+
+/* ---------- 卡片 ---------- */
+function makeCard(work, no) {
+  const tex = new THREE.CanvasTexture(drawCardFace(work, no, 2));
+  tex.anisotropy = G.pack.aniso;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: tex }, uTime: G.time, uTilt: { value: new THREE.Vector2() }, uHolo: { value: RARITY[clamp(work.rarity | 0, 0, 3)].holo }, uHover: { value: 0 }, uDim: { value: 0 } },
+    vertexShader: CARD_VS, fragmentShader: CARD_FS, alphaToCoverage: true,
+  });
+  const mesh = new THREE.Mesh(G.cardGeo, mat); mesh.visible = false;
+  const shadow = new THREE.Mesh(G.shadowGeo, new THREE.MeshBasicMaterial({ map: G.shadowTex, transparent: true, depthWrite: false, opacity: 0 }));
+  shadow.visible = false; shadow.renderOrder = 2;
+  G.scene.add(mesh); G.scene.add(shadow);
+  return {
+    work, mesh, shadow, mat, tex, tilt: new THREE.Vector2(), live: false,
+    px: new Spring(0), py: new Spring(0), pz: new Spring(0), rx: new Spring(0), ry: new Spring(0), rz: new Spring(0), sc: new Spring(1),
+    hv: new Spring(0, 170, 21), dim: new Spring(0, 120, 18),
+  };
+}
+function disposeCard(c) {
+  G.scene.remove(c.mesh); G.scene.remove(c.shadow);
+  c.tex.dispose(); c.mat.dispose(); c.shadow.material.dispose();
+}
+
+/* ---------- 彩纸发射 ---------- */
+const CONF_COLORS = ['#FF5A5F', '#FFB400', '#36C5F0', '#7ED957', '#B58CFF', '#FF8FC7', '#FFFFFF', '#2347E8'];
+function spawnConfetti(origin, count = N_CONF) {
+  const c = G.conf; c.parts = [];
+  for (let i = 0; i < count; i++) {
+    const a = rand(-1.25, 1.25), sp = rand(4.5, 11.5), shape = Math.random();
+    const size = rand(0.05, 0.11);
+    c.parts.push({
+      x: origin.x + rand(-0.5, 0.5), y: origin.y + rand(-0.05, 0.15), z: rand(-0.2, 1.4),
+      vx: Math.sin(a) * sp * rand(0.6, 1.2), vy: Math.cos(a) * sp, vz: rand(-0.8, 1.6),
+      rx: rand(6.28), ry: rand(6.28), rz: rand(6.28), sx: rand(-9, 9), sy: rand(-9, 9), sz: rand(-5, 5),
+      w: size, h: shape > 0.8 ? size * rand(2.2, 4) : size * rand(0.55, 1), shape: shape > 0.45 && shape <= 0.8 ? 1 : 0,
+      col: hexRgb(CONF_COLORS[(Math.random() * CONF_COLORS.length) | 0]), age: 0, life: rand(2.2, 3.8), drag: rand(1.5, 2.6), g: rand(5.5, 9),
+    });
+  }
+}
+function stepConfetti(dt) {
+  const c = G.conf, parts = c.parts; let n = 0;
+  const off = c.aOff.array, rot = c.aRot.array, col = c.aColor.array, siz = c.aSize.array;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i]; p.age += dt;
+    if (p.age >= p.life) continue;
+    const k = Math.exp(-p.drag * dt);
+    p.vx *= k; p.vy = p.vy * k - p.g * dt; p.vz *= k;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    p.rx += p.sx * dt; p.ry += p.sy * dt; p.rz += p.sz * dt;
+    const fade = clamp((p.life - p.age) / 0.5) * clamp(p.age / 0.08);
+    off[n * 3] = p.x; off[n * 3 + 1] = p.y; off[n * 3 + 2] = p.z;
+    rot[n * 3] = p.rx; rot[n * 3 + 1] = p.ry; rot[n * 3 + 2] = p.rz;
+    col[n * 4] = p.col[0] / 255; col[n * 4 + 1] = p.col[1] / 255; col[n * 4 + 2] = p.col[2] / 255; col[n * 4 + 3] = fade * (1 - S.hideK.x);
+    siz[n * 3] = p.w; siz[n * 3 + 1] = p.h; siz[n * 3 + 2] = p.shape;
+    parts[n++] = p;
+  }
+  parts.length = n;
+  c.geo.instanceCount = n;
+  if (n) { c.aOff.needsUpdate = c.aRot.needsUpdate = c.aColor.needsUpdate = c.aSize.needsUpdate = true; }
+  c.mesh.visible = n > 0;
+}
+
+/* =========================================================
+   70 · 抽卡流程：待机 → 撕开 → 迸发 → 落位 → 浏览
+   ========================================================= */
+const S = {
+  phase: 'boot', packIdx: 0, works: [],
+  tear: 0, tearTarget: 0, auto: false, drag: null, tap: null, tick: -1, pct: -1,
+  hover: -1, hoverUv: null, ptr: { x: 0, y: 0, nx: 0, ny: 0, inside: false, ndc: null },
+  clock: 0, queue: [], layout: null, shake: 0, fanT: -1, flapBody: null,
+  packY: new Spring(-9, 60, 11), ran: new Set(), paused: false,
+  hidden: false, hideK: new Spring(0, 90, 16),          // 隐藏卡包：0 显示 → 1 收起
+  bgAlpha: 1, bgTarget: 1,                               // 地形背景的不透明度：自定义背景加载好后淡出
+  reduced: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+};
+let lastT = 0, lastQuiet = -1e9;
+const wake = () => { lastQuiet = -1e9; };
