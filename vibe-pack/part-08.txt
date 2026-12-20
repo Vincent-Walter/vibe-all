@@ -1,0 +1,210 @@
+const at = (delay, fn) => S.queue.push({ t: S.clock + delay, fn });
+const clearQueue = () => { S.queue.length = 0; };
+const currentPack = () => store.packs[S.packIdx % store.packs.length] || [];
+const currentTheme = () => PACKS[S.packIdx % PACKS.length];
+
+/* ---------- 布局：按视口宽高比决定一排还是两排 ---------- */
+function layoutScene() {
+  const stage = $('#stage'), w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h || !G.renderer) return;
+  const { renderer, camera, bg } = G;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  const dpr = renderer.getPixelRatio(); bg.material.uniforms.uRes.value.set(w * dpr, h * dpr);
+  const visH = 2 * CAM_Z * Math.tan(FOV * Math.PI / 360), visW = visH * w / h;
+  const n = Math.max(1, S.works.length), gap = 0.16, rowGap = 0.24;
+  const two = w / h < 0.82 && n > 2, rows = two ? [Math.ceil(n / 2), Math.floor(n / 2)] : [n];
+  const maxRow = Math.max(...rows);
+  const totalW = maxRow * CW + (maxRow - 1) * gap, totalH = rows.length * CH + (rows.length - 1) * rowGap;
+  const sc = Math.min(1.12, visW * 0.9 / totalW, visH * 0.7 / totalH);
+  const slots = [];
+  rows.forEach((cnt, r) => {
+    const y = ((rows.length - 1) / 2 - r) * (CH + rowGap) * sc - 0.06;
+    for (let k = 0; k < cnt; k++) slots.push({ x: (k - (cnt - 1) / 2) * (CW + gap) * sc, y, sc, rz: (k - (cnt - 1) / 2) * 0.028 });
+  });
+  const packSc = Math.min(1, visW * 0.78 / PW, visH * 0.7 / PH);
+  S.layout = { slots, sc, packSc, visW, visH };
+  G.pack.group.scale.setScalar(packSc);
+  wake();
+}
+
+/* ---------- 顶栏 / 提示 / 状态 ---------- */
+function updateHud() {
+  const theme = currentTheme(), np = store.packs.length, pi = S.packIdx % np, n = S.works.length, p = S.phase;
+  document.documentElement.style.setProperty('--accent', theme.color);
+  $('#crumb').innerHTML = `<span class="no">PACK ${pad2(pi + 1)}</span><span class="name">${theme.name} ${theme.en}</span>` +
+    `<span class="dots">${Array.from({ length: np }, (_, i) => `<i${i === pi ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  const hint = $('#hint'), txt = $('#hintText'), bAuto = $('#btnAuto'), bNext = $('#btnNext');
+  if (p === 'idle') {
+    hint.classList.remove('off'); txt.textContent = n ? '按住卡包顶部的虚线，向右撕开' : '卡包里还没有作品 · 先上传一个'; bAuto.hidden = !n; bNext.hidden = true;
+  } else if (p === 'tear') {
+    hint.classList.remove('off'); txt.innerHTML = `继续向右 · <b>${Math.round(S.tear * 100)}%</b>`; bAuto.hidden = true; bNext.hidden = true;
+  } else if (p === 'browse') {
+    hint.classList.remove('off'); txt.textContent = '点一张卡，在新窗口打开'; bAuto.hidden = true; bNext.hidden = false;
+  } else hint.classList.add('off');
+  $('#status').innerHTML = `第 <b>${pad2(pi + 1)}</b> / ${pad2(np)} 包 · 本包 <b>${n}</b> 张<br>已运行 <b>${S.ran.size}</b> / ${store.works.length} 个作品`;
+  $('#dexCount').textContent = store.works.length;
+}
+function setPhase(p) { S.phase = p; document.body.dataset.phase = p; updateHud(); }
+
+/* ---------- 发牌 ---------- */
+function dealPack() {
+  if (!G.renderer) return;
+  clearQueue();
+  G.cards.forEach(disposeCard); G.cards = [];
+  S.works = currentPack().slice();
+  S.tear = S.tearTarget = 0; S.auto = false; S.drag = null; S.tap = null; S.hover = -1; S.hoverUv = null; S.flapBody = null; S.fanT = -1; S.shake = 0; S.tick = -1;
+  const p = G.pack;
+  setPackTexture(drawPack(currentTheme(), S.works.length));
+  p.packU.uPivot.value = 0; p.packU.uGlow.value = 0; p.packU.uHint.value = 1;
+  p.flapU.uLen.value = 0; p.flapU.uTheta.value = 0;
+  p.group.visible = true;
+  if (p.flapGroup.parent !== p.group) p.group.add(p.flapGroup);
+  p.flapGroup.visible = true; p.flapGroup.position.set(0, 0, 0); p.flapGroup.rotation.set(0, 0, 0);
+  p.fan.visible = false; p.fan.material.uniforms.uPower.value = 0; p.fan.material.uniforms.uReveal.value = 0;
+  S.packY.k = 60; S.packY.c = 11; S.packY.snap(-9); S.packY.t = 0;
+  G.cards = S.works.map((w, i) => makeCard(w, i + 1));
+  G.cardMeshes = G.cards.map(c => c.mesh);
+  layoutScene();
+  setPhase('idle');
+}
+function onWorksChanged(focusId) {
+  refreshWorks(); renderDex();
+  if (BG.kind === 'work') showBg(false);                    // 背景选中的作品改了名或跳转地址：跟着换
+  if (!G.renderer) { updateHud(); return; }
+  let idx = S.packIdx % store.packs.length;
+  if (focusId) { const k = store.packs.findIndex(p => p.some(w => w.id === focusId)); if (k >= 0) idx = k; }
+  S.packIdx = Math.floor(S.packIdx / store.packs.length) * store.packs.length + idx;
+  dealPack();
+}
+
+/* ---------- 撕开 ---------- */
+function autoTear() {
+  if (S.phase !== 'idle' || !S.works.length || S.hidden) return;
+  sfxResume(); SFX.pack();
+  S.auto = true; S.tearTarget = 0; setPhase('tear');
+}
+function stepTear(dt) {
+  const p = G.pack, fanU = p.fan.material.uniforms;
+  if (S.phase === 'tear' && S.auto) S.tearTarget = Math.min(1, S.tearTarget + dt * 1.15);
+  S.tear += (S.tearTarget - S.tear) * (1 - Math.exp(-dt * (S.phase === 'tear' ? 26 : 10)));
+  if (Math.abs(S.tearTarget - S.tear) < 0.0005) S.tear = S.tearTarget;
+  const t = S.tear;
+  p.packU.uPivot.value = t; p.packU.uGlow.value = t;
+  p.flapU.uLen.value = t; p.flapU.uTheta.value = 2.7 * smooth(t);
+  if (!S.flapBody) p.flapGroup.position.x = (t - 0.5) * PW;
+  p.packU.uHint.value = lerp(p.packU.uHint.value, S.phase === 'idle' ? 1 : 0, 1 - Math.exp(-dt * 8));
+  if (S.phase === 'tear') {
+    if (t > 0.01) { p.fan.visible = true; fanU.uReveal.value = t; fanU.uPower.value = clamp(t * 1.5) * 0.9; }
+    const k = Math.floor(t * 16);
+    if (k !== S.tick) { S.tick = k; SFX.tick(t); buzz(6); }
+    const pct = Math.round(t * 100);
+    if (pct !== S.pct) { S.pct = pct; $('#hintText').innerHTML = `继续向右 · <b>${pct}%</b>`; }
+    if (t >= 0.975 && (S.auto || S.drag)) burst();
+  } else if (S.phase === 'idle') {
+    fanU.uPower.value *= Math.exp(-dt * 10);
+    if (fanU.uPower.value < 0.01) p.fan.visible = false;
+  }
+}
+
+/* ---------- 迸发 ---------- */
+function burst() {
+  if (S.phase !== 'tear') return;
+  const p = G.pack, n = G.cards.length, ps = S.layout.packSc;
+  S.tear = S.tearTarget = 1; S.auto = false; S.drag = null; S.tap = null;
+  setPhase('burst'); SFX.burst(); buzz(40);
+  p.fan.visible = true; p.fan.material.uniforms.uReveal.value = 1; S.fanT = 0;
+  G.scene.attach(p.flapGroup);
+  S.flapBody = { vx: rand(2.2, 3.4), vy: rand(3.2, 4.4), vz: rand(0.4, 1.2), rz: rand(-9, -5), ry: rand(1.5, 3.5), t: 0 };
+  S.packY.k = 24; S.packY.c = 7; S.packY.t = -10; S.packY.v = 0;
+  spawnConfetti({ x: 0, y: TEAR_Y * ps + 0.1 }, S.reduced ? 60 : N_CONF);
+  G.cards.forEach((c, i) => {
+    at(0.06 + i * 0.07, () => {
+      c.live = true;
+      c.px.snap(0); c.py.snap(TEAR_Y * ps - 0.45); c.pz.snap(-0.12); c.sc.snap(0.32); c.rx.snap(0); c.ry.snap(0); c.rz.snap(rand(-0.5, 0.5));
+      c.px.t = (i - (n - 1) / 2) * 0.36 + rand(-0.08, 0.08); c.py.t = (0.95 + (i % 2) * 0.14) * ps; c.pz.t = -0.05 + i * 0.045;
+      c.rz.t = rand(-0.45, 0.45); c.sc.t = 0.62 * S.layout.sc;
+      c.py.v = rand(11, 15); c.px.v = rand(-2, 2); c.rz.v = rand(-5, 5);
+    });
+  });
+  const tSpread = 0.06 + n * 0.07 + (S.reduced ? 0.1 : 0.5);
+  at(tSpread, () => {
+    if (!n) { toast('这个卡包是空的 · 先上传一个作品包'); at(0.9, dealPack); return; }
+    setPhase('spread');
+    G.cards.forEach((c, i) => {
+      c.px.k = c.py.k = 110; c.px.c = c.py.c = 15; c.pz.k = 90; c.pz.c = 14; c.sc.k = 120; c.sc.c = 16;
+      at(i * 0.05, () => SFX.land(i));
+    });
+  });
+  at(tSpread + 0.75, () => { if (S.phase === 'spread') setPhase('browse'); });
+}
+function nextPack() {
+  if (S.phase !== 'browse' || S.hidden) return;
+  setPhase('leave'); S.hover = -1; S.packIdx++; SFX.pack();
+  G.cards.forEach((c, i) => at(i * 0.035, () => {
+    c.py.k = 70; c.py.c = 12; c.py.t = 8 + i * 0.5; c.px.t = c.px.x + rand(-1.5, 1.5); c.rz.t = rand(-0.6, 0.6); c.sc.t = 0.7;
+  }));
+  at(0.5, dealPack);
+}
+
+/* ---------- 每帧更新 ---------- */
+function stepPack(dt) {
+  const p = G.pack, t = S.clock, idle = S.phase === 'idle' || S.phase === 'tear';
+  S.packY.step(dt); S.hideK.step(dt);
+  const hk = S.hideK.x, off = hk * (S.layout ? S.layout.visH : 7) * 0.95;      // 隐藏时整体沉到画面下方
+  p.group.position.y = S.packY.x + (idle ? Math.sin(t * 1.5) * 0.05 : 0) - off;
+  S.shake *= Math.exp(-dt * 7);
+  const k = 1 - Math.exp(-dt * 6);
+  p.group.rotation.y += ((idle ? S.ptr.nx * 0.2 : 0) - p.group.rotation.y) * k;
+  p.group.rotation.x += ((idle ? -S.ptr.ny * 0.1 : 0) - p.group.rotation.x) * k;
+  p.group.rotation.z = Math.sin(t * 38) * 0.045 * S.shake;
+  p.packShadow.material.opacity = 0.5 * clamp(1 + S.packY.x / 3) * clamp(1 - hk * 2);
+  p.group.visible = !((!idle && S.packY.x < -9.2) || hk > 0.985);      // 撕开后落出画面、或被隐藏时收起；重新显示时回来
+  if (S.flapBody) {
+    const f = S.flapBody, g = p.flapGroup; f.t += dt; f.vy -= 9 * dt;
+    g.position.x += f.vx * dt; g.position.y += f.vy * dt; g.position.z += f.vz * dt; g.rotation.z += f.rz * dt; g.rotation.y += f.ry * dt;
+    if (f.t > 1.3 || hk > 0.4) { g.visible = false; S.flapBody = null; }
+  }
+  if (S.fanT >= 0) {
+    S.fanT += dt;
+    const u = p.fan.material.uniforms;
+    u.uPower.value = S.fanT < 0.75 ? 1 : Math.max(0, 1 - (S.fanT - 0.75) / 0.9);
+    if (u.uPower.value <= 0) { p.fan.visible = false; S.fanT = -1; }
+  }
+}
+function stepCards(dt) {
+  const L = S.layout; if (!L) return;
+  const browsing = S.phase === 'browse', spreading = S.phase === 'spread';
+  const hk = S.hideK.x, off = hk * L.visH * 0.95, show = hk < 0.985;
+  G.cards.forEach((c, i) => {
+    if (!c.live) return;
+    if (spreading || browsing) {
+      const sl = L.slots[i], hov = browsing && i === S.hover;
+      c.px.t = sl.x; c.py.t = sl.y + (hov ? 0.1 * sl.sc : 0); c.pz.t = 0.25 + i * 0.012 + (hov ? 0.8 : 0);
+      c.sc.t = sl.sc * (hov ? 1.16 : (S.hover >= 0 ? 0.965 : 1));
+      c.rz.t = sl.rz * (hov ? 0.3 : 1);
+      if (hov && S.hoverUv) {
+        c.rx.t = -(S.hoverUv.y - 0.5) * 0.5; c.ry.t = (S.hoverUv.x - 0.5) * 0.7;
+        c.tilt.set((S.hoverUv.x - 0.5) * 2, (S.hoverUv.y - 0.5) * 2);
+      } else { c.rx.t = 0; c.ry.t = 0; c.tilt.multiplyScalar(Math.exp(-dt * 8)); }
+      c.hv.t = hov ? 1 : 0; c.dim.t = browsing && S.hover >= 0 && !hov ? 1 : 0;
+    } else { c.tilt.multiplyScalar(Math.exp(-dt * 6)); c.hv.t = 0; c.dim.t = 0; }
+    for (const key of ['px', 'py', 'pz', 'rx', 'ry', 'rz', 'sc', 'hv', 'dim']) c[key].step(dt);
+    const m = c.mesh;
+    m.position.set(c.px.x, c.py.x - off, c.pz.x); m.rotation.set(c.rx.x, c.ry.x, c.rz.x); m.scale.setScalar(Math.max(0.01, c.sc.x));
+    const u = c.mat.uniforms; u.uHover.value = c.hv.x; u.uDim.value = c.dim.x; u.uTilt.value.copy(c.tilt);
+    const sh = c.shadow, lift = Math.max(0, c.pz.x);
+    sh.position.set(c.px.x + 0.1 + lift * 0.12, c.py.x - off - 0.1 - lift * 0.16, c.pz.x - 0.3 - lift * 0.1);
+    sh.scale.set(CW * c.sc.x * 1.3, CH * c.sc.x * 1.25, 1);
+    sh.material.opacity = clamp(0.5 - c.hv.x * 0.16) * clamp((c.py.x + 3) / 3);
+    m.visible = show; sh.visible = show;
+  });
+}
+function pickCard() {
+  if (!S.ptr.ndc) return null;
+  G.ray.setFromCamera(S.ptr.ndc, G.camera);
+  const hit = G.ray.intersectObjects(G.cardMeshes || [], false)[0];
+  return hit ? { index: G.cards.findIndex(c => c.mesh === hit.object), uv: hit.uv } : null;
+}
+function stepHover() {
+  const canvas = $('#gl');
