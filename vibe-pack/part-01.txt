@@ -1,0 +1,172 @@
+
+/* =========================================================
+   20 · 工具函数、数据模型、本地存储
+   ========================================================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const easeInCubic = t => { t = clamp(t); return t * t * t; };
+const easeOutCubic = t => 1 - Math.pow(1 - clamp(t), 3);
+const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const uid = p => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad2 = n => String(n).padStart(2, '0');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+
+/* 稀有度 = 海拔等级：越高，卡面镭射越强 */
+const RARITY = [
+  { name: '丘陵', elev: '1000m', holo: 0.16, badge: '#7C8B82' },
+  { name: '高山', elev: '3000m', holo: 0.42, badge: '#2E8B57' },
+  { name: '雪山', elev: '5000m', holo: 0.72, badge: '#3B6FE0' },
+  { name: '巅峰', elev: '8848m', holo: 1.0, badge: '#C08A1E' },
+];
+/* 每开一包换一条「路线」配色 */
+const PACKS = [
+  { name: '山脊线', en: 'RIDGE', color: '#2347E8' },
+  { name: '日出线', en: 'SUNRISE', color: '#EE4B7C' },
+  { name: '苔原线', en: 'MOSS', color: '#2E8B57' },
+  { name: '冰川线', en: 'GLACIER', color: '#0E8FA3' },
+  { name: '火山线', en: 'EMBER', color: '#EF6A2B' },
+  { name: '极光线', en: 'AURORA', color: '#6B47E0' },
+];
+const ACCENTS = ['#2F6BFF', '#EE4B7C', '#2E8B57', '#0E8FA3', '#EF6A2B', '#6B47E0', '#C08A1E', '#1C2A23'];
+const KIND_LABEL = { demo: '示例程序', url: '网页程序', html: 'HTML 单文件', zip: 'ZIP 文件包' };
+/* 示例和上传的文件包若填了跳转地址，点卡就打开那个地址，按网页程序算 */
+const kindLabel = w => (w.url && w.kind !== 'url') ? '网页程序' : (KIND_LABEL[w.kind] || '网页程序');
+/* 跳转地址：可以是 http(s) 网址，也可以是相对本页的程序文件名（如 compass.html、sub/page.html）。
+   程序和本页（index.html）放在同一目录时，填文件名即可；相对地址按本页地址解析。 */
+const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+function parseLink(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return { ok: true, empty: true, href: '' };
+  if (SCHEME_RE.test(v)) {
+    let u; try { u = new URL(v); } catch (e) { return { ok: false, why: 'scheme' }; }
+    return /^https?:$/.test(u.protocol) ? { ok: true, rel: false, href: u.href } : { ok: false, why: 'scheme' };
+  }
+  if (v.startsWith('//')) return { ok: false, why: 'proto' };
+  if (v.startsWith('/')) return { ok: false, why: 'root' };       // 以 / 开头会指向网站根目录，而不是 index.html 所在目录
+  if (/^[?#]/.test(v)) return { ok: false, why: 'query' };
+  let base = location.href, b, u;
+  try { base = document.baseURI || location.href; b = new URL(base); u = new URL(v, base); } catch (e) { return { ok: false, why: 'scheme' }; }
+  return u.protocol === b.protocol && u.origin === b.origin ? { ok: true, rel: true, href: u.href, path: v } : { ok: false, why: 'scheme' };
+}
+const PER_PACK = 5;
+const MAX_FILE = 80 * 1024 * 1024;
+
+/* 内置示例作品：演示「点卡即运行」，可在图鉴里删掉或改掉 */
+const DEMO_WORKS = [
+  { id: 'demo-contour', kind: 'demo', demo: 'contour', name: '等高线', tagline: '噪声地形 · 实时等高线', rarity: 3, tags: ['Canvas', '生成艺术'], accent: '#2F6BFF' },
+  { id: 'demo-compass', kind: 'demo', demo: 'compass', name: '罗盘', tagline: '拖动指针 · 弹簧阻尼寻北', rarity: 1, tags: ['物理', '交互'], accent: '#EF6A2B' },
+  { id: 'demo-cadence', kind: 'demo', demo: 'cadence', name: '步频', tagline: '徒步节拍器 · 轻点测速', rarity: 2, tags: ['WebAudio', '工具'], accent: '#2E8B57' },
+  { id: 'demo-track', kind: 'demo', demo: 'track', name: '轨迹', tagline: '环线回放 · 海拔剖面', rarity: 2, tags: ['数据可视化'], accent: '#6B47E0' },
+  { id: 'demo-sunrise', kind: 'demo', demo: 'sunrise', name: '日出', tagline: '拖动时间 · 看天空换色', rarity: 0, tags: ['色彩', '小工具'], accent: '#EE4B7C' },
+];
+
+const store = {
+  db: null,
+  memory: { works: [], meta: [] },
+  userWorks: [], overrides: {}, deletedDemos: new Set(), sound: true, bg: null, packHidden: false,
+  auto: [], autoMeta: {}, autoHidden: [], autoInfo: { state: 'off', msg: '', repo: '', dir: '', cached: false },   // GitHub 自动加载的同级网页程序
+  works: [], packs: [],
+};
+
+/* ---------- IndexedDB（失败时退回内存，仅本次会话有效） ---------- */
+function idbOpen() {
+  return new Promise((res, rej) => {
+    if (!('indexedDB' in window)) return rej(new Error('no indexedDB'));
+    const r = indexedDB.open('vibe-pack', 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains('works')) db.createObjectStore('works', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'k' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('blocked'));
+  });
+}
+const idbAll = (db, name) => new Promise((res, rej) => { const q = db.transaction(name).objectStore(name).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); });
+const idbPut = (db, name, val) => new Promise((res, rej) => { const tx = db.transaction(name, 'readwrite'); tx.objectStore(name).put(val); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+const idbDel = (db, name, key) => new Promise((res, rej) => { const tx = db.transaction(name, 'readwrite'); tx.objectStore(name).delete(key); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+async function dbAll(name) { return store.db ? idbAll(store.db, name) : store.memory[name].slice(); }
+async function dbPut(name, val) {
+  if (store.db) return idbPut(store.db, name, val);
+  const key = val.id ?? val.k; store.memory[name] = store.memory[name].filter(v => (v.id ?? v.k) !== key); store.memory[name].push(val);
+}
+async function dbDel(name, key) {
+  if (store.db) return idbDel(store.db, name, key);
+  store.memory[name] = store.memory[name].filter(v => (v.id ?? v.k) !== key);
+}
+const saveMeta = (k, v) => dbPut('meta', { k, v }).catch(e => console.warn('[vibe-pack] 保存设置失败', e));
+
+async function loadStore() {
+  try { store.db = await idbOpen(); } catch (e) { console.warn('[vibe-pack] IndexedDB 不可用：上传的作品只在本次会话有效', e); }
+  const [works, meta] = await Promise.all([dbAll('works'), dbAll('meta')]);
+  store.userWorks = works || [];
+  for (const m of meta || []) {
+    if (m.k === 'overrides') store.overrides = m.v || {};
+    if (m.k === 'deletedDemos') store.deletedDemos = new Set(m.v || []);
+    if (m.k === 'sound') store.sound = !!m.v;
+    if (m.k === 'bg') store.bg = m.v || null;                    // 自定义背景：{ kind:'html', name, blob } 或 { kind:'url', url, name }
+    if (m.k === 'packHidden') store.packHidden = !!m.v;
+    if (m.k === 'autoMeta') store.autoMeta = (m.v && typeof m.v === 'object') ? m.v : {};          // 自动加载作品的本地改名 / 改地址
+    if (m.k === 'autoHidden') store.autoHidden = Array.isArray(m.v) ? m.v : [];                     // 本设备隐藏的自动加载作品
+  }
+  refreshWorks();
+}
+
+/* 把自动加载的同级网页、示例作品、用户作品切成若干包（每包最多 5 张，尽量均分） */
+function refreshWorks() {
+  const auto = store.auto.filter(w => !store.autoHidden.includes(w.id)).map(w => ({ ...w, ...(store.autoMeta[w.id] || {}) }));
+  const demos = DEMO_WORKS.filter(d => !store.deletedDemos.has(d.id)).map(d => ({ ...d, ...(store.overrides[d.id] || {}) }));
+  const mine = store.userWorks.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  store.works = [...auto, ...demos, ...mine];
+  const n = store.works.length, np = Math.max(1, Math.ceil(n / PER_PACK)), base = Math.floor(n / np), extra = n % np;
+  store.packs = [];
+  let k = 0;
+  for (let i = 0; i < np; i++) { const size = base + (i < extra ? 1 : 0); store.packs.push(store.works.slice(k, k + size)); k += size; }
+}
+
+/* 作品清单导出 / 导入（文件包本身不进 JSON，导入后需重新上传） */
+function exportManifest() {
+  return {
+    app: 'vibe-pack', v: 1, exportedAt: new Date().toISOString(),
+    works: store.userWorks.map(({ blob, file, ...rest }) => rest),
+    overrides: store.overrides, deletedDemos: [...store.deletedDemos],
+  };
+}
+async function importManifest(json) {
+  if (!json || json.app !== 'vibe-pack') throw new Error('不是 VIBE PACK 的清单文件');
+  let added = 0, skipped = 0;
+  for (const w of Array.isArray(json.works) ? json.works : []) {
+    if (!w || !w.id || !w.name) continue;
+    if (store.userWorks.some(x => x.id === w.id)) continue;
+    const lp = parseLink(w.url);
+    if (lp.ok && !lp.empty) { const { blob, file, size, fileName, ...rest } = w; await dbPut('works', { ...rest, kind: 'url', tags: w.tags || [], rarity: w.rarity | 0 }); added++; }   // 文件包本身不进清单，有链接的按链接作品导入
+    else skipped++;
+  }
+  if (json.overrides && typeof json.overrides === 'object') { store.overrides = { ...store.overrides, ...json.overrides }; await saveMeta('overrides', store.overrides); }
+  if (Array.isArray(json.deletedDemos)) { store.deletedDemos = new Set(json.deletedDemos); await saveMeta('deletedDemos', [...store.deletedDemos]); }   // 以清单为准：导出时还在的示例会回来
+  store.userWorks = await dbAll('works');
+  refreshWorks();
+  return { added, skipped };
+}
+
+/* =========================================================
+   25 · 浏览器内解包与「虚拟站点」
+   ZIP 读取：自己解析中央目录（不引库）；解压：DecompressionStream('deflate-raw')
+   运行：把包内每个文件变成 blob URL，再把 HTML / CSS / JS 里的相对路径改写成 blob URL
+   ========================================================= */
+const MIME = {
+  html: 'text/html;charset=utf-8', htm: 'text/html;charset=utf-8', css: 'text/css;charset=utf-8',
+  js: 'text/javascript;charset=utf-8', mjs: 'text/javascript;charset=utf-8', json: 'application/json',
+  svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', avif: 'image/avif', ico: 'image/x-icon', bmp: 'image/bmp',
+  woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', eot: 'application/vnd.ms-fontobject',
+  mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4',
+  mp4: 'video/mp4', webm: 'video/webm', glb: 'model/gltf-binary', gltf: 'model/gltf+json', wasm: 'application/wasm',
+  txt: 'text/plain;charset=utf-8', md: 'text/markdown;charset=utf-8', csv: 'text/csv;charset=utf-8', xml: 'application/xml', pdf: 'application/pdf',
+};
+const mimeOf = p => MIME[(p.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
