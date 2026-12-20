@@ -1,0 +1,190 @@
+        else d.status = `入口 ${entry} · 共 ${files2.size} 个文件 · ${fmtSize(f.size)}`;
+      } catch (e) { d.ok = false; d.status = '读不了这个 ZIP：' + (e.message || e); }
+    } else d.status = `${fmtSize(f.size)} · 单文件直接运行`;
+    if (modal.drafts.includes(d)) renderDrafts();
+  }
+}
+function addUrl() {
+  const v = $('#urlInput').value.trim(), p = parseLink(v);
+  if (!p.ok || p.empty) { toast('请输入程序文件名（如 compass.html），或 http(s) 开头的网址'); return; }
+  let name = '';
+  if (p.rel) name = (v.split(/[?#]/)[0].split('/').filter(Boolean).pop() || '').replace(/\.html?$/i, '').slice(0, 14);
+  else { try { name = new URL(v).hostname.replace(/^www\./, '').slice(0, 14); } catch (e) { /* 忽略 */ } }
+  modal.drafts.push({ id: uid('w'), kind: 'url', url: v, name: name || '网页作品', tagline: '', rarity: 1, accent: ACCENTS[(modal.drafts.length + store.userWorks.length) % 7], tags: '', status: p.rel ? '点卡后会在新窗口打开这个文件（相对本页）' : '点卡后会在新窗口打开这个地址', ok: true });
+  $('#urlInput').value = ''; renderDrafts();
+}
+async function saveModal() {
+  const btn = $('#modalSave'); btn.disabled = true;
+  try {
+    const now = Date.now(); let focus = null;
+    for (const d of modal.drafts) {
+      const link = (d.url || '').trim();
+      const meta = { name: d.name.trim() || '未命名', tagline: d.tagline.trim(), rarity: d.rarity, accent: d.accent, tags: d.tags.split(/[\s,，]+/).map(s => s.trim()).filter(Boolean).slice(0, 3) };
+      if (modal.mode === 'edit') {
+        const w = store.works.find(x => x.id === d.id); if (!w) continue;
+        if (w.kind === 'demo') { store.overrides[w.id] = link ? { ...meta, url: link } : meta; await saveMeta('overrides', store.overrides); }
+        else if (w.auto) {
+          store.autoMeta[w.id] = { ...meta, url: link || w.url };    // 自动加载的作品：本地覆盖（换设备 / 访客看到的是仓库里的默认样子）
+          await saveMeta('autoMeta', store.autoMeta);
+        }
+        else {
+          const rec = store.userWorks.find(x => x.id === d.id); Object.assign(rec, meta);
+          if (d.kind === 'url') rec.url = link; else if (link) rec.url = link; else delete rec.url;     // 跳转地址可改；文件包留空则仍运行文件
+          await dbPut('works', rec);
+        }
+        focus = w.id;
+      } else {
+        const rec = { id: d.id, kind: d.kind, createdAt: now + Math.random(), ...meta };
+        if (d.kind === 'url') rec.url = link; else { rec.blob = d.file; rec.fileName = d.file.name; rec.size = d.file.size; if (link) rec.url = link; }
+        await dbPut('works', rec); store.userWorks.push(rec); focus = rec.id;
+      }
+    }
+    const edited = modal.mode === 'edit';
+    closeModal(); onWorksChanged(focus);
+    toast(edited ? '已保存' : '已加入卡包 · 撕开看看');
+  } catch (e) { console.error(e); toast('保存失败：' + (e.message || e)); }
+  finally { btn.disabled = false; }
+}
+
+/* ---------- 打开作品 ----------
+   抽卡页是主页面：点一张卡，作品在新窗口打开。
+   · 填了跳转地址  直接开那个地址（网址，或相对本页的程序文件名）
+   · demo / html  开一个 blob 页面
+   · zip          先在点击手势里开一个空白窗口（免得解包耗时后被弹窗拦截），解包后跳进去
+   浏览器拦截弹窗时，退回页内运行器（iframe）。 */
+const viewer = { token: 0, work: null, sites: [] };          // 页内运行器，仅在弹窗被拦截时使用
+const launched = [];                                          // 新窗口里打开的站点：{ w, sites }
+const revokeSite = s => { if (!s.pinned) s.urls.forEach(u => { if (u.startsWith('blob:')) URL.revokeObjectURL(u); }); };
+const releaseSites = () => { viewer.sites.forEach(revokeSite); viewer.sites = []; };
+setInterval(() => {                                           // 新窗口关掉后，回收它占用的 blob
+  for (let i = launched.length - 1; i >= 0; i--) if (launched[i].w.closed) { launched[i].sites.forEach(revokeSite); launched.splice(i, 1); }
+}, 4000);
+const REL_RE = /^([a-z][a-z0-9+.-]*:|\/\/|#)/i;
+function findPageLink(e) {
+  const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a || e.defaultPrevented) return null;
+  const raw = (a.getAttribute('href') || '').trim();
+  return !raw || REL_RE.test(raw) ? null : { a, raw };       // 绝对地址、锚点照常处理
+}
+function noteWindow(w, title, text) {
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#F4F1EA;color:#1C2A23;font:15px/1.7 system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif"><div style="padding:24px;text-align:center">${esc(text)}</div></body></html>`);
+  w.document.close();
+}
+/* 等新窗口真正停在目标地址上（blob 页面与本页同源，可以直接读它的 document） */
+function whenAt(w, href, cb, tries = 300) {
+  const base = href.split(/[?#]/)[0];
+  const check = () => {
+    let doc = null, ok = false;
+    try { doc = w.closed ? null : w.document; ok = !!doc && w.location.href.split(/[?#]/)[0] === base && doc.readyState !== 'loading' && !!doc.documentElement; }
+    catch (e) { tries = 0; }                                  // 读不到说明已跳到别处，不再等
+    if (ok) { cb(doc); return; }
+    if (tries-- > 0) setTimeout(check, 100);
+  };
+  check();
+}
+/* 包内页面之间的链接：blob 文档里相对地址解析不了，这里在点击时接管，重新以那个页面为入口解一次包 */
+function hookWinLinks(w, work, site, rec) {
+  whenAt(w, site.url, doc => {
+    doc.addEventListener('click', e => {
+      const hit = findPageLink(e); if (!hit) return;
+      e.preventDefault();
+      const r = site.resolve(hit.raw);
+      if (!r || !site.pages.includes(r.path)) { toast('包里没有这个页面：' + hit.raw); return; }
+      openSitePage(w, work, r, hit.a.target === '_blank', rec);
+    }, true);
+  });
+}
+async function openSitePage(w, work, r, another, rec) {
+  const target = another ? window.open('', '_blank') : w;
+  if (!target) { toast('浏览器拦截了新窗口'); return; }
+  const rec2 = another ? { w: target, sites: [] } : rec;
+  if (another) launched.push(rec2);
+  noteWindow(target, work.name, '正在打开 ' + r.path.split('/').pop() + ' …');
+  try {
+    const next = await buildSite(work.blob, r.path);
+    rec2.sites.push(next);
+    if (target.closed) return;
+    target.location.href = next.url + r.tail;
+    hookWinLinks(target, work, next, rec2);
+  } catch (e) { console.error(e); if (!target.closed) noteWindow(target, work.name, '打开失败：' + (e.message || e)); }
+}
+async function launchZip(w, work) {
+  const rec = { w, sites: [] }; launched.push(rec);
+  noteWindow(w, work.name, `正在解包「${work.name}」…`);
+  try {
+    const site = await buildSite(work.blob);
+    rec.sites.push(site);
+    if (w.closed) return;
+    w.location.href = site.url;
+    hookWinLinks(w, work, site, rec);
+    toast('已在新窗口打开「' + work.name + '」');
+  } catch (e) { console.error(e); if (!w.closed) noteWindow(w, work.name, '运行失败：' + (e.message || e)); }
+}
+function openWork(work) {
+  sfxResume(); SFX.open(); S.ran.add(work.id); updateHud();
+  let w = null;
+  if (work.url) { w = window.open(work.url, '_blank'); if (w) w.opener = null; }
+  else if (work.kind === 'zip') w = window.open('', '_blank');
+  else {
+    const u = URL.createObjectURL(new Blob([work.kind === 'demo' ? DEMOS[work.demo]() : work.blob], { type: MIME.html }));
+    w = window.open(u, '_blank');
+    if (w) launched.push({ w, sites: [{ url: u, urls: [u] }] }); else URL.revokeObjectURL(u);
+  }
+  if (w) { if (work.kind === 'zip') launchZip(w, work); toast((work.kind === 'zip' ? '正在新窗口打开「' : '已在新窗口打开「') + work.name + '」'); return; }
+  toast('浏览器拦截了新窗口 · 改为在页内打开'); openInViewer(work);
+}
+
+/* ---------- 页内运行器（弹窗被拦截时的退路） ---------- */
+function hookSiteLinks(work, site, token) {
+  const frame = $('#vFrame'), doc = frame.contentDocument;
+  if (!doc || !doc.documentElement) return;
+  doc.addEventListener('click', e => {
+    const hit = findPageLink(e); if (!hit) return;
+    e.preventDefault();
+    const r = site.resolve(hit.raw);
+    if (!r || !site.pages.includes(r.path)) { toast('包里没有这个页面：' + hit.raw); return; }
+    gotoSitePage(work, r, hit.a.target === '_blank', token);
+  }, true);
+}
+async function gotoSitePage(work, r, newTab, token) {
+  const frame = $('#vFrame'), load = $('#vLoad');
+  try {
+    const next = await buildSite(work.blob, r.path);
+    if (viewer.token !== token) { revokeSite(next); return; }
+    viewer.sites.push(next);
+    if (newTab) { next.pinned = true; window.open(next.url + r.tail, '_blank', 'noopener'); return; }   // 新标签页里的站点不回收
+    const prev = viewer.sites.length > 1 ? viewer.sites[viewer.sites.length - 2] : null;
+    load.hidden = false; load.textContent = '正在打开 ' + r.path.split('/').pop() + ' …';
+    $('#vOpen').href = next.url;
+    frame.onload = () => { if (viewer.token !== token) return; load.hidden = true; hookSiteLinks(work, next, token); if (prev) revokeSite(prev); };
+    frame.src = next.url + r.tail;
+  } catch (e) { console.error(e); toast('打开失败：' + (e.message || e)); }
+}
+async function openInViewer(work) {
+  const token = ++viewer.token; viewer.work = work;
+  $('#vName').textContent = work.name;
+  $('#vKind').textContent = kindLabel(work) + (work.tagline ? ' · ' + work.tagline : '');
+  const frame = $('#vFrame'), load = $('#vLoad'), op = $('#vOpen'), dl = $('#vDownload');
+  $('#viewer').hidden = false; S.paused = true;
+  /* 自己的程序（示例 / 上传的包）直接同源运行；外部链接放进沙箱，防止它跳转顶层页面 */
+  if (work.url) frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads');
+  else frame.removeAttribute('sandbox');
+  frame.src = 'about:blank'; load.hidden = false; load.textContent = work.kind === 'zip' ? '正在解包…' : '正在加载…';
+  op.removeAttribute('href'); dl.hidden = true; dl.removeAttribute('href');
+  $('#vBack').focus();
+  try {
+    let r;
+    if (work.url) r = { url: work.url, urls: [] };
+    else if (work.kind === 'demo') { const u = URL.createObjectURL(new Blob([DEMOS[work.demo]()], { type: MIME.html })); r = { url: u, urls: [u] }; }
+    else if (work.kind === 'html') { const u = URL.createObjectURL(new Blob([work.blob], { type: MIME.html })); r = { url: u, urls: [u] }; }
+    else if (work.kind === 'zip') r = await buildSite(work.blob);
+    else r = { url: work.url, urls: [] };
+    if (viewer.token !== token) { revokeSite(r); return; }
+    viewer.sites.push(r);
+    op.href = r.url;
+    if (work.blob) { dl.href = URL.createObjectURL(work.blob); dl.download = work.fileName || (work.name + (work.kind === 'zip' ? '.zip' : '.html')); dl.hidden = false; }
+    frame.onload = () => { if (viewer.token !== token) return; load.hidden = true; if (r.pages) hookSiteLinks(work, r, token); };
+    frame.src = r.url;
+  } catch (e) {
+    console.error(e);
