@@ -1,0 +1,125 @@
+    if (viewer.token === token) load.textContent = '运行失败：' + (e.message || e);
+  }
+}
+function closeViewer() {
+  viewer.token++;
+  $('#viewer').hidden = true; $('#vFrame').src = 'about:blank';
+  releaseSites(); viewer.work = null; S.paused = false;
+  $('#gl').focus({ preventScroll: true });
+}
+
+/* ---------- 音效开关 ---------- */
+function updateSoundBtn() {
+  $('#btnSound').setAttribute('aria-pressed', String(sfx.on));
+  $('#sndOn').style.display = sfx.on ? '' : 'none'; $('#sndOff').style.display = sfx.on ? 'none' : '';
+}
+function setSound(on) { sfx.on = store.sound = on; updateSoundBtn(); saveMeta('sound', on); if (on) { sfxResume(); SFX.open(); } }
+
+/* ---------- 事件绑定 ---------- */
+function bindUI() {
+  $('#btnDex').onclick = openDex; $('#btnDexClose').onclick = closeDex; $('#scrim').onclick = closeDex;
+  $('#btnAdd').onclick = openAdd;
+  $('#btnSound').onclick = () => setSound(!sfx.on);
+  $('#btnAuto').onclick = autoTear; $('#btnNext').onclick = nextPack;
+  $('#dexGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const id = b.dataset.id, act = b.dataset.act;
+    if (act === 'open') { const w = store.works.find(x => x.id === id); if (w) openWork(w); }
+    else if (act === 'edit') openEdit(id);
+    else if (act === 'del') deleteWork(id);
+    else if (act === 'dl') { const w = store.works.find(x => x.id === id); if (w && w.blob) downloadBlob(w.blob, w.fileName || (w.name + (w.kind === 'zip' ? '.zip' : '.html'))); }
+  });
+  $('#btnExport').onclick = () => downloadBlob(new Blob([JSON.stringify(exportManifest(), null, 2)], { type: 'application/json' }), 'vibe-pack-manifest.json');
+  $('#btnImport').onclick = () => $('#importInput').click();
+  $('#importInput').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const r = await importManifest(JSON.parse(await f.text())); onWorksChanged();
+      toast(`导入完成：新增 ${r.added} 个链接作品` + (r.skipped ? `，另有 ${r.skipped} 个文件包需重新上传` : ''));
+    } catch (err) { toast('导入失败：' + (err.message || err)); }
+  };
+  $('#btnRestore').onclick = async () => {
+    store.deletedDemos.clear(); store.overrides = {}; store.autoMeta = {}; store.autoHidden = [];
+    await saveMeta('deletedDemos', []); await saveMeta('overrides', {}); await saveMeta('autoMeta', {}); await saveMeta('autoHidden', []);
+    onWorksChanged(); toast('已恢复示例和自动加载的作品');
+  };
+  $('#autoBar').addEventListener('click', e => { if (e.target.closest('[data-act="auto-refresh"]')) loadAutoWorks(); });
+
+  $$('#modalTabs [role=tab]').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  $('#modalClose').onclick = closeModal; $('#modalCancel').onclick = closeModal; $('#modalSave').onclick = saveModal; $('#urlAdd').onclick = addUrl;
+  $('#modal').addEventListener('pointerdown', e => { if (e.target === $('#modal')) closeModal(); });
+  $('#fileInput').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+  $('#urlInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addUrl(); } });
+  const drop = $('#drop');
+  drop.addEventListener('dragenter', () => drop.classList.add('over')); drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  $('#drafts').addEventListener('input', e => {
+    const row = e.target.closest('.draft'); if (!row) return;
+    const d = modal.drafts[+row.dataset.i], f = e.target.dataset.f;
+    if (!d || !f) return;
+    d[f] = e.target.value;
+    if (f === 'url') paintDraftStatus(row, d);          // 不重绘整行，保住输入焦点
+  });
+  $('#drafts').addEventListener('click', e => {
+    const row = e.target.closest('.draft'); if (!row) return;
+    const d = modal.drafts[+row.dataset.i]; if (!d) return;
+    const r = e.target.closest('[data-r]'), c = e.target.closest('[data-c]');
+    if (r) d.rarity = +r.dataset.r; else if (c) d.accent = c.dataset.c;
+    else if (e.target.closest('[data-act="rm"]')) { modal.drafts.splice(+row.dataset.i, 1); renderDrafts(); return; }
+    else return;
+    renderDrafts();
+  });
+  /* 把文件直接拖到页面任意位置也能加作品 */
+  window.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) e.preventDefault(); });
+  window.addEventListener('drop', e => {
+    if (!e.dataTransfer || !e.dataTransfer.files.length || !$('#bgModal').hidden) return;
+    e.preventDefault(); drop.classList.remove('over');
+    if ($('#modal').hidden) openAdd();
+    addFiles(e.dataTransfer.files);
+  });
+
+  $('#vBack').onclick = closeViewer;
+  $('#vOpen').addEventListener('click', () => { const s = viewer.sites[viewer.sites.length - 1]; if (s && s.urls.length) s.pinned = true; });   // 新窗口里还要用，不回收
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('#viewer').hidden) closeViewer();
+    else if (!$('#modal').hidden) closeModal();
+    else if (!$('#bgModal').hidden) closeBgModal();
+    else if ($('#dex').classList.contains('on')) closeDex();
+  });
+}
+
+/* =========================================================
+   90 · 启动
+   ========================================================= */
+async function loadFonts() {
+  if (!document.fonts || !document.fonts.load) return;
+  const text = ['作品集卡包', '沿虚线撕开  →', '张', '示例程序', '网页程序', 'HTML 单文件', 'ZIP 文件包', '丘陵', '高山', '雪山', '巅峰',
+    ...store.works.flatMap(w => [w.name, w.tagline, ...(w.tags || [])])].join('');
+  try {
+    await Promise.all([
+      document.fonts.load('900 32px "Noto Sans SC"', text),
+      document.fonts.load('700 32px "Noto Sans SC"', text),
+      document.fonts.load('500 16px "Noto Sans SC"', text),
+      document.fonts.load('700 24px "Barlow Condensed"', 'VIBE PACK No. 0123456789m° RIDGE SUNRISE MOSS GLACIER EMBER AURORA'),
+    ]);
+  } catch (e) { /* 字体加载失败就用系统字体 */ }
+}
+async function boot() {
+  bindUI(); bindBg();
+  await loadStore();
+  sfx.on = store.sound; updateSoundBtn(); renderDex(); updateHud();
+  loadBg(store.bg); setPackHidden(store.packHidden, true);
+  try {
+    const autoP = loadAutoWorks().catch(e => console.warn('[vibe-pack] 自动加载同级网页失败', e));
+    await Promise.all([loadThree(), Promise.race([loadFonts(), new Promise(r => setTimeout(r, 4000))]), Promise.race([autoP, new Promise(r => setTimeout(r, 2800))])]);
+    initScene(); bindPointer(); showBg(true); layoutScene(); dealPack();
+    requestAnimationFrame(frame);
+  } catch (e) {
+    console.error('[vibe-pack] 3D 场景初始化失败', e);
+    $('#nogl').hidden = false; $('#gl').hidden = true; $('#hint').classList.add('off');
+  }
+}
+boot();
+
+/* 调试入口：控制台里用 __vibe 查看状态 */
+window.__vibe = { S, G, store, BG, openWork, autoTear, nextPack, burst, dealPack, closeViewer, buildSite, tick, setPackHidden, showBg, exportManifest, importManifest, parseLink, loadAutoWorks, ghTarget };
