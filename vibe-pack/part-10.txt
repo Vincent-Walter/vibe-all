@@ -1,0 +1,196 @@
+  if (silent) S.hideK.snap(h ? 1 : 0); else S.hideK.t = h ? 1 : 0;
+  document.body.classList.toggle('pack-off', h);
+  const b = $('#btnHide'), label = h ? '显示卡包' : '隐藏卡包';
+  b.classList.toggle('on', h); b.title = label; b.setAttribute('aria-label', label);
+  $('#hideT').textContent = label; $('#eyeOff').style.display = h ? '' : 'none';
+  if (h) {
+    S.drag = null; S.auto = false; S.tap = null; S.hover = -1;
+    if (S.phase === 'tear') { S.tearTarget = 0; setPhase('idle'); }
+  }
+  if (!silent) saveMeta('packHidden', h);
+  wake();
+}
+
+function bindBg() {
+  $('#btnBg').onclick = openBgModal; $('#bgClose').onclick = closeBgModal; $('#bgDone').onclick = closeBgModal;
+  $('#bgModal').addEventListener('pointerdown', e => { if (e.target === $('#bgModal')) closeBgModal(); });
+  $('#bgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; setBgFile(f, 'html'); };
+  $('#bgImgFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; setBgFile(f, 'image'); };
+  $('#bgWorkGo').onclick = () => setBgWork($('#bgWork').value);
+  $('#bgUrlGo').onclick = () => setBgUrl($('#bgUrl').value);
+  $('#bgUrl').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setBgUrl($('#bgUrl').value); } });
+  $('#bgReset').onclick = () => clearBg(false);
+  $('#btnHide').onclick = () => setPackHidden(!S.hidden);
+  const zone = (id, fn) => {
+    const el = $(id);
+    el.addEventListener('dragenter', () => el.classList.add('over')); el.addEventListener('dragleave', () => el.classList.remove('over'));
+    el.addEventListener('dragover', e => e.preventDefault());
+    el.addEventListener('drop', e => {
+      e.preventDefault(); e.stopPropagation(); el.classList.remove('over');
+      if (e.dataTransfer && e.dataTransfer.files.length) fn(e.dataTransfer.files[0]);
+    });
+  };
+  zone('#bgDropHtml', f => setBgFile(f, 'html'));
+  zone('#bgDropImg', f => setBgFile(f, 'image'));
+}
+
+/* =========================================================
+   78 · GitHub 自动加载：把同目录（和 index.html 同级）的 .html 程序变成卡片
+   =========================================================
+   浏览器不能直接列目录，所以部署在 GitHub Pages 上时，用 GitHub 的公开 Contents 接口
+   列出「本页所在目录」里的 .html 文件（index / 404 / 本页除外），每个生成一张卡片：
+     · 卡片名优先用那个页面 <title>，其次用文件名；有 <meta name="description"> 就当简介
+     · 点卡直接打开同目录下那个文件（就是作品里的「跳转的程序」填了文件名）
+     · 卡片可以像别的作品一样编辑（存本地覆盖 autoMeta）、删除（本设备隐藏 autoHidden）
+     · 结果缓存在 localStorage：接口限流（每 IP 每小时 60 次）或断网时先用上次的列表
+   非 github.io 域名（自定义域名 / 本地预览）可在地址后加 ?repo=owner/repo（可选 &dir=子目录）手动指定。
+   ========================================================= */
+const AUTO_LS = 'vibe-pack.auto.v1';
+let autoSeq = 0;
+
+const autoKey = t => t.owner.toLowerCase() + '/' + t.repo.toLowerCase() + (t.dir ? '/' + t.dir.toLowerCase() : '');
+
+/* 当前页面在 GitHub Pages 上是哪个仓库、哪个目录；不是 github.io 又没有 ?repo= 就返回 null */
+function ghTarget() {
+  let sp = null; try { sp = new URLSearchParams(location.search); } catch (e) { /* 忽略 */ }
+  const q = ((sp && sp.get('repo')) || '').trim().replace(/^\/+|\/+$/g, '');
+  if (q) {
+    const seg = q.split('/').filter(Boolean);
+    if (seg.length < 2) return null;
+    const dir = seg.slice(2).join('/') || ((sp.get('dir') || '').replace(/^\/+|\/+$/g, ''));
+    return { owner: seg[0], repo: seg[1], dir };
+  }
+  const hm = /^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\.github\.io$/i.exec(location.hostname || '');
+  if (!hm) return null;
+  let p = location.pathname || '/';
+  if (!p.endsWith('/')) p = p.slice(0, p.lastIndexOf('/') + 1);            // 去掉页面文件名，拿到所在目录
+  const seg = p.split('/').filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
+  if (!seg.length) return { owner: hm[1], repo: hm[1] + '.github.io', dir: '' };   // 用户主页仓库 owner.github.io
+  return { owner: hm[1], repo: seg[0], dir: seg.slice(1).join('/') };      // 项目仓库 owner.github.io/<repo>/…
+}
+const autoSelf = () => { const s = (location.pathname || '').split('/').pop() || ''; try { return decodeURIComponent(s).toLowerCase(); } catch (e) { return s.toLowerCase(); } };
+const autoRepoLabel = t => t.owner + '/' + t.repo + (t.dir ? '/' + t.dir : '');
+
+function autoCacheRead(t) {
+  try {
+    const d = JSON.parse(localStorage.getItem(AUTO_LS) || 'null');
+    return d && d.key === autoKey(t) && Array.isArray(d.files) ? d.files.filter(f => f && f.name) : null;
+  } catch (e) { return null; }
+}
+function autoCacheWrite(t, files) {
+  try { localStorage.setItem(AUTO_LS, JSON.stringify({ key: autoKey(t), at: Date.now(), files: files.map(f => ({ name: f.name, title: f.title || '', desc: f.desc || '' })) })); } catch (e) { /* 存不下就不缓存 */ }
+}
+
+/* ---------- 从页面里读标题和简介（只取前 16 KB） ---------- */
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+function decodeEnt(s) {
+  return String(s || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    const k = e.toLowerCase();
+    if (ENT[k]) return ENT[k];
+    if (e[0] === '#') {
+      const n = k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+      try { return Number.isFinite(n) ? String.fromCodePoint(n) : m; } catch (err) { return m; }
+    }
+    return m;
+  });
+}
+const cleanText = s => decodeEnt(String(s || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+function parseHeadMeta(txt) {
+  const title = cleanText((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(txt) || [])[1] || '');
+  let desc = '';
+  const re = /<meta\b[^>]*>/ig; let tag;
+  while ((tag = re.exec(txt))) {
+    if (!/\bname\s*=\s*["']?description\b/i.test(tag[0])) continue;
+    const c = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(tag[0]);
+    if (c) { desc = cleanText(c[1] ?? c[2] ?? c[3] ?? ''); if (desc) break; }
+  }
+  return { title, desc };
+}
+async function pageMetaFor(file) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch(encodeURIComponent(file), { headers: { Range: 'bytes=0-16383' }, signal: ctl.signal });
+    if (!r.ok && r.status !== 206) return { title: '', desc: '' };
+    return parseHeadMeta(await r.text());
+  } catch (e) { return { title: '', desc: '' }; }
+  finally { clearTimeout(tm); }
+}
+
+const clipName = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 18 ? s.slice(0, 17) + '…' : s; };
+const clipTag = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 26 ? s.slice(0, 25) + '…' : s; };
+function autoNameFromFile(file) {
+  const base = String(file || '').replace(/\.html?$/i, '').replace(/[-_]+/g, ' ').trim();
+  if (!base) return '网页程序';
+  return /^[a-z0-9 ]+$/i.test(base) && base === base.toLowerCase() ? base.replace(/(^|\s)([a-z])/g, (m, a, b) => a + b.toUpperCase()) : base;
+}
+function autoWorksFrom(t, files) {
+  return files.map(f => ({
+    id: 'gh:' + autoKey(t) + '/' + f.name, kind: 'url', auto: true, ghFile: f.name,
+    url: f.name,                                                        // 同目录相对地址；用户改过跳转地址则用 autoMeta 里的
+    name: clipName(f.title || autoNameFromFile(f.name)) || autoNameFromFile(f.name),
+    tagline: clipTag(f.desc || '自动加载的网页程序'),
+    rarity: 1, accent: ACCENTS[hashStr(f.name) % ACCENTS.length], tags: ['GitHub'],
+  }));
+}
+
+/* ---------- 拉取列表 ---------- */
+const ghFetch = (url, opts, ms) => {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
+  return fetch(url, { ...opts, signal: ctl.signal }).finally(() => clearTimeout(tm));
+};
+function ghErrText(r) {
+  if (r.status === 404) return '找不到这个仓库或目录（需要是公开仓库）';
+  if (r.status === 403 || r.status === 429) {
+    const rem = r.headers.get('x-ratelimit-remaining');
+    return rem === '0' ? 'GitHub 接口被限流了（每小时 60 次），过一会儿再试' : 'GitHub 拒绝访问（' + r.status + '，可能是接口限流）';
+  }
+  return 'GitHub 返回 ' + r.status;
+}
+
+async function loadAutoWorks() {
+  const seq = ++autoSeq, t = ghTarget();
+  if (!t) { store.auto = []; store.autoInfo = { state: 'off', msg: '', repo: '', dir: '', cached: false }; applyAuto(); return; }
+  const repoLabel = autoRepoLabel(t);
+  store.autoInfo = { state: 'loading', msg: '', repo: repoLabel, dir: t.dir, cached: false };
+  renderAutoBar();
+  const api = 'https://api.github.com/repos/' + encodeURIComponent(t.owner) + '/' + encodeURIComponent(t.repo) +
+    '/contents/' + (t.dir ? t.dir.split('/').filter(Boolean).map(encodeURIComponent).join('/') : '');
+  let files = null, err = '';
+  try {
+    const r = await ghFetch(api, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-cache' }, 10000);
+    if (!r.ok) throw new Error(ghErrText(r));
+    const list = await r.json();
+    if (!Array.isArray(list)) throw new Error('仓库返回的内容看不懂');
+    const self = autoSelf();
+    const names = list
+      .filter(e => e && e.type === 'file' && /\.html?$/i.test(e.name) && !e.name.startsWith('.'))
+      .map(e => e.name)
+      .filter(n => { const l = n.toLowerCase(); return l !== 'index.html' && l !== 'index.htm' && l !== '404.html' && l !== self; })
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }));
+    const metas = await Promise.all(names.map(pageMetaFor));
+    files = names.map((n, i) => ({ name: n, title: (metas[i] || {}).title || '', desc: (metas[i] || {}).desc || '' }));
+  } catch (e) { err = (e && e.message) || '网络连不上 GitHub'; }
+  if (seq !== autoSeq) return;                                          // 期间又发起了新的请求
+  if (!files) {
+    const cached = autoCacheRead(t);
+    if (cached) { files = cached; store.autoInfo = { state: 'ok', msg: '', repo: repoLabel, dir: t.dir, cached: true }; }
+    else { store.autoInfo = { state: 'error', msg: err, repo: repoLabel, dir: t.dir, cached: false }; applyAuto(); return; }
+  } else { autoCacheWrite(t, files); store.autoInfo = { state: 'ok', msg: '', repo: repoLabel, dir: t.dir, cached: false }; }
+  store.auto = autoWorksFrom(t, files);
+  applyAuto();
+}
+
+/* 自动加载的列表变了：重排卡包、刷新图鉴；空闲时把当前卡包重新发一遍 */
+function applyAuto() {
+  refreshWorks(); renderDex(); updateHud();
+  if (BG.kind === 'work') showBg(false);
+  if (G.renderer && S.phase === 'idle') dealPack();
+}
+
+/* ---------- 图鉴顶部的自动加载状态条 ---------- */
+function renderAutoBar() {
+  const bar = $('#autoBar'); if (!bar) return;
+  const i = store.autoInfo || { state: 'off' };
+  if (i.state === 'off') { bar.hidden = true; bar.innerHTML = ''; return; }
+  bar.hidden = false;
+  if (i.state === 'loading') { bar.className = 'auto-bar'; bar.innerHTML = '<i class="dot"></i><span class="tx">正在从 GitHub 加载同级的网页程序…</span>'; return; }
