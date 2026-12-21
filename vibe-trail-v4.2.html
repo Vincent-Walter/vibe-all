@@ -1,0 +1,4301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VIBE TRAIL - 徒步轨迹音乐可视化</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='%2300ff88'/><path d='M20 65 L40 35 L55 55 L70 30 L80 65 Z' fill='%23ff00aa'/></svg>">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      overflow: hidden;
+      background: #030509;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      height: 100vh;
+      color: #e0e0e8;
+    }
+
+    /* ========== 左侧 9:16 画布区 ========== */
+    #stage {
+      height: 100vh;
+      aspect-ratio: 9 / 16;
+      position: relative;
+      flex-shrink: 0;
+      background: #050810;
+    }
+    #canvas3d {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    /* 叠加的 2D UI canvas */
+    #ui-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    /* HUD 顶部数据卡片 */
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 4px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      z-index: 5;
+      pointer-events: none;
+    }
+    /* 左上角：轨迹标题 */
+    .trail-title {
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border-radius: 10px;
+      border: none;
+      padding: 12px 16px;
+      max-width: 65%;
+    }
+    .trail-title .name {
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .trail-title .date {
+      font-size: 13px;
+      color: #fff;
+    }
+    .hud-right {
+      display: flex;
+      gap: 8px;
+    }
+    .data-card {
+      background: rgba(10, 15, 30, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 10px 14px;
+    }
+    .data-card .label {
+      font-size: 9px;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 0.8px;
+      margin-bottom: 2px;
+    }
+    .data-card .value {
+      font-size: 16px;
+      font-weight: 700;
+      color: #00ff88;
+      font-variant-numeric: tabular-nums;
+    }
+    .data-card .value.pink { color: #ff00aa; }
+    .data-card .value.cyan { color: #00dcff; }
+
+    /* 底部海拔曲线 + 频谱 */
+    .bottom-panel {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 150px; /* 整个底部区域高度 */
+      background: linear-gradient(to top, rgba(5,8,16,0.9) 0%, transparent 100%);
+      z-index: 5;
+    }
+    #elevation-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 2; /* 海拔曲线在最上层 */
+    }
+    #spectrum-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1; /* 频谱在下层 */
+    }
+
+    /* 进度条 */
+    .progress-bar {
+      position: absolute;
+      bottom: 8px;
+      left: 16px;
+      right: 16px;
+      height: 3px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+      cursor: pointer;
+      z-index: 6;
+      pointer-events: auto;
+    }
+
+    /* 左下角：动态运动数据 */
+    .live-stats {
+      position: absolute;
+      left: 4px;
+      bottom: 22%; /* 再往上移 10% 高度 */
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .live-stat {
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border-radius: 10px;
+      border: none;
+      padding: 10px 14px;
+    }
+    .live-stat .label {
+      font-size: 13px;
+      color: #fff;
+      margin-bottom: 2px;
+      letter-spacing: 0.5px;
+    }
+    .live-stat .num {
+      font-size: 20px;
+      font-weight: 700;
+      color: #00ff88;
+      font-variant-numeric: tabular-nums;
+    }
+    .live-stat .num .dim {
+      color: rgba(255,255,255,0.35);
+      font-size: 13px;
+      font-weight: 400;
+    }
+    .live-stat .num.orange { color: #ffaa00; }
+    .progress-fill {
+      height: 100%;
+      background: #00ff88;
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    /* ========== 控制面板（画面上方浮层） ========== */
+    body { justify-content: center; }
+    .panel-scrim {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 4, 8, 0.42);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      z-index: 24;
+    }
+    .panel-scrim.is-open { opacity: 1; pointer-events: auto; }
+    .side-panel {
+      position: absolute;
+      top: 116px;
+      left: 12px;
+      right: 12px;
+      max-height: calc(100% - 158px);
+      overflow-y: auto;
+      padding: 14px 16px 18px;
+      background: rgba(6, 10, 18, 0.94);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.55);
+      transform: scale(0.12);
+      transform-origin: 6px -14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+      z-index: 26;
+      overscroll-behavior: contain;
+    }
+    .side-panel.is-open { transform: scale(1); opacity: 1; pointer-events: auto; }
+    .side-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: -14px;
+      margin: -14px -16px 10px;
+      padding: 12px 16px;
+      background: rgba(6, 10, 18, 0.96);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 12px;
+      letter-spacing: 1px;
+      color: rgba(255,255,255,0.6);
+      z-index: 2;
+    }
+    .panel-close {
+      width: 28px; height: 28px;
+      border: 0;
+      background: transparent;
+      color: rgba(255,255,255,0.65);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .panel-close:hover { color: #fff; }
+    .welcome-plus.is-on { transform: rotate(45deg); color: #fff; }
+    .panel-section {
+      margin-bottom: 24px;
+    }
+    .panel-title {
+      font-size: 11px;
+      color: rgba(255,255,255,0.35);
+      letter-spacing: 1.2px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    /* 上传按钮 */
+    .upload-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px dashed rgba(255,255,255,0.15);
+      border-radius: 8px;
+      color: rgba(255,255,255,0.6);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+      margin-bottom: 8px;
+    }
+    .upload-btn:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.3);
+      color: #fff;
+    }
+    .upload-btn:active { transform: scale(0.98); }
+    .upload-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .upload-status {
+      font-size: 10px;
+      color: rgba(255,255,255,0.3);
+      line-height: 1.5;
+      padding: 2px 4px;
+    }
+    .upload-status.ok { color: #00ff88; }
+    .upload-status.err { color: #ff4444; }
+
+    /* 背景列表小方格 */
+    .bg-item {
+      width: 48px;
+      height: 48px;
+      border-radius: 4px;
+      position: relative;
+      cursor: move;
+      overflow: hidden;
+      border: 2px solid transparent;
+    }
+    .bg-item.active { border-color: #00ff88; }
+    .bg-item img, .bg-item video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .bg-item .delete-btn {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 16px;
+      height: 16px;
+      background: #ff4444;
+      color: white;
+      border-radius: 50%;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    /* 播放控制 */
+    .play-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: #00ff88;
+      color: #030509;
+    }
+    .btn-primary:hover { background: #00ff99; }
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: #e0e0e8;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.12); }
+
+    /* 配色选择 */
+    .style-row {
+      display: flex;
+      gap: 8px;
+    }
+    .style-chip {
+      flex: 1;
+      padding: 10px 8px;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 11px;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .style-chip.active {
+      border-color: #fff;
+    }
+    /* 地貌选择 */
+    .terrain-picker { margin-top: 8px; }
+    .terrain-toggle {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; padding: 8px 10px;
+    }
+    .terrain-toggle .chev { font-size: 10px; opacity: 0.7; transition: transform 0.2s; }
+    .terrain-toggle.open .chev { transform: rotate(180deg); }
+    .terrain-options { display: none; margin-top: 6px; gap: 6px; flex-wrap: wrap; }
+    .terrain-options.open { display: flex; }
+    .terrain-chip {
+      padding: 6px 9px; border-radius: 12px; font-size: 11px; cursor: pointer;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      color: #cfcfcf; transition: all 0.15s; user-select: none;
+    }
+    .terrain-chip:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    .terrain-chip.active { background: rgba(0,255,136,0.16); border-color: #00ff88; color: #d6ffe9; }
+    .style-chip.cyber { background: linear-gradient(135deg, #00ff88, #0088ff); color: #fff; }
+    .style-chip.fire { background: linear-gradient(135deg, #ff3333, #ffaa00); color: #fff; }
+    .style-chip.rainbow { background: linear-gradient(135deg, #00ff88, #ffff00, #ff3366); color: #fff; }
+
+    /* 统计数据 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .stat-item {
+      background: rgba(255,255,255,0.03);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .stat-item .label {
+      font-size: 9px;
+      color: rgba(255,255,255,0.35);
+      margin-bottom: 2px;
+    }
+    .stat-item .num {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ===== 录制：按钮态 + 状态行 ===== */
+    .btn.is-armed {
+      background: rgba(0, 255, 136, 0.12);
+      color: #00ff88;
+      box-shadow: none;
+    }
+    .btn.is-recording {
+      background: #ff3333;
+      color: #ffffff;
+    }
+    .rec-status {
+      font-size: 11px;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.45);
+      margin-top: 10px;
+      min-height: 17px;
+    }
+    .rec-status.live { color: #00ff88; }
+    .rec-status.err { color: #ff6b6b; }
+
+    /* ===== 录制结果弹窗（浮层，可带投影） ===== */
+    .mask {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .mask[hidden] { display: none; }
+    .dialog {
+      width: 380px;
+      max-width: 100%;
+      background: #0d1117;
+      border-radius: 10px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .dialog-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+    }
+    .dialog-meta {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.45);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dialog-video {
+      display: block;
+      width: 168px;
+      height: 298px;
+      margin: 18px auto 0;
+      background: #030509;
+      border-radius: 4px;
+      object-fit: contain;
+    }
+    .dialog-note {
+      font-size: 12px;
+      line-height: 1.5;
+      color: #00ff88;
+      min-height: 18px;
+      margin-top: 12px;
+      text-align: center;
+    }
+    .dialog-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+    .btn-quiet {
+      background: transparent;
+      color: rgba(255, 255, 255, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .btn-quiet:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+
+    #file-input, #audio-input, #bg-input { display: none; }
+
+    /* 轨迹名称编辑 */
+    .name-field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      max-width: 380px;
+    }
+    .name-field .k {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+    #trail-name-input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 13px;
+      font-family: inherit;
+      letter-spacing: 0.2px;
+    }
+    #trail-name-input::placeholder { color: rgba(255, 255, 255, 0.25); }
+    #trail-name-input:focus {
+      outline: none;
+      border-color: rgba(255, 255, 255, 0.32);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    /* ========== 欢迎卡片 ========== */
+    #welcome-card {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      top: 92px;
+      z-index: 12;
+      padding: 16px 18px 14px;
+      background: rgba(9, 12, 18, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      color: #fff;
+    }
+    #welcome-card[hidden] { display: none; }
+    .wc-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding-right: 26px;
+    }
+    .wc-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .wc-sub {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.5);
+      margin-top: 3px;
+    }
+    .wc-close {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      color: rgba(255, 255, 255, 0.5);
+      cursor: pointer;
+      border-radius: 6px;
+    }
+    .wc-close:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .wc-label {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.4);
+      margin: 12px 0 7px;
+    }
+    .wc-steps {
+      display: grid;
+      gap: 7px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .wc-steps li {
+      display: grid;
+      grid-template-columns: 12px 1fr;
+      gap: 8px;
+    }
+    .wc-steps .n {
+      color: rgba(255, 255, 255, 0.4);
+      font-variant-numeric: tabular-nums;
+    }
+    .wc-notes {
+      display: grid;
+      gap: 5px;
+      margin: 11px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .wc-notes .m {
+      color: rgba(255, 255, 255, 0.3);
+      margin-right: 3px;
+    }
+    .welcome-badge {
+      display: block;
+      width: 26px;
+      height: 26px;
+      margin: 4px 0 0 0;
+      padding: 0 0 0 1px;
+      background: transparent;
+      border: 0;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 26px;
+      text-align: left;
+      cursor: pointer;
+      pointer-events: auto;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+      transition: opacity 0.25s ease, transform 0.25s ease, color 0.2s ease;
+    }
+    .welcome-badge:hover,
+    .welcome-badge:focus-visible { color: #fff; }
+    .welcome-badge.is-off {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-3px) scale(0.8);
+    }
+  </style>
+</head>
+<body>
+  <!-- 左侧 9:16 画布 -->
+  <div id="stage">
+    <canvas id="canvas3d"></canvas>
+    <canvas id="ui-overlay"></canvas>
+
+    <!-- 顶部 HUD -->
+    <div class="hud-top">
+      <!-- 左上角：轨迹标题 -->
+      <div class="trail-title">
+        <div class="name" id="trail-name">未加载轨迹</div>
+        <div class="date" id="trail-date">--</div>
+        <button class="welcome-badge is-off" id="welcome-badge" aria-label="查看使用说明" title="使用说明">!</button>
+        <button class="welcome-badge welcome-plus" id="panel-toggle" aria-label="打开控制面板" title="控制面板">+</button>
+      </div>
+    </div>
+
+    <!-- 左下角：动态运动数据 -->
+    <div class="live-stats">
+      <div class="live-stat">
+        <div class="label">已走 / 剩余</div>
+        <div class="num" id="live-dist">-- <span class="dim">/ -- km</span></div>
+      </div>
+      <div class="live-stat">
+        <div class="label">运动时长</div>
+        <div class="num orange" id="live-time">00:00:00</div>
+      </div>
+    </div>
+
+    <!-- 底部海拔 + 频谱 -->
+    <div class="bottom-panel">
+      <canvas id="elevation-canvas"></canvas>
+      <canvas id="spectrum-canvas"></canvas>
+    </div>
+
+    <!-- 进度条（可拖动） -->
+    <div class="progress-bar" id="progress-bar" style="cursor: pointer;">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+  <!-- 控制面板（由左上角「+」展开） -->
+  <div class="panel-scrim" id="panel-scrim"></div>
+  <div class="side-panel" id="side-panel" aria-hidden="true">
+    <div class="side-panel-head">
+      <span>控制台</span>
+      <button class="panel-close" id="panel-close" aria-label="关闭面板">×</button>
+    </div>
+    <!-- 轨迹上传 -->
+    <div class="panel-section">
+      <div class="panel-title">轨迹数据</div>
+      <input type="file" id="file-input" accept=".kml,.gpx,.xml">
+      <div class="name-field">
+        <span class="k">画面标题</span>
+        <input type="text" id="trail-name-input" maxlength="24" placeholder="未加载轨迹"
+               autocomplete="off" spellcheck="false">
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <div class="upload-btn" id="trail-upload-btn" style="flex: 1;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>上传轨迹</span>
+        </div>
+        <button class="btn btn-secondary" id="toggle-terrain-btn">隐藏山体</button>
+        <button class="btn btn-secondary" id="terrain-model-btn">山体模型</button>
+        <button class="btn btn-secondary" id="follow-btn">跟随</button>
+      </div>
+      <!-- 山体模型风格：默认是轨迹山体，另一档用真实 DEM 高程 -->
+      <div class="terrain-options" id="terrain-model-options">
+        <div class="terrain-chip active" data-model="trail">轨迹山体 · 默认</div>
+        <div class="terrain-chip" data-model="dem">真实 DEM 地形</div>
+        <div class="terrain-chip" data-model="cliff">绝壁竖线</div>
+      </div>
+      <!-- 山体地貌 -->
+      <div class="terrain-picker">
+        <button class="btn btn-secondary terrain-toggle" id="terrain-type-btn">
+          <span id="terrain-type-label">地貌 · 山地</span>
+          <span class="chev">▾</span>
+        </button>
+        <div class="terrain-options" id="terrain-options">
+          <div class="terrain-chip active" data-terrain="mountain">山地</div>
+          <div class="terrain-chip" data-terrain="hills">丘陵</div>
+          <div class="terrain-chip" data-terrain="plain">平原</div>
+          <div class="terrain-chip" data-terrain="karst">喀斯特</div>
+          <div class="terrain-chip" data-terrain="canyon">峡谷</div>
+          <div class="terrain-chip" data-terrain="desert">沙漠</div>
+          <div class="terrain-chip" data-terrain="snow">雪山</div>
+          <div class="terrain-chip" data-terrain="meadow">草甸</div>
+          <div class="terrain-chip" data-terrain="jungle">热带雨林</div>
+          <div class="terrain-chip" data-terrain="beach">海边沙滩</div>
+        </div>
+      </div>
+      <!-- 视角切换 -->
+      <div class="view-switch" style="display: none; margin-top: 8px; gap: 4px;">
+        <button class="btn btn-sm view-btn active" data-view="full">全轨迹</button>
+        <button class="btn btn-sm view-btn" data-view="half">半轨迹</button>
+        <button class="btn btn-sm view-btn" data-view="close">特写</button>
+      </div>
+      <div class="upload-status" id="trail-status">点此选择文件 · 支持两步路 / 户外助手导出</div>
+    </div>
+
+    <!-- BGM 上传 -->
+    <div class="panel-section">
+      <div class="panel-title">背景音乐</div>
+      <input type="file" id="audio-input" accept="audio/*">
+      <div class="upload-btn" id="audio-upload-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+        </svg>
+        <span>上传 BGM 音乐</span>
+      </div>
+      <div class="upload-status" id="audio-status">支持 MP3 / WAV / FLAC</div>
+    </div>
+
+    <!-- 播放控制 -->
+    <div class="panel-section">
+      <div class="panel-title">播放控制</div>
+      <div class="play-controls">
+        <button class="btn btn-primary" id="play-btn">▶ 播放</button>
+        <button class="btn btn-secondary" id="record-btn">● 录屏</button>
+      </div>
+      <div class="rec-status" id="rec-status">先上传 BGM，再点「录屏」准备、点「播放」开始录制</div>
+      <!-- 音量调节 -->
+      <div style="margin-top: 12px;">
+        <div style="font-size: 11px; color: #888; margin-bottom: 6px;">音量</div>
+        <input type="range" id="volume-slider" min="0" max="100" value="80" style="width: 100%;">
+      </div>
+    </div>
+
+    <!-- 配色风格 -->
+    <div class="panel-section">
+      <div class="panel-title">视觉风格</div>
+      <div class="style-row">
+        <div class="style-chip cyber active" data-style="0">赛博霓虹</div>
+        <div class="style-chip fire" data-style="1">火焰红</div>
+        <div class="style-chip rainbow" data-style="2">彩虹</div>
+      </div>
+    </div>
+
+    <!-- 背景上传 -->
+    <div class="panel-section">
+      <div class="panel-title">场景背景</div>
+      <input type="file" id="bg-input" accept="image/*,video/*" multiple>
+      <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+        <div class="upload-btn" id="bg-upload-btn" style="flex: 1; min-width: 80px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <span>上传</span>
+        </div>
+        <button class="btn btn-secondary" id="bg-add-empty-btn" style="white-space: nowrap; font-size: 11px;">+ 空素材</button>
+        <button class="btn btn-secondary" id="bg-pause-btn" style="white-space: nowrap; font-size: 11px;">⏸ 暂停</button>
+      </div>
+      <div class="upload-status" id="bg-status">默认深蓝星空背景</div>
+      <!-- 背景列表小方格 -->
+      <div id="bg-list" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;"></div>
+      <!-- 背景视频音量 -->
+      <div style="margin-top: 10px;">
+        <div style="font-size: 11px; color: #888; margin-bottom: 6px;">背景视频音量</div>
+        <input type="range" id="bg-volume-slider" min="0" max="100" value="0" style="width: 100%;">
+      </div>
+    </div>
+
+    <!-- 统计信息 -->
+    <div class="panel-section">
+      <div class="panel-title">路线统计</div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="label">总距离</div>
+          <div class="num" id="stat-dist">--</div>
+        </div>
+        <div class="stat-item">
+          <div class="label">总爬升</div>
+          <div class="num" id="stat-climb">--</div>
+        </div>
+        <div class="stat-item">
+          <div class="label">最高海拔</div>
+          <div class="num" id="stat-max">--</div>
+        </div>
+        <div class="stat-item">
+          <div class="label">总用时</div>
+          <div class="num" id="stat-time">--</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- 欢迎卡片 -->
+    <div id="welcome-card">
+      <button class="wc-close" id="welcome-close" aria-label="关闭使用说明">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M1 1L11 11M11 1L1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <div class="wc-head">
+        <div class="wc-title">欢迎使用测试</div>
+      </div>
+      <div class="wc-sub">两座山 Vibe 轨迹渲染</div>
+
+      <div class="wc-label">步骤</div>
+      <ol class="wc-steps">
+        <li><span class="n">1</span><span>上传 GPX 文件（你的 GPX 轨迹文件包含的信息越多，生成的轨迹也越多哦）</span></li>
+        <li><span class="n">2</span><span>上传 BGM（「跟随」按钮可选择轨迹视角）</span></li>
+        <li><span class="n">3</span><span>点击播放</span></li>
+      </ol>
+
+      <ul class="wc-notes">
+        <li><span class="m">*</span>另外可自定义上传图片、视频或者空素材</li>
+        <li><span class="m">*</span>可点击录屏再点击播放即可自动录屏，播放结束会提醒保存</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 录制完成：是否保存 -->
+  <div class="mask" id="save-mask" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="save-title">
+      <div class="dialog-title" id="save-title">录制完成，是否保存？</div>
+      <div class="dialog-meta" id="save-meta">--</div>
+      <video class="dialog-video" id="save-preview" playsinline muted loop></video>
+      <div class="dialog-note" id="save-note"></div>
+      <div class="dialog-actions">
+        <button class="btn btn-quiet" id="save-cancel" type="button">不保存</button>
+        <button class="btn btn-primary" id="save-confirm" type="button">保存到本地</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // ========== 全局状态 ==========
+    const state = {
+      playing: false,
+      progress: 0,        // 0~1
+      beat: 0,           // 0~1 beat强度
+      energy: 0.5,       // 0~1 能量
+      spectrum: new Uint8Array(32),
+      style: 0,          // 0=cyber 1=fire 2=rainbow
+      trailData: null,   // {points: [], distances: [], elevations: []}
+      audioCtx: null,
+      analyser: null,
+      gainNode: null, // 音量控制
+      audioSource: null,
+      audioBuffer: null,
+      currentAudioTime: 0,
+      bpm: 0,
+      beats: [],         // beat时间点数组
+      trailName: '未加载轨迹',
+      trailDate: '--',
+      totalDist: 0,      // km
+      totalDuration: 0,  // 秒
+      playStartTime: 0,  // 播放开始时 audioCtx.currentTime
+      pausedAt: 0,       // 暂停时已经播放的秒数
+      followMode: false, // 跟随模式
+      viewMode: 'full',  // 视角模式: full / half / close
+      minElev: 0,       // 轨迹最低海拔
+      maxElev: 1000,    // 轨迹最高海拔
+      elevations: [],   // 轨迹海拔数组（按路程采样）
+    };
+
+    // ========== 配色方案 ==========
+    const STYLES = [
+      { // 0 赛博霓虹
+        bg: 0x050810,
+        fog: 0x050810,
+        trail: 0x00dcff,
+        particle: 0xff00aa,
+        start: 0x00ff66,
+        end: 0xff3333,
+        curve: '#ff00cc', // 曲线用洋红，和青蓝频谱明显区分
+        spectrum: ['#00ff88', '#00dcff'],
+      },
+      { // 1 火焰红
+        bg: 0x1a0805,
+        fog: 0x1a0805,
+        trail: 0xff6633,
+        particle: 0xffcc00,
+        start: 0xffcc00,
+        end: 0xff2222,
+        curve: '#ffee00', // 曲线用亮黄，和橙红频谱明显区分
+        spectrum: ['#ff3333', '#ffaa00'],
+      },
+      { // 2 彩虹
+        bg: 0x0a0518,
+        fog: 0x0a0518,
+        trail: 0xffff00,
+        particle: 0xff66cc,
+        start: 0x00ff88,
+        end: 0xff3366,
+        curve: '#aa44ff', // 曲线用亮紫，和绿+粉频谱明显区分
+        spectrum: ['#00ff88', '#ff00aa'],
+      },
+    ];
+
+    // ========== Three.js 场景 ==========
+    const stage = document.getElementById('stage');
+    const canvas3d = document.getElementById('canvas3d');
+    const scene = new THREE.Scene();
+    // 世界组：山体+轨迹+路点都在这里面，方便整体缩放移动
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+    // 世界组平滑过渡目标
+    let worldTargetScale = 1;
+    let worldTargetPos = new THREE.Vector3(0, 0, 0);
+    const camera = new THREE.PerspectiveCamera(50, stage.clientWidth / stage.clientHeight, 0.1, 600);
+    camera.position.set(0, 38, 64);
+
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas3d, antialias: true, alpha: true });
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x000000, 0); // 透明清屏
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    // 后期辉光
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(stage.clientWidth, stage.clientHeight), 0.6, 0.4, 0.85
+    );
+    composer.addPass(bloomPass);
+
+    // 背景图 / 背景视频：贴一块相机前的全屏面片，按素材原始比例填充（超出部分裁掉，不拉伸）
+    const bgQuad = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, fog: false, toneMapped: false })
+    );
+    bgQuad.renderOrder = -1000;
+    bgQuad.visible = false;
+    camera.add(bgQuad);
+    scene.add(camera);
+
+    function bgTexSize(tex) {
+      const img = (tex && tex.image) || {};
+      return { w: img.videoWidth || img.width || 1, h: img.videoHeight || img.height || 1 };
+    }
+
+    function updateBgQuad() {
+      if (!bgQuad.visible || !bgQuad.material.map) return;
+      const size = bgTexSize(bgQuad.material.map);
+      const stageAspect = stage.clientWidth / stage.clientHeight;
+      const h0 = 2 * Math.tan((camera.fov * Math.PI / 180) / 2); // z=-1 处的视锥高度
+      const w0 = h0 * stageAspect;
+      const texAspect = size.w / size.h;
+      let w, h;
+      if (texAspect > stageAspect) { h = h0; w = h0 * texAspect; } // 素材更宽：高度贴合，左右裁
+      else { w = w0; h = w0 / texAspect; }                         // 素材更高：宽度贴合，上下裁
+      bgQuad.scale.set(w, h, 1);
+      bgQuad.position.set(0, 0, -1);
+    }
+
+    function setBgTexture(tex) {
+      const old = bgQuad.material.map;
+      if (old && old !== tex) old.dispose();
+      bgQuad.material.map = tex;
+      bgQuad.material.needsUpdate = true;
+      bgQuad.visible = true;
+      updateBgQuad();
+    }
+
+    function clearBgTexture() {
+      if (bgQuad.material.map) {
+        bgQuad.material.map.dispose();
+        bgQuad.material.map = null;
+        bgQuad.material.needsUpdate = true;
+      }
+      bgQuad.visible = false;
+    }
+
+    // 控制器
+    const controls = new OrbitControls(camera, canvas3d);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.minDistance = 3; // 特写模式可以很近
+    controls.maxDistance = 150;
+    controls.maxDistance = 150;
+
+    // 光照
+    const ambient = new THREE.AmbientLight(0xffffff, 0.45);
+    scene.add(ambient);
+    const dirLight = new THREE.DirectionalLight(0xfff0dd, 1.0);
+    dirLight.position.set(-30, 48, 24);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    scene.add(dirLight);
+    const fillLight = new THREE.DirectionalLight(0x4060ff, 0.3);
+    fillLight.position.set(-20, 20, -30);
+    scene.add(fillLight);
+
+    // ========== 地形生成 ==========
+    function noise2D(x, z) {
+      let v = 0, amp = 1, freq = 0.04, max = 0;
+      for (let i = 0; i < 6; i++) {
+        v += amp * (Math.sin(x*freq+i*1.7) * Math.cos(z*freq*1.3+i*0.9) + Math.sin(x*freq*2.1+i*2.3) * Math.cos(z*freq*1.7+i*1.1)*0.7);
+        max += amp; amp *= 0.5; freq *= 2.2;
+      }
+      return v / max;
+    }
+
+    // 山脊/冲沟噪声：比 noise2D 更尖锐，用来作出山体的棱线
+    function ridgedNoise(x, z, baseFreq) {
+      let v = 0, amp = 0.62, f = baseFreq || 1;
+      for (let i = 0; i < 5; i++) {
+        const n = noise2D(x * f + i * 5.3, z * f - i * 7.1);
+        const r = 1 - Math.abs(n);
+        v += amp * r * r;
+        amp *= 0.5; f *= 2.6;
+      }
+      return v;
+    }
+
+    // 平滑值噪声（波长 1 单位），用来堆出有走向的山脊而不是随机疙瘩
+    function vnoise(x, z) {
+      const xi = Math.floor(x), zi = Math.floor(z);
+      const xf = x - xi, zf = z - zi;
+      const h = (i, j) => {
+        const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+      };
+      const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+      const a = h(xi, zi), b = h(xi + 1, zi), c = h(xi, zi + 1), d = h(xi + 1, zi + 1);
+      return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+    }
+
+    // 山脊/冲沟场：指定主波长，三层内推，返回 0..1
+    function ridgeField(x, z, wave) {
+      let v = 0, amp = 1, w = wave, tot = 0;
+      for (let i = 0; i < 2; i++) {
+        const n = vnoise(x / w + i * 17.3, z / w - i * 9.7) * 2 - 1;
+        v += amp * Math.pow(1 - Math.abs(n), 1.7);
+        tot += amp;
+        amp *= 0.5; w /= 2.15;
+      }
+      return v / tot;
+    }
+
+    let terrainMesh = null;
+    let trailYScale = 1;
+    let realTrack = false;
+    let geoRef = null;
+    let contourGroup = null;
+    let terrainVisible = true;
+    let baseSlab = null;
+    let cliffGroup = null; // 绝壁档：轨迹下方的白竖线
+
+    // ===== 绝壁档：轨迹下方垂下成排白竖细线，像刀切的崖壁 ====
+    function removeCliff() {
+      if (!cliffGroup) return;
+      worldGroup.remove(cliffGroup);
+      cliffGroup.children.forEach((o) => { o.geometry.dispose(); o.material.dispose(); });
+      cliffGroup = null;
+    }
+    function buildCliffLines() {
+      removeCliff();
+      if (!trailCurve) return;
+      const g = new THREE.Group();
+      const floor = -5.5;
+      const N = 310;
+      const makeLayer = (dx, dz, opacity) => {
+        const arr = [];
+        let lenJitterSeed = 0;
+        for (let i = 0; i <= N; i++) {
+          const p = trailCurve.getPoint(i / N);
+          const j = 0.9 + 0.1 * Math.sin(i * 2.3 + lenJitterSeed);
+          arr.push(p.x + dx, p.y - 0.06, p.z + dz, p.x + dx, floor * j, p.z + dz);
+          lenJitterSeed += 0.7;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+        const mat = new THREE.LineBasicMaterial({
+          color: 0xffffff, transparent: true, opacity,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        });
+        g.add(new THREE.LineSegments(geo, mat));
+      };
+      makeLayer(0, 0, 0.88);
+      makeLayer(0.22, 0.18, 0.4);
+      makeLayer(-0.26, -0.2, 0.28);
+      g.visible = terrainVisible;
+      worldGroup.add(g);
+      cliffGroup = g;
+    }
+    function applyCliffVisibility() {
+      const on = terrainModel === 'cliff';
+      if (terrainMesh) terrainMesh.visible = terrainVisible && !on;
+      if (contourGroup) contourGroup.visible = terrainVisible && !on;
+      if (baseSlab) baseSlab.visible = terrainVisible && terrainModel !== 'dem';
+      if (on) buildCliffLines(); else removeCliff();
+    }
+
+    // ===== 山体：高度场贴图 + 分色等高线（参考 · 单体等高线模型）=====
+    const TERRAIN_STOPS = [
+      { t: 0.00, hex: 0x0d2b5c },
+      { t: 0.25, hex: 0x156578 },
+      { t: 0.50, hex: 0x1da06e },
+      { t: 0.70, hex: 0xd4b820 },
+      { t: 0.85, hex: 0xd06020 },
+      { t: 1.00, hex: 0xb02020 },
+    ];
+    // 256 级调色查表（按 sRGB 字节 lerp，写进 canvas 后仍是原配色）
+    const TERRAIN_LUT = (() => {
+      const stops = TERRAIN_STOPS.map((s) => ({
+        t: s.t,
+        c: [(s.hex >> 16) & 255, (s.hex >> 8) & 255, s.hex & 255],
+      }));
+      const lut = new Float32Array(256 * 3);
+      for (let i = 0; i < 256; i++) {
+        const t = i / 255;
+        let c = stops[stops.length - 1].c;
+        for (let k = 0; k < stops.length - 1; k++) {
+          if (t >= stops[k].t && t <= stops[k + 1].t) {
+            const lt = (t - stops[k].t) / (stops[k + 1].t - stops[k].t);
+            c = [
+              stops[k].c[0] + (stops[k + 1].c[0] - stops[k].c[0]) * lt,
+              stops[k].c[1] + (stops[k + 1].c[1] - stops[k].c[1]) * lt,
+              stops[k].c[2] + (stops[k + 1].c[2] - stops[k].c[2]) * lt,
+            ];
+            break;
+          }
+        }
+        lut[i * 3] = c[0];
+        lut[i * 3 + 1] = c[1];
+        lut[i * 3 + 2] = c[2];
+      }
+      return lut;
+    })();
+
+    // 等高线分色带：低处绿 → 高处红
+    const CONTOUR_COLORS = [0x66bb6a, 0xd9e55a, 0xffd54f, 0xff9800, 0xff5722, 0xef3b3b];
+
+    // ========== 山体地貌预设：只影响「怎么画山」，轨迹与海拔仍来自 GPX ==========
+    const TERRAIN_TYPES = {
+      mountain: {
+        label: '山地', planeScale: 1.15, attach: 4, fade: 20, floor: -3, detail: 1.0, ridge1: 0.20, ridge2: 0.075, w1: 2.0, w2: 0.75,
+        pal: { low: [30, 52, 30], mid: [68, 98, 42], high: [96, 122, 60], top: [138, 138, 104],
+               rockD: [64, 64, 50], rockL: [150, 146, 124], rockGain: 1.0, moss: [62, 80, 46], mossMix: 0.45,
+               snowT: null, waterT: null },
+      },
+      hills: {
+        label: '丘陵', planeScale: 1.45, attach: 4, fade: 26, floor: -1.4, detail: 0.55, ridge1: 0.30, ridge2: 0.12, w1: 1.2, w2: 0.6,
+        pal: { low: [40, 64, 34], mid: [82, 112, 50], high: [116, 136, 78], top: [150, 152, 116],
+               rockD: [76, 74, 60], rockL: [150, 146, 126], rockGain: 0.45, moss: [66, 88, 48], mossMix: 0.35,
+               snowT: null, waterT: null },
+      },
+      plain: {
+        label: '平原', planeScale: 1.9, attach: 4, fade: 30, floor: -0.7, detail: 0.22, ridge1: 0.42, ridge2: 0.18, w1: 0.5, w2: 0.3,
+        pal: { low: [52, 78, 40], mid: [96, 120, 54], high: [128, 140, 82], top: [152, 150, 118],
+               rockD: [96, 92, 76], rockL: [156, 150, 132], rockGain: 0.15, moss: [96, 122, 56], mossMix: 0.15,
+               snowT: null, waterT: null },
+      },
+      karst: {
+        label: '喀斯特', planeScale: 1.15, attach: 4, fade: 15, floor: -3.2, detail: 1.25, ridge1: 0.13, ridge2: 0.05, w1: 2.4, w2: 0.9,
+        pal: { low: [38, 62, 44], mid: [84, 106, 66], high: [126, 132, 100], top: [168, 166, 148],
+               rockD: [88, 86, 74], rockL: [186, 182, 166], rockGain: 1.5, moss: [70, 92, 52], mossMix: 0.3,
+               snowT: null, waterT: null },
+      },
+      canyon: {
+        label: '峡谷', planeScale: 1.3, attach: 4, fade: 14, floor: -3.6, detail: 0.9, ridge1: 0.16, ridge2: 0.06, w1: 2.2, w2: 0.8,
+        pal: { low: [62, 48, 36], mid: [118, 88, 58], high: [156, 126, 92], top: [180, 156, 124],
+               rockD: [78, 60, 48], rockL: [176, 146, 116], rockGain: 1.3, moss: [70, 78, 52], mossMix: 0.2,
+               snowT: null, waterT: null },
+      },
+      desert: {
+        label: '沙漠', planeScale: 1.85, attach: 4, fade: 30, floor: -2.2, detail: 0.45, ridge1: 0.28, ridge2: 0.11, w1: 1.0, w2: 0.5,
+        pal: { low: [134, 106, 70], mid: [176, 144, 96], high: [202, 172, 122], top: [216, 192, 152],
+               rockD: [150, 124, 92], rockL: [212, 190, 158], rockGain: 0.35, moss: [186, 164, 116], mossMix: 0.0,
+               snowT: null, waterT: null },
+      },
+      snow: {
+        label: '雪山', planeScale: 1.15, attach: 4, fade: 20, floor: -3.2, detail: 1.05, ridge1: 0.18, ridge2: 0.07, w1: 2.3, w2: 0.8,
+        pal: { low: [44, 62, 58], mid: [84, 98, 88], high: [132, 142, 136], top: [176, 186, 186],
+               rockD: [70, 78, 78], rockL: [150, 158, 158], rockGain: 0.9, moss: [70, 88, 76], mossMix: 0.2,
+               snowT: 0.58, waterT: null },
+      },
+      meadow: {
+        label: '草甸', planeScale: 1.5, attach: 4, fade: 26, floor: -1.2, detail: 0.45, ridge1: 0.36, ridge2: 0.14, w1: 0.9, w2: 0.6,
+        pal: { low: [58, 86, 40], mid: [112, 138, 58], high: [158, 166, 94], top: [190, 186, 140],
+               rockD: [98, 96, 76], rockL: [166, 162, 138], rockGain: 0.25, moss: [120, 148, 62], mossMix: 0.3,
+               snowT: null, waterT: null },
+      },
+      jungle: {
+        label: '热带雨林', planeScale: 1.45, attach: 4, fade: 24, floor: -1.6, detail: 0.85, ridge1: 0.24, ridge2: 0.09, w1: 1.6, w2: 0.7,
+        pal: { low: [18, 44, 24], mid: [36, 72, 32], high: [60, 96, 42], top: [92, 118, 60],
+               rockD: [52, 62, 44], rockL: [110, 120, 94], rockGain: 0.25, moss: [40, 82, 38], mossMix: 0.55,
+               snowT: null, waterT: null },
+      },
+      beach: {
+        label: '海边沙滩', planeScale: 1.9, attach: 4, fade: 30, floor: -2.6, detail: 0.3, ridge1: 0.4, ridge2: 0.16, w1: 0.4, w2: 0.35,
+        pal: { low: [214, 196, 158], mid: [206, 186, 146], high: [188, 172, 138], top: [168, 158, 132],
+               rockD: [150, 146, 130], rockL: [206, 198, 176], rockGain: 0.2, moss: [190, 186, 152], mossMix: 0.1,
+               snowT: null, waterT: 0.26, deep: [22, 62, 86], shallow: [86, 158, 158] },
+      },
+    };
+
+    let terrainType = 'mountain';
+    let lastTerrainTrailPoints = null;
+    let trailTerrainSample = null; // 默认山体的地表高度采样
+
+    // ===== 山体模型风格：默认是「轨迹山体」，另一档拉真实 DEM 高程瓦片 =====
+    const DEM_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
+    let terrainModel = 'trail';
+    let demField = null;
+    let demToken = 0;
+
+    // 把 Terrarium 高程瓦片拼成高度场，并对齐到 80×80 的地形范围
+    async function loadDemField() {
+      if (!geoRef) return null;
+      const { minLon, minLat, rangeLon, rangeLat } = geoRef;
+      const pad = 5 / 70;
+      const lonMin = minLon - rangeLon * pad, lonMax = minLon + rangeLon * (1 + pad);
+      const latMin = minLat - rangeLat * pad, latMax = minLat + rangeLat * (1 + pad);
+      const tileLonX = (x, z) => (x / Math.pow(2, z)) * 360 - 180;
+      const tileLatY = (y, z) => {
+        const n = Math.PI - (2 * Math.PI * y) / Math.pow(2, z);
+        return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+      };
+      let z = 15, tx0 = 0, tx1 = 0, ty0 = 0, ty1 = 0;
+      for (let zz = 15; zz >= 9; zz--) {
+        const n = Math.pow(2, zz);
+        const a0 = Math.floor(((lonMin + 180) / 360) * n);
+        const a1 = Math.floor(((lonMax + 180) / 360) * n);
+        const b0 = Math.floor(((1 - Math.log(Math.tan((latMax * Math.PI) / 180) + 1 / Math.cos((latMax * Math.PI) / 180)) / Math.PI) / 2) * n);
+        const b1 = Math.floor(((1 - Math.log(Math.tan((latMin * Math.PI) / 180) + 1 / Math.cos((latMin * Math.PI) / 180)) / Math.PI) / 2) * n);
+        if ((a1 - a0 + 1) * (b1 - b0 + 1) <= 36) { z = zz; tx0 = a0; tx1 = a1; ty0 = b0; ty1 = b1; break; }
+      }
+      const cols = tx1 - tx0 + 1, rows = ty1 - ty0 + 1;
+      const W = cols * 256, H = rows * 256;
+      const raw = new Float32Array(W * H);
+      const jobs = [];
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          jobs.push((async () => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.src = DEM_URL + '/' + z + '/' + tx + '/' + ty + '.png';
+            await img.decode();
+            const cv = document.createElement('canvas');
+            cv.width = cv.height = 256;
+            const cx = cv.getContext('2d');
+            cx.drawImage(img, 0, 0);
+            const d = cx.getImageData(0, 0, 256, 256).data;
+            const ox = (tx - tx0) * 256, oy = (ty - ty0) * 256;
+            for (let py = 0; py < 256; py++) {
+              const rowBase = (oy + py) * W + ox;
+              const srcBase = py * 256 * 4;
+              for (let px = 0; px < 256; px++) {
+                const i = srcBase + px * 4;
+                raw[rowBase + px] = d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768;
+              }
+            }
+          })());
+        }
+      }
+      const done = await Promise.allSettled(jobs);
+      if (done.filter((r) => r.status === 'fulfilled').length < done.length) return null;
+
+      const lonA = tileLonX(tx0, z), lonB = tileLonX(tx1 + 1, z);
+      const latA = tileLatY(ty0, z), latB = tileLatY(ty1 + 1, z);
+      const G2 = 512;
+      const g = new Float32Array(G2 * G2);
+      let mn = Infinity, mx = -Infinity;
+      for (let j = 0; j < G2; j++) {
+        const v = j / (G2 - 1);
+        const lat = latMax - v * (latMax - latMin);
+        const fy = ((latA - lat) / (latA - latB)) * (H - 1);
+        const y0 = Math.min(H - 2, Math.max(0, Math.floor(fy)));
+        const ty2 = fy - y0;
+        for (let i = 0; i < G2; i++) {
+          const lon = lonMin + (i / (G2 - 1)) * (lonMax - lonMin);
+          const fx = ((lon - lonA) / (lonB - lonA)) * (W - 1);
+          const x0 = Math.min(W - 2, Math.max(0, Math.floor(fx)));
+          const tx2 = fx - x0;
+          const a = raw[y0 * W + x0], b = raw[y0 * W + x0 + 1];
+          const c = raw[(y0 + 1) * W + x0], e = raw[(y0 + 1) * W + x0 + 1];
+          const p = a + (b - a) * tx2, q = c + (e - c) * tx2;
+          const ele = p + (q - p) * ty2;
+          g[j * G2 + i] = ele;
+          if (ele < mn) mn = ele;
+          if (ele > mx) mx = ele;
+        }
+      }
+      if (!isFinite(mn) || mx - mn < 1) return null;
+      // 两轮可分离盒式模糊：SRTM 的微观噪声在放大后会变成满屏暗斑
+      let src = g;
+      for (let pass = 0; pass < 2; pass++) {
+        const tmp = new Float32Array(G2 * G2), out2 = new Float32Array(G2 * G2);
+        const r = 2, norm = 1 / (2 * r + 1);
+        for (let j = 0; j < G2; j++) {
+          for (let i = 0; i < G2; i++) {
+            let sum = 0;
+            for (let k = -r; k <= r; k++) sum += src[j * G2 + Math.min(G2 - 1, Math.max(0, i + k))];
+            tmp[j * G2 + i] = sum * norm;
+          }
+        }
+        for (let j = 0; j < G2; j++) {
+          for (let i = 0; i < G2; i++) {
+            let sum = 0;
+            for (let k = -r; k <= r; k++) sum += tmp[Math.min(G2 - 1, Math.max(0, j + k)) * G2 + i];
+            out2[j * G2 + i] = sum * norm;
+          }
+        }
+        src = out2;
+      }
+      mn = Infinity; mx = -Infinity;
+      for (let k = 0; k < G2 * G2; k++) { if (src[k] < mn) mn = src[k]; if (src[k] > mx) mx = src[k]; }
+      return { grid: src, G: G2, minEle: mn, maxEle: mx };
+    }
+
+    // 用 DEM 高度场重建山体（等高距按 20 m，垂直按 1 单位 = 10 m 与轨迹同一套比例）
+    function buildDemTerrain(dem) {
+      const size = 80;
+      const P = TERRAIN_TYPES[terrainType] || TERRAIN_TYPES.mountain;
+      // 高度场抽到 256 网格：再细就只剩 SRTM 噪声，贴图会糊成一片
+      const Gd = dem.G, stepG = Math.max(1, Math.floor(Gd / 256));
+      const G = Math.floor((Gd - 1) / stepG) + 1;
+      const cell = size / (G - 1);
+      const demRelief = Math.max(1, dem.maxEle - dem.minEle);
+      // 垂直按真实比例的 4~5 倍放大（并压进相机取景范围）
+      const scaleY = Math.min((trailYScale || 1) / 10, 22 / demRelief);
+      let mn2 = Infinity, mx2 = -Infinity;
+
+      if (terrainMesh) {
+        worldGroup.remove(terrainMesh);
+        terrainMesh.geometry.dispose();
+        const m = terrainMesh.material;
+        if (m.map && !m.map.userData.shared) m.map.dispose();
+        if (m.emissiveMap && !m.emissiveMap.userData.shared) m.emissiveMap.dispose();
+        m.dispose();
+        terrainMesh = null;
+      }
+      if (contourGroup) {
+        contourGroup.children.forEach((c) => { c.geometry.dispose(); c.material.dispose(); });
+        worldGroup.remove(contourGroup);
+        contourGroup = null;
+      }
+      if (baseSlab) {
+        worldGroup.remove(baseSlab);
+        baseSlab.geometry.dispose();
+        baseSlab.material.dispose();
+        baseSlab = null;
+      }
+
+      const gridW = new Float32Array(G * G);
+      const rawW = new Float32Array(G * G);
+      const halfSize = size / 2;
+      // 地貌：与默认山体同一套 biomeDelta；轨迹走廊内(±1.4)保持真实起伏
+      const bioOn = terrainType !== 'mountain';
+      const tps = lastTerrainTrailPoints || [];
+      const stride = Math.max(1, Math.floor(tps.length / 140));
+      for (let j = 0; j < G; j++) {
+        for (let i = 0; i < G; i++) {
+          const ele = dem.grid[Math.min(Gd - 1, j * stepG) * Gd + Math.min(Gd - 1, i * stepG)];
+          let v = ele * scaleY;
+          rawW[j * G + i] = v;
+          if (bioOn && tps.length) {
+            const wx = -halfSize + i * cell, wz = -halfSize + j * cell;
+            let d2 = Infinity;
+            for (let k = 0; k < tps.length; k += stride) {
+              const dx = wx - tps[k].x, dz = wz - tps[k].z, dd = dx * dx + dz * dz;
+              if (dd < d2) d2 = dd;
+            }
+            const m = Math.min(1, Math.max(0, (Math.sqrt(d2) - 1.4) / 3.4));
+            if (m > 0) v += biomeDelta(terrainType, wx, wz, size) * (P.detail || 1) * 0.55 * m;
+          }
+          gridW[j * G + i] = v;
+          if (v < mn2) mn2 = v;
+          if (v > mx2) mx2 = v;
+        }
+      }
+      const minY = mn2, maxY = mx2;
+      // 对齐：DEM 与 GPX 各自的高程基准略有偏差，整体平移让轨迹压在 DEM 地表上
+      let alignY = 0;
+      if (lastTerrainTrailPoints && lastTerrainTrailPoints.length > 5) {
+        let sum = 0, n = 0;
+        for (const tp of lastTerrainTrailPoints) {
+          const fxk = Math.min(G - 2, Math.max(0, (tp.x + size / 2) / cell));
+          const fzk = Math.min(G - 2, Math.max(0, (tp.z + size / 2) / cell));
+          const x0k = Math.floor(fxk), z0k = Math.floor(fzk);
+          const txk = fxk - x0k, tzk = fzk - z0k;
+          const a = gridW[z0k * G + x0k], b = gridW[z0k * G + x0k + 1];
+          const c2 = gridW[(z0k + 1) * G + x0k], d2 = gridW[(z0k + 1) * G + x0k + 1];
+          const p1 = a + (b - a) * txk, p2 = c2 + (d2 - c2) * txk;
+          sum += tp.y - (p1 + (p2 - p1) * tzk);
+          n++;
+        }
+        if (n) alignY = Math.max(-2, Math.min(2, sum / n));
+      }
+      const base = minY - 0.9 + alignY;
+
+      const geo = new THREE.PlaneGeometry(size, size, 320, 320);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      const half = size / 2;
+      for (let v = 0; v < pos.count; v++) {
+        const x = pos.getX(v), zz = pos.getZ(v);
+        const fx = Math.min(G - 2, Math.max(0, (x + half) / cell));
+        const fz = Math.min(G - 2, Math.max(0, (zz + half) / cell));
+        const x0 = Math.floor(fx), z0 = Math.floor(fz);
+        const tx = fx - x0, tz = fz - z0;
+        const h00 = gridW[z0 * G + x0], h10 = gridW[z0 * G + x0 + 1];
+        const h01 = gridW[(z0 + 1) * G + x0], h11 = gridW[(z0 + 1) * G + x0 + 1];
+        const hA = h00 + (h10 - h00) * tx, hB = h01 + (h11 - h01) * tx;
+        const h = hA + (hB - hA) * tz;
+        pos.setY(v, h);
+      }
+      geo.computeVertexNormals();
+
+      const map = makeTerrainTexture(gridW, G, cell, size, minY, maxY, P);
+      const mat = new THREE.MeshStandardMaterial({
+        map, roughness: 0.95, metalness: 0,
+        color: 0xffffff, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1,
+      });
+      terrainMesh = new THREE.Mesh(geo, mat);
+      terrainMesh.position.y = alignY;
+      camera.position.set(0, 42, 70);
+      controls.target.set(0, (minY + maxY) / 2 + alignY - 1, 0);
+      controls.update();
+      terrainMesh.receiveShadow = true;
+      terrainMesh.visible = terrainVisible;
+      worldGroup.add(terrainMesh);
+
+      baseSlab = new THREE.Mesh(
+        new THREE.PlaneGeometry(Math.max(240, size * 4), Math.max(240, size * 4)),
+        new THREE.MeshStandardMaterial({ color: 0x0b1410, roughness: 1, metalness: 0 })
+      );
+      baseSlab.rotation.x = -Math.PI / 2;
+      baseSlab.position.y = base - 2;
+      baseSlab.receiveShadow = true;
+      baseSlab.visible = terrainVisible && terrainModel !== 'dem'; // DEM 档不需要深色地台（会在小窗里当成黑底）
+      worldGroup.add(baseSlab);
+
+      const K = 161;
+      const cgrid2 = smoothField(gridW, G, K);
+      const sampleY = (x, z) => {
+        const fx = Math.min(G - 2, Math.max(0, (x + half) / cell));
+        const fz = Math.min(G - 2, Math.max(0, (z + half) / cell));
+        const x0 = Math.floor(fx), z0 = Math.floor(fz);
+        const tx = fx - x0, tz = fz - z0;
+        const h00 = gridW[z0 * G + x0], h10 = gridW[z0 * G + x0 + 1];
+        const h01 = gridW[(z0 + 1) * G + x0], h11 = gridW[(z0 + 1) * G + x0 + 1];
+        const hA = h00 + (h10 - h00) * tx, hB = h01 + (h11 - h01) * tx;
+        return hA + (hB - hA) * tz + alignY;
+      };
+      // 20 m 等高线（世界单位里 1 单位 = 10 m）
+      contourGroup = buildContours(cgrid2, K, size / (K - 1), size, minY + alignY, maxY + alignY, sampleY, 2 * (trailYScale || 1));
+      if (contourGroup) {
+        contourGroup.visible = terrainVisible;
+        worldGroup.add(contourGroup);
+      }
+
+      // 地表采样器：轨迹带与航点都贴到这张真实高程面上
+      demScaleY = scaleY;
+      demSample = (x, z) => {
+        const fx = Math.min(G - 2, Math.max(0, (x + half) / cell));
+        const fz = Math.min(G - 2, Math.max(0, (z + half) / cell));
+        const x0 = Math.floor(fx), z0 = Math.floor(fz);
+        const tx = fx - x0, tz = fz - z0;
+        const h00 = gridW[z0 * G + x0], h10 = gridW[z0 * G + x0 + 1];
+        const h01 = gridW[(z0 + 1) * G + x0], h11 = gridW[(z0 + 1) * G + x0 + 1];
+        const hA = h00 + (h10 - h00) * tx, hB = h01 + (h11 - h01) * tx;
+        return hA + (hB - hA) * tz + alignY;
+      };
+      snapWaypointsToDem();
+      snapMarkersToDem();
+      buildPeakLabels(gridW, G, cell, size, alignY, scaleY, rawW);
+      rebuildTrailGeometry();
+      return minY;
+    }
+
+    // 换模型后让轨迹带立即跟着换几何
+    function rebuildTrailGeometry() {
+      if (!trailCurve) return;
+      if (trailMesh) {
+        trailMesh.geometry.dispose();
+        trailMesh.geometry = makeTrailGeometry(trailCurve, 300, 0.12);
+      }
+      if (remainingTrailMesh) {
+        remainingTrailMesh.geometry.dispose();
+        remainingTrailMesh.geometry = makeTrailGeometry(trailCurve, 300, 0.12);
+      }
+    }
+
+    // 按当前模型风格重建山体
+    async function rebuildTerrainByModel() {
+      if (terrainModel !== 'dem') {
+        buildTerrain(80, 260, lastTerrainTrailPoints);
+        return;
+      }
+      removeCliff();
+      if (!geoRef || !lastTerrainTrailPoints) return;
+      const token = ++demToken;
+      const btn = document.getElementById('terrain-model-btn');
+      const oldLabel = btn ? btn.textContent : '';
+      if (btn) btn.textContent = '取高程中…';
+      let dem = demField;
+      if (!dem) dem = await loadDemField();
+      if (token !== demToken) return;
+      if (btn) btn.textContent = oldLabel;
+      if (!dem) {
+        const st = document.getElementById('trail-status');
+        if (st) { st.textContent = '✗ 真实高程瓦片取不到，已留在轨迹山体'; st.className = 'upload-status err'; }
+        return;
+      }
+      demField = dem;
+      buildDemTerrain(dem);
+    }
+
+    // 各地貌的大尺度起伏：在「轨迹贴合带」之外叠加，所以不会把轨迹埋掉
+    function biomeDelta(type, x, z, size) {
+      switch (type) {
+        case 'hills': return (vnoise(x * 0.07, z * 0.07) - 0.5) * 2.6;
+        case 'plain': return (vnoise(x * 0.05, z * 0.05) - 0.5) * 0.6;
+        case 'karst': {
+          const t = Math.max(0, (ridgeField(x * 1.35, z * 1.35, size * 0.09) - 0.42) / 0.58);
+          return t * t * t * 5.0 - 0.5;
+        }
+        case 'canyon': {
+          const c = Math.max(0, (ridgeField(x, z, size * 0.11) - 0.5) / 0.5);
+          return -(c * c) * 5.5;
+        }
+        case 'desert': return Math.sin(x * 0.22 + vnoise(x * 0.1, z * 0.1) * 2.4) * 0.9 + (vnoise(x * 0.05, z * 0.05) - 0.5) * 1.2;
+        case 'snow': return (ridgeField(x, z, size * 0.16) - 0.5) * 2.2;
+        case 'meadow': return (vnoise(x * 0.08, z * 0.08) - 0.5) * 2.0;
+        case 'jungle': return (vnoise(x * 0.26, z * 0.26) - 0.5) * 0.9;
+        case 'beach': return (vnoise(x * 0.07, z * 0.07) - 0.5) * 0.8;
+        default: return 0;
+      }
+    }
+
+
+    // 由高度场烘焙一张山体贴图：海拔配色 + 坡面日照 + 岩面细节
+    // ===== 卫星影像底图（与参考程序同思路：真实影像直接当山体贴图） =====
+    const TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
+    let satToken = 0;
+
+    function tileLon(x, z) { return x / Math.pow(2, z) * 360 - 180; }
+    function tileLat(y, z) {
+      const n = Math.PI - 2 * Math.PI * y / Math.pow(2, z);
+      return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    }
+
+    async function loadSatelliteTexture(basePoints) {
+      // basePoints: 世界坐标；按 x/z ↔ 经纬度的线性关系反推贴图覆盖范围
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const p of basePoints) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.z < minZ) minZ = p.z;
+        if (p.z > maxZ) maxZ = p.z;
+      }
+      if (!isFinite(minX) || maxX - minX < 1e-6) return null;
+      // 地形是 80 单位、轨迹只占 70，两侧各外扩 5/70
+      const pad = 5 / 70;
+      const u0 = (minX + 40) / 80, u1 = (maxX + 40) / 80;
+      const v0 = (minZ + 40) / 80, v1 = (maxZ + 40) / 80;
+      const src = geoRef;
+      if (!src) return null;
+      const spanLon = src.rangeLon * (u1 - u0) / (1 - 2 * pad);
+      const spanLat = src.rangeLat * (v1 - v0) / (1 - 2 * pad);
+      const lonMin = src.minLon - src.rangeLon * pad, lonMax = src.minLon + src.rangeLon * (1 + pad);
+      const latMin = src.minLat - src.rangeLat * pad, latMax = src.minLat + src.rangeLat * (1 + pad);
+
+      const n0 = Math.pow(2, 18);
+      let z = 12, tx0 = 0, tx1 = 0, tyTop = 0, tyBot = 0;
+      for (let zz = 18; zz >= 9; zz--) {
+        const n = Math.pow(2, zz);
+        const a0 = Math.floor((lonMin + 180) / 360 * n), a1 = Math.floor((lonMax + 180) / 360 * n);
+        const b0 = Math.floor((1 - Math.log(Math.tan(latMax * Math.PI / 180) + 1 / Math.cos(latMax * Math.PI / 180)) / Math.PI) / 2 * n);
+        const b1 = Math.floor((1 - Math.log(Math.tan(latMin * Math.PI / 180) + 1 / Math.cos(latMin * Math.PI / 180)) / Math.PI) / 2 * n);
+        if ((a1 - a0 + 1) * (b1 - b0 + 1) <= 16) { z = zz; tx0 = a0; tx1 = a1; tyTop = b0; tyBot = b1; break; }
+      }
+      const cols = tx1 - tx0 + 1, rows = tyBot - tyTop + 1;
+      if (cols * rows > 16) return null;
+
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 1600;
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.fillStyle = '#1a231a';
+      ctx.fillRect(0, 0, 1600, 1600);
+
+      const jobs = [];
+      for (let ty = tyTop; ty <= tyBot; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          jobs.push((async () => {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.src = TILE_URL + '/' + z + '/' + ty + '/' + tx;
+            await img.decode();
+            const w = tileLon(tx, z), e = tileLon(tx + 1, z);
+            const north = tileLat(ty, z), south = tileLat(ty + 1, z);
+            const px0 = (w - lonMin) / (lonMax - lonMin) * 1600;
+            const px1 = (e - lonMin) / (lonMax - lonMin) * 1600;
+            const py0 = (latMax - north) / (latMax - latMin) * 1600;
+            const py1 = (latMax - south) / (latMax - latMin) * 1600;
+            ctx.drawImage(img, px0, py0, px1 - px0, py1 - py0);
+          })());
+        }
+      }
+      const results = await Promise.allSettled(jobs);
+      const okCount = results.filter(r => r.status === 'fulfilled').length;
+      if (okCount < jobs.length * 0.6) return null;
+
+      // 压暗一点点，和暗色舞台统一
+      ctx.fillStyle = 'rgba(10, 18, 12, 0.14)';
+      ctx.fillRect(0, 0, 2048, 2048);
+
+      // 调色只做一次（逐张分片加 filter 会非常慢）
+      const cv2 = document.createElement('canvas');
+      cv2.width = cv2.height = 1600;
+      const ctx2 = cv2.getContext('2d');
+      ctx2.filter = 'brightness(1.34) saturate(1.14)';
+      ctx2.drawImage(cv, 0, 0);
+      ctx2.filter = 'none';
+
+      const tex = new THREE.CanvasTexture(cv2);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.flipY = false;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // 值噪声场：n×n，cells 为跨度内的格子数
+    function noiseField(n, cells, seed) {
+      const out = new Float32Array(n * n);
+      const lat = cells + 1;
+      const rnd = new Float32Array(lat * lat);
+      let s = seed;
+      for (let i = 0; i < rnd.length; i++) {
+        s = (s * 1103515245 + 12345) & 0x7fffffff;
+        rnd[i] = (s / 0x7fffffff) * 2 - 1;
+      }
+      for (let j = 0; j < n; j++) {
+        const fy = j / (n - 1) * cells;
+        const y0 = Math.min(cells - 1, Math.floor(fy)), ty = fy - y0;
+        const sy = ty * ty * (3 - 2 * ty);
+        for (let i = 0; i < n; i++) {
+          const fx = i / (n - 1) * cells;
+          const x0 = Math.min(cells - 1, Math.floor(fx)), tx = fx - x0;
+          const sx = tx * tx * (3 - 2 * tx);
+          const a = rnd[y0 * lat + x0], b = rnd[y0 * lat + x0 + 1];
+          const c = rnd[(y0 + 1) * lat + x0], e = rnd[(y0 + 1) * lat + x0 + 1];
+          const top = a + (b - a) * sx, bot = c + (e - c) * sx;
+          out[j * n + i] = top + (bot - top) * sy;
+        }
+      }
+      return out;
+    }
+
+    function makeTerrainTexture(grid, G, cell, size, minH, maxH, P) {
+      const pal = (P && P.pal) || TERRAIN_TYPES.mountain.pal;
+      const N = 1280;
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = N;
+      const ctx = cv.getContext('2d');
+      const img = ctx.createImageData(N, N);
+      const d = img.data;
+      const relief = Math.max(1e-6, maxH - minH);
+
+      // ① 粗网格高度双线性展开到贴图分辨率
+      const H = new Float32Array(N * N);
+      for (let py = 0; py < N; py++) {
+        const fy = py / (N - 1) * (G - 1);
+        const y0 = Math.min(G - 2, Math.floor(fy)), ty = fy - y0;
+        for (let px = 0; px < N; px++) {
+          const fx = px / (N - 1) * (G - 1);
+          const x0 = Math.min(G - 2, Math.floor(fx)), tx = fx - x0;
+          const h00 = grid[y0 * G + x0], h10 = grid[y0 * G + x0 + 1];
+          const h01 = grid[(y0 + 1) * G + x0], h11 = grid[(y0 + 1) * G + x0 + 1];
+          const hA = h00 + (h10 - h00) * tx;
+          const hB = h01 + (h11 - h01) * tx;
+          H[py * N + px] = hA + (hB - hA) * ty;
+        }
+      }
+
+      // ② 平滑一份用于坡度/光影，否则粗网格的坡度在格线处阶跃成菱形块
+      const Hb = new Float32Array(H);
+      const T = new Float32Array(N * N);
+      const boxH = (src, dst, r) => {
+        const w = 2 * r + 1;
+        for (let y = 0; y < N; y++) {
+          const row = y * N;
+          let sum = 0;
+          for (let k = -r; k <= r; k++) sum += src[row + Math.min(N - 1, Math.max(0, k))];
+          for (let x = 0; x < N; x++) {
+            dst[row + x] = sum / w;
+            sum += src[row + Math.min(N - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
+          }
+        }
+      };
+      const boxV = (src, dst, r) => {
+        const w = 2 * r + 1;
+        for (let x = 0; x < N; x++) {
+          let sum = 0;
+          for (let k = -r; k <= r; k++) sum += src[Math.min(N - 1, Math.max(0, k)) * N + x];
+          for (let y = 0; y < N; y++) {
+            dst[y * N + x] = sum / w;
+            sum += src[Math.min(N - 1, y + r + 1) * N + x] - src[Math.max(0, y - r) * N + x];
+          }
+        }
+      };
+      for (let pass = 0; pass < 2; pass++) {
+        boxH(Hb, T, 4); boxV(T, Hb, 4);
+      }
+
+      // ③ 光照定标（相对平均坡度）
+      const dxW = size / N;
+      let acc = 0, cnt = 0;
+      for (let py = 4; py < N - 4; py += 8) {
+        for (let px = 4; px < N - 4; px += 8) {
+          const o = py * N + px;
+          const gx = (Hb[o + 4] - Hb[o - 4]) / (8 * dxW);
+          const gz = (Hb[o + 4 * N] - Hb[o - 4 * N]) / (8 * dxW);
+          acc += Math.sqrt(gx * gx + gz * gz);
+          cnt++;
+        }
+      }
+      const meanGrad = Math.max(0.02, acc / Math.max(1, cnt));
+      const slopeScale = 0.9 / meanGrad;
+
+      const lx = -0.52, ly = 0.67, lz = 0.53;
+      const ln = Math.sqrt(lx * lx + ly * ly + lz * lz);
+      const Lx = lx / ln, Ly = ly / ln, Lz = lz / ln;
+
+      // ④ 多尺度噪声：植被斑块 / 岩层 / 细节
+      const F = 193;
+      const fVeg = noiseField(F, 6, 891011);
+      const fVeg2 = noiseField(F, 17, 555444);
+      const fRock = noiseField(F, 44, 314159);
+      const fDet = noiseField(F, 110, 271828);
+      const sampF = (field, u, v) => {
+        const fx = Math.min(F - 2, Math.max(0, u * (F - 1)));
+        const fy = Math.min(F - 2, Math.max(0, v * (F - 1)));
+        const x0 = Math.floor(fx), y0 = Math.floor(fy);
+        const tx = fx - x0, ty = fy - y0;
+        const a = field[y0 * F + x0], b = field[y0 * F + x0 + 1];
+        const c = field[(y0 + 1) * F + x0], e = field[(y0 + 1) * F + x0 + 1];
+        const p = a + (b - a) * tx, q = c + (e - c) * tx;
+        return p + (q - p) * ty;
+      };
+      const cl01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
+      const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+      // 配色：沟谷→山坡→脊线→峰顶 分层，再按坡度混入裸岩；阴影分粗/细两个尺度
+      const C_LOW = pal.low, C_MID = pal.mid, C_HIGH = pal.high, C_TOP = pal.top;
+      const C_ROCK_D = pal.rockD, C_ROCK_L = pal.rockL;
+      const C_GROVE = pal.moss, C_DRY = pal.high;
+
+      for (let py = 0; py < N; py++) {
+        const v = py / (N - 1);
+        for (let px = 0; px < N; px++) {
+          const u = px / (N - 1);
+          const o = py * N + px;
+          const h = H[o];
+          const altT = cl01((h - minH) / relief);
+
+          const px2 = Math.min(N - 3, Math.max(2, px));
+          const py2 = Math.min(N - 3, Math.max(2, py));
+          const o2 = py2 * N + px2;
+          const gxs = (Hb[o2 + 2] - Hb[o2 - 2]) / (4 * dxW);
+          const gzs = (Hb[o2 + 2 * N] - Hb[o2 - 2 * N]) / (4 * dxW);
+          const slope = Math.sqrt(gxs * gxs + gzs * gzs);
+
+          const nv = sampF(fVeg, u, v) * 0.55 + sampF(fVeg2, u, v) * 0.35 + sampF(fDet, u, v) * 0.1;
+          const nr = sampF(fRock, u, v);
+          const nd = sampF(fDet, u, v);
+
+          // ① 海拔分层（很轻的一层，避免读成色带）
+          let col = mix3(C_LOW, C_MID, cl01(altT * 1.7));
+          col = mix3(col, C_HIGH, cl01((altT - 0.52) / 0.42) * 0.85);
+          col = mix3(col, C_TOP, cl01((altT - 0.86) / 0.14) * 0.65);
+
+          // ② 植被斑块：山沟里的深色林、脊线上的枯草
+          col = mix3(col, C_GROVE, cl01(0.30 + 0.55 * nv) * 0.30);
+          col = mix3(col, C_DRY, cl01(0.25 + 0.6 * sampF(fVeg, u * 1.5 + 0.2, v * 1.5)) * 0.20);
+
+          // ③ 陡坡露岩，岩面带层理
+          const slopeN = cl01(slope / Math.max(0.05, meanGrad));
+          const rockMix = Math.min(1, cl01((slopeN - 0.92) / 0.85) * pal.rockGain + cl01((altT - 0.78) / 0.22) * 0.3 * pal.rockGain);
+          const strata = 0.5 + 0.5 * Math.sin(h * 1.1 + nr * 5.0 + nd * 1.6);
+          const rock = mix3(C_ROCK_D, C_ROCK_L, cl01(0.12 + strata * 0.88));
+          col = mix3(col, rock, rockMix);
+          col = mix3(col, pal.moss, rockMix * pal.mossMix);
+
+          // 雪线以上转白；海边低处转水色
+          if (pal.snowT != null && altT > pal.snowT) {
+            const st = cl01((altT - pal.snowT) / Math.max(1e-3, 1 - pal.snowT));
+            col = mix3(col, [238, 242, 247], st * (0.78 + 0.22 * cl01(0.5 + 0.5 * nd)));
+          }
+          if (pal.waterT != null && altT < pal.waterT * 1.25) {
+            const wT = cl01(altT / (pal.waterT * 1.25));
+            col = mix3(mix3(pal.deep, pal.shallow, wT), col, cl01((wT - 0.72) / 0.28));
+          }
+
+          // ④ 双尺度山体阴影：粗尺度给山体走向，细尺度给沟脊细节
+          const nx = -gxs * slopeScale, nz = -gzs * slopeScale;
+          const nlen = Math.sqrt(nx * nx + 1 + nz * nz);
+          const ndl = (nx * Lx + Ly + nz * Lz) / nlen;
+          const shadeC = cl01((ndl + 1) * 0.5);
+
+          const fx = (H[o2 + 1] - H[o2 - 1]) / (2 * dxW);
+          const fz = (H[o2 + N] - H[o2 - N]) / (2 * dxW);
+          const fScale = slopeScale * 0.55;
+          const fxl = Math.sqrt(fx * fx * fScale * fScale + 1 + fz * fz * fScale * fScale);
+          const shadeF = cl01(((-fx * fScale * Lx) + Ly + (-fz * fScale * Lz)) / fxl * 0.5 + 0.5);
+
+          // ⑤ 沟谷压暗（凹处暗、脊线亮），让棱线立起来
+          const curv = Math.max(-1, Math.min(1, (h - Hb[o2]) / (relief * 0.085 + 1e-6)));
+          const ao = 0.72 + 0.28 * (0.5 + 0.5 * curv);
+          const crest = cl01((h - Hb[o2]) / (relief * 0.05 + 1e-6)) * 0.10;
+          const grain = 1 + (Math.random() - 0.5) * 0.08;
+
+          const k = (0.76 + 1.24 * shadeC) * (0.86 + 0.28 * shadeF) * ao * (1 + crest) * grain;
+
+          // ⑥ 光照调色：迎光偏暖、背光偏冷，山体不再是均匀一块绿
+          const warm = 0.86 + 0.24 * shadeC;
+          const cool = 1.00 + 0.10 * (1 - shadeC);
+          const oi = o * 4;
+          let r = Math.min(255, col[0] * k * warm);
+          let g2 = Math.min(255, col[1] * k * (0.90 + 0.14 * shadeC));
+          let b2 = Math.min(255, col[2] * k * cool);
+          // 整体降一点饱和、提一点亮度：底色安静下来，等高线的绿/黄才看得出来
+          const lum = r * 0.30 + g2 * 0.59 + b2 * 0.11;
+          const lift = lum < 140 ? 6 : 0;
+          d[oi] = Math.min(255, lum + (r - lum) * 0.93 + lift);
+          d[oi + 1] = Math.min(255, lum + (g2 - lum) * 0.93 + lift);
+          d[oi + 2] = Math.min(255, lum + (b2 - lum) * 0.93 + lift);
+          d[oi + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // 高度场升采样 + 轻微模糊：让等高线走成顺滑曲线，而不是沿格线的锯齿
+    function smoothField(grid, G, N2) {
+      const dst = new Float32Array(N2 * N2);
+      const tmp = new Float32Array(N2 * N2);
+      for (let j = 0; j < N2; j++) {
+        const fy = j / (N2 - 1) * (G - 1);
+        const y0 = Math.min(G - 2, Math.floor(fy)), ty = fy - y0;
+        for (let i = 0; i < N2; i++) {
+          const fx = i / (N2 - 1) * (G - 1);
+          const x0 = Math.min(G - 2, Math.floor(fx)), tx = fx - x0;
+          const h00 = grid[y0 * G + x0], h10 = grid[y0 * G + x0 + 1];
+          const h01 = grid[(y0 + 1) * G + x0], h11 = grid[(y0 + 1) * G + x0 + 1];
+          const hA = h00 + (h10 - h00) * tx;
+          const hB = h01 + (h11 - h01) * tx;
+          dst[j * N2 + i] = hA + (hB - hA) * ty;
+        }
+      }
+      for (let pass = 0; pass < 4; pass++) {
+        for (let j = 0; j < N2; j++) {
+          for (let i = 0; i < N2; i++) {
+            let sum = 0, cnt = 0;
+            for (let dj = -1; dj <= 1; dj++) {
+              const jj = j + dj;
+              if (jj < 0 || jj >= N2) continue;
+              for (let di = -1; di <= 1; di++) {
+                const ii = i + di;
+                if (ii < 0 || ii >= N2) continue;
+                sum += dst[jj * N2 + ii];
+                cnt++;
+              }
+            }
+            tmp[j * N2 + i] = sum / cnt;
+          }
+        }
+        dst.set(tmp);
+      }
+      return dst;
+    }
+
+    // 高度场 → 分色等高线（marching squares，每格只画穿越的线段）
+    function buildContours(grid, G, cell, size, minH, maxH, sampleY, stepOverride) {
+      const relief = maxH - minH;
+      if (!(relief > 0.5)) return null;
+
+      let step = stepOverride && stepOverride > 0 ? stepOverride : relief / 12;
+      if (!stepOverride) {
+        const pow = Math.pow(10, Math.floor(Math.log10(step)));
+        const norm = step / pow;
+        step = (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * pow;
+      }
+
+      const buckets = CONTOUR_COLORS.map(() => []);
+      const half = size / 2;
+      const first = Math.ceil(minH / step) * step;
+
+      for (let L = first; L < maxH; L += step) {
+        const f = Math.max(0, Math.min(0.999, (L - minH) / relief));
+        const out = buckets[Math.floor(f * CONTOUR_COLORS.length)];
+        const yBase = sampleY ? 0 : L;
+        const yOff = Math.max(0.05, relief * 0.004);
+        for (let iy = 0; iy < G - 1; iy++) {
+          const z0 = -half + iy * cell, z1 = z0 + cell;
+          for (let ix = 0; ix < G - 1; ix++) {
+            const h00 = grid[iy * G + ix], h10 = grid[iy * G + ix + 1];
+            const h01 = grid[(iy + 1) * G + ix], h11 = grid[(iy + 1) * G + ix + 1];
+            let idx = 0;
+            if (h00 > L) idx |= 1;
+            if (h10 > L) idx |= 2;
+            if (h11 > L) idx |= 4;
+            if (h01 > L) idx |= 8;
+            if (idx === 0 || idx === 15) continue;
+
+            const x0 = -half + ix * cell, x1 = x0 + cell;
+            const pts = [];
+            if (((idx & 1) !== 0) !== ((idx & 2) !== 0) && h10 !== h00) pts.push(x0 + (x1 - x0) * (L - h00) / (h10 - h00), z0);
+            if (((idx & 2) !== 0) !== ((idx & 4) !== 0) && h11 !== h10) pts.push(x1, z0 + (z1 - z0) * (L - h10) / (h11 - h10));
+            if (((idx & 8) !== 0) !== ((idx & 4) !== 0) && h11 !== h01) pts.push(x0 + (x1 - x0) * (L - h01) / (h11 - h01), z1);
+            if (((idx & 1) !== 0) !== ((idx & 8) !== 0) && h01 !== h00) pts.push(x0, z0 + (z1 - z0) * (L - h00) / (h01 - h00));
+
+            for (let p = 0; p + 3 < pts.length; p += 4) {
+              const ax = pts[p], az = pts[p + 1], bx = pts[p + 2], bz = pts[p + 3];
+              const ay = (sampleY ? sampleY(ax, az) : yBase) + yOff;
+              const by = (sampleY ? sampleY(bx, bz) : yBase) + yOff;
+              out.push(ax, ay, az, bx, by, bz);
+            }
+          }
+        }
+      }
+
+      const group = new THREE.Group();
+      CONTOUR_COLORS.forEach((color, i) => {
+        const arr = buckets[i];
+        if (!arr.length) return;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+        const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.92 });
+        group.add(new THREE.LineSegments(g, mat));
+      });
+      return group.children.length ? group : null;
+    }
+
+
+    function buildTerrain(size = 80, segs = 300, trailPoints3D = null) {
+      lastTerrainTrailPoints = trailPoints3D || null;
+      const P = TERRAIN_TYPES[terrainType] || TERRAIN_TYPES.mountain;
+      size = size * (P.planeScale || 1);
+      if (terrainMesh) {
+        worldGroup.remove(terrainMesh);
+        terrainMesh.geometry.dispose();
+        const m = terrainMesh.material;
+        if (m.map && !m.map.userData.shared) m.map.dispose();
+        if (m.emissiveMap && !m.emissiveMap.userData.shared) m.emissiveMap.dispose();
+        m.dispose();
+        terrainMesh = null;
+      }
+      if (contourGroup) {
+        contourGroup.children.forEach((c) => {
+          c.geometry.dispose();
+          c.material.dispose();
+        });
+        worldGroup.remove(contourGroup);
+        contourGroup = null;
+      }
+
+      const hasTrail = !!(trailPoints3D && trailPoints3D.length > 5);
+
+      // —— ① 粗网格：沿用原来的「最近邻 + 距离衰减」算法，保证轨迹贴合 ——
+      const CG = 101;
+      const ccell = size / (CG - 1);
+      const cgrid = new Float32Array(CG * CG);
+      const cdist = new Float32Array(CG * CG);
+      let trailLoY = -3, trailHiY = 3;
+      if (hasTrail) {
+        trailLoY = Infinity; trailHiY = -Infinity;
+        for (const tp of trailPoints3D) {
+          if (tp.y < trailLoY) trailLoY = tp.y;
+          if (tp.y > trailHiY) trailHiY = tp.y;
+        }
+        if (trailHiY < trailLoY) { trailLoY = -3; trailHiY = 3; }
+      }
+
+      for (let j = 0; j < CG; j++) {
+        const z = -size / 2 + j * ccell;
+        for (let i = 0; i < CG; i++) {
+          const x = -size / 2 + i * ccell;
+          let h, dist = 99;
+          if (hasTrail) {
+            let minDistSq = Infinity, nearestY = 0;
+            for (let k = 0; k < trailPoints3D.length; k++) {
+              const tp = trailPoints3D[k];
+              const dx = x - tp.x, dz = z - tp.z;
+              const d2 = dx * dx + dz * dz;
+              if (d2 < minDistSq) { minDistSq = d2; nearestY = tp.y; }
+            }
+            dist = Math.sqrt(minDistSq);
+            if (dist < P.attach) {
+              h = nearestY;
+            } else if (dist < P.fade) {
+              const t = (dist - P.attach) / (P.fade - P.attach);
+              const sm = t * t * (3 - 2 * t);
+              h = nearestY * (1 - sm) + P.floor * sm;
+            } else {
+              h = P.floor;
+            }
+          } else {
+            h = Math.exp(-((x + 15) ** 2 + (z + 10) ** 2) / 200) * 10
+              + Math.exp(-((x - 12) ** 2 + (z - 15) ** 2) / 160) * 8
+              + noise2D(x, z) * 2.2 - 2;
+          }
+          cgrid[j * CG + i] = h;
+          cdist[j * CG + i] = dist;
+        }
+      }
+
+      // —— ② 细网格：双线性升采样 + 岩层细节，做出参考程序那种密集山脊 ——
+      const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      const G = segs + 1;
+      const cell = size / segs;
+      const grid = new Float32Array(G * G);
+      const distGrid = new Float32Array(G * G);
+      let minH = Infinity, maxH = -Infinity;
+
+      const cl01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+      for (let j = 0; j < G; j++) {
+        const z = -size / 2 + j * cell;
+        const fy = Math.min(CG - 2, Math.max(0, (z + size / 2) / ccell));
+        const y0 = Math.floor(fy), ty = fy - y0;
+        for (let i = 0; i < G; i++) {
+          const x = -size / 2 + i * cell;
+          const fx = Math.min(CG - 2, Math.max(0, (x + size / 2) / ccell));
+          const x0 = Math.floor(fx), tx = fx - x0;
+          const h00 = cgrid[y0 * CG + x0], h10 = cgrid[y0 * CG + x0 + 1];
+          const h01 = cgrid[(y0 + 1) * CG + x0], h11 = cgrid[(y0 + 1) * CG + x0 + 1];
+          const hA = h00 + (h10 - h00) * tx;
+          const hB = h01 + (h11 - h01) * tx;
+          const base = hA + (hB - hA) * ty;
+          const dA = cdist[y0 * CG + x0] + (cdist[y0 * CG + x0 + 1] - cdist[y0 * CG + x0]) * tx;
+          const dB = cdist[(y0 + 1) * CG + x0] + (cdist[(y0 + 1) * CG + x0 + 1] - cdist[(y0 + 1) * CG + x0]) * tx;
+          const dist = dA + (dB - dA) * ty;
+          const o = j * G + i;
+          grid[o] = base;
+          distGrid[o] = dist;
+          if (base < minH) minH = base;
+          if (base > maxH) maxH = base;
+        }
+      }
+
+      const relief = Math.max(1e-6, maxH - minH);
+      const detailAmp = Math.max(0.55, Math.min(1.9, relief * 0.12)) * P.detail;
+
+      for (let j = 0; j < G; j++) {
+        const z = -size / 2 + j * cell;
+        for (let i = 0; i < G; i++) {
+          const x = -size / 2 + i * cell;
+          const o = j * G + i;
+          const base = grid[o];
+          const dist = distGrid[o];
+          let mask;
+          if (hasTrail) {
+            const m1 = cl01((dist - 1.6) / 3.2);       // 轨迹贴合带内不起皱
+            const m2 = cl01((base + 2.6) / 2.4);       // 平地保持平整
+            mask = m1 * m1 * (3 - 2 * m1) * m2;
+          } else {
+            mask = cl01((base + 2.4) / 2.4);
+          }
+          const r1 = ridgeField(x, z, size * P.ridge1) - 0.5;
+          const r2 = ridgeField(x + 23.7, z - 41.3, size * P.ridge2) - 0.5;
+          const micro = (vnoise(x * 0.9, z * 0.9) - 0.5) * 0.5;
+          const bio = biomeDelta(terrainType, x, z, size) * P.detail;
+          grid[o] = base + (r1 * P.w1 + r2 * P.w2 + micro) * detailAmp * mask + bio * mask;
+        }
+      }
+
+      minH = Infinity; maxH = -Infinity;
+      for (let o = 0; o < grid.length; o++) {
+        if (grid[o] < minH) minH = grid[o];
+        if (grid[o] > maxH) maxH = grid[o];
+      }
+      for (let o = 0; o < pos.count; o++) pos.setY(o, grid[o]);
+      geo.computeVertexNormals();
+
+      // 暴露一份双线性地表采样，供轨迹/点位贴地用
+      trailTerrainSample = (x, z) => {
+        const fx = Math.min(G - 2, Math.max(0, (x + size / 2) / cell));
+        const fz = Math.min(G - 2, Math.max(0, (z + size / 2) / cell));
+        const x0 = Math.floor(fx), z0 = Math.floor(fz);
+        const tx = fx - x0, tz = fz - z0;
+        const a = grid[z0 * G + x0], b = grid[z0 * G + x0 + 1];
+        const c = grid[(z0 + 1) * G + x0], d = grid[(z0 + 1) * G + x0 + 1];
+        const p1 = a + (b - a) * tx, p2 = c + (d - c) * tx;
+        return p1 + (p2 - p1) * tz;
+      };
+
+      // —— ③ 材质：用这套高度场自己烘焙贴图（不用外部卫星影像，山形与贴图严格对应） ——
+      const map = makeTerrainTexture(grid, G, cell, size, minH, maxH, P);
+      const mat = new THREE.MeshStandardMaterial({
+        map, roughness: 0.95, metalness: 0,
+        color: 0xffffff,
+        emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1,
+      });
+      terrainMesh = new THREE.Mesh(geo, mat);
+      terrainMesh.receiveShadow = true;
+      terrainMesh.visible = terrainVisible;
+      worldGroup.add(terrainMesh);
+
+      // 底座地台：低矮地貌（平原/沙滩/沙漠）不会在画面下方露出空黑
+      if (baseSlab) {
+        worldGroup.remove(baseSlab);
+        baseSlab.geometry.dispose();
+        baseSlab.material.dispose();
+        baseSlab = null;
+      }
+      baseSlab = new THREE.Mesh(
+        new THREE.PlaneGeometry(Math.max(240, size * 4), Math.max(240, size * 4)),
+        new THREE.MeshStandardMaterial({ color: 0x0b1410, roughness: 1, metalness: 0 })
+      );
+      baseSlab.rotation.x = -Math.PI / 2;
+      baseSlab.position.y = P.floor - 0.15;
+      baseSlab.receiveShadow = true;
+      baseSlab.visible = terrainVisible;
+      worldGroup.add(baseSlab);
+
+      const K = 161;
+      const cgrid2 = smoothField(grid, G, K);
+      // 等高线贴着真实地表走：横向位置取自平滑场，高度按细网格实际高度取
+      const sampleY = (x, z) => {
+        const fx = Math.min(G - 2, Math.max(0, (x + size / 2) / cell));
+        const fz = Math.min(G - 2, Math.max(0, (z + size / 2) / cell));
+        const x0 = Math.floor(fx), z0 = Math.floor(fz);
+        const tx = fx - x0, tz = fz - z0;
+        const h00 = grid[z0 * G + x0], h10 = grid[z0 * G + x0 + 1];
+        const h01 = grid[(z0 + 1) * G + x0], h11 = grid[(z0 + 1) * G + x0 + 1];
+        const hA = h00 + (h10 - h00) * tx;
+        const hB = h01 + (h11 - h01) * tx;
+        return hA + (hB - hA) * tz;
+      };
+      contourGroup = buildContours(cgrid2, K, size / (K - 1), size, minH, maxH, sampleY);
+      if (contourGroup) {
+        contourGroup.visible = terrainVisible;
+        worldGroup.add(contourGroup);
+      }
+      applyCliffVisibility();
+      return minH;
+    }
+
+    const minTerrainH = buildTerrain(80, 260);
+
+    // 地面阴影板
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(300, 300),
+      new THREE.ShadowMaterial({ opacity: 0.3 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = minTerrainH - 1;
+    ground.receiveShadow = true;
+    worldGroup.add(ground);
+
+    // ========== 轨迹线 ==========
+    let trailMesh = null; // 完整轨迹（背景参考，默认隐藏）
+    let walkedTrailMesh = null; // 已走轨迹（红色，快闪）
+    let remainingTrailMesh = null; // 未走轨迹（原色，慢闪）
+    let currentPositionMarker = null; // 轨迹播放当前位置点
+    let currentElevLabel = null; // 当前位置海拔标签
+    let startMarker = null, endMarker = null;
+    let startLabel = null, endLabel = null;
+    let trailCurve = null;
+    let trailWorldPoints = []; // 轨迹的世界坐标点
+
+    // ========== 文字标签工具 ==========
+    // 带深色底的小胶囊标签：贴在坡面上也能看清
+    function createPillSprite(text, color = '#9dffc8', fontPx = 26) {
+      const probe = document.createElement('canvas').getContext('2d');
+      const f = `600 ${fontPx}px Arial`;
+      probe.font = f;
+      const tw = Math.ceil(probe.measureText(text).width);
+      const w = tw + 30, h = fontPx + 18;
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.font = f;
+      const r = h / 2;
+      ctx.fillStyle = 'rgba(5,12,9,0.85)';
+      ctx.beginPath();
+      ctx.moveTo(r, 0); ctx.lineTo(w - r, 0); ctx.quadraticCurveTo(w, 0, w, r);
+      ctx.lineTo(w, h - r); ctx.quadraticCurveTo(w, h, w - r, h);
+      ctx.lineTo(r, h); ctx.quadraticCurveTo(0, h, 0, h - r);
+      ctx.lineTo(0, r); ctx.quadraticCurveTo(0, 0, r, 0);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120,255,200,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, w / 2, h / 2 + 1);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.anisotropy = 4;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false });
+      const sp = new THREE.Sprite(mat);
+      const uh = 0.72; // 世界高度
+      sp.scale.set((w / h) * uh, uh, 1);
+      return sp;
+    }
+
+    const ELEV_W = 2800, ELEV_H = 800;
+    function drawElevLabel(sprite, text, color) {
+      const cv = sprite.material.map.image;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.font = '700 340px "Helvetica Neue", Arial, sans-serif';
+      ctx.letterSpacing = '20px';
+      ctx.shadowColor = 'rgba(0,0,0,0.95)';
+      ctx.shadowBlur = 44;
+      ctx.shadowOffsetY = 16;
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, cv.width / 2, cv.height / 2);
+      sprite.material.map.needsUpdate = true;
+    }
+    function makeElevSprite(text, color) {
+      const cv = document.createElement('canvas');
+      cv.width = ELEV_W; cv.height = ELEV_H;
+      const map = new THREE.CanvasTexture(cv);
+      map.anisotropy = 4;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false }));
+      sp.scale.set(ELEV_W / 92, ELEV_H / 92, 1);
+      drawElevLabel(sp, text, color);
+      return sp;
+    }
+
+    function createTextSprite(text, color = '#ffffff', fontSize = 24) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const font = `700 ${fontSize}px "Helvetica Neue", Arial, sans-serif`;
+      ctx.font = font;
+      ctx.letterSpacing = '2px';
+      const metrics = ctx.measureText(text);
+      canvas.width = Math.ceil(metrics.width) + 24;
+      canvas.height = fontSize + 20;
+      // 重绘（因为 resize 后 canvas 清空了）
+      ctx.font = font;
+      ctx.letterSpacing = '2px';
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+      const material = new THREE.SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthTest: false,
+      });
+      const sprite = new THREE.Sprite(material);
+      sprite.scale.set(canvas.width / 30, canvas.height / 30, 1);
+      return sprite;
+    }
+
+    let waypointMarkers = []; // 路点标记数组
+    let peakLabels = [];      // 真实 DEM 档的主峰标注
+    let demSample = null;     // DEM 档的地表高度采样器（含对齐位移）
+    let demScaleY = 1;        // DEM 档 1 米对应多少世界单位
+
+    // 轨迹带：DEM 档用和默认档一样的管道样式，只是沿地表重新取高度
+    function makeRibbonGeometry(curve, segments, width) {
+      const n = Math.max(8, segments);
+      const pts = [];
+      for (let i = 0; i <= n; i++) pts.push(curve.getPoint(i / n));
+      const half = width / 2, lift = 0.1; // 离地 1 m
+      const pos = new Float32Array((n + 1) * 2 * 3);
+      for (let i = 0; i <= n; i++) {
+        const p = pts[i];
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)];
+        let tx = b.x - a.x, tz = b.z - a.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        tx /= tl; tz /= tl;
+        const nx = -tz, nz = tx;
+        const py = demSample ? demSample(p.x, p.z) + lift : p.y + lift;
+        pos[i * 6] = p.x + nx * half; pos[i * 6 + 1] = py; pos[i * 6 + 2] = p.z + nz * half;
+        pos[i * 6 + 3] = p.x - nx * half; pos[i * 6 + 4] = py; pos[i * 6 + 5] = p.z - nz * half;
+      }
+      const idx = [];
+      for (let i = 0; i < n; i++) {
+        const a0 = i * 2, b0 = i * 2 + 1, a1 = (i + 1) * 2, b1 = (i + 1) * 2 + 1;
+        idx.push(a0, b0, b1, a0, b1, a1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // 给管道加一个沿轨迹的参数属性，供红/原色平滑渐变用
+    function addTrailT(geo) {
+      const uv = geo.getAttribute('uv');
+      const arr = new Float32Array(uv.count);
+      for (let i = 0; i < uv.count; i++) arr[i] = uv.getX(i);
+      geo.setAttribute('aT', new THREE.BufferAttribute(arr, 1));
+      return geo;
+    }
+
+    // 一条管道内部用色带渐变：已走段红色、未走段原色，交界处平滑过渡
+    function makeTrailMaterial() {
+      const m = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xffffff,
+        emissiveIntensity: 1,
+        roughness: 0.4, metalness: 0.5, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      });
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uProgress = { value: 0 };
+        shader.uniforms.uBeat = { value: 0 };
+        shader.uniforms.uTrail = { value: new THREE.Color(STYLES[state.style].trail) };
+        shader.uniforms.uRed = { value: new THREE.Color(0xff3333) };
+        m.userData.shader = shader;
+        shader.vertexShader = 'attribute float aT;\nvarying float vT;\n' + shader.vertexShader.replace(
+          '#include <begin_vertex>', '#include <begin_vertex>\n  vT = aT;'
+        );
+        shader.fragmentShader = 'uniform float uProgress;\nuniform float uBeat;\nuniform vec3 uTrail;\nuniform vec3 uRed;\nvarying float vT;\n' + shader.fragmentShader
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            float kMix = smoothstep(uProgress - 0.025, uProgress + 0.025, vT);
+            vec3 redC = uRed * (1.0 + uBeat * 1.4);
+            diffuseColor.rgb = mix(redC, uTrail, kMix);`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            totalEmissiveRadiance = mix(uRed * (0.9 + uBeat * 4.5), uTrail * 0.45, kMix);`);
+      };
+      return m;
+    }
+
+    function makeTrailGeometry(curve, segments, radius) {
+      let c = curve;
+      if (terrainModel === 'dem' && demSample) {
+        const n = Math.max(24, Math.min(300, segments));
+        const pts = [];
+        for (let i = 0; i <= n; i++) {
+          const p = curve.getPoint(i / n);
+          const y = demSample(p.x, p.z);
+          pts.push(new THREE.Vector3(p.x, (isFinite(y) ? y : p.y) + 0.12, p.z));
+        }
+        c = new THREE.CatmullRomCurve3(pts);
+      } else if (trailTerrainSample) {
+        // 默认山体：沿地表加密取点，整条管道贴着山形走（离地 1 m）
+        const n = 320;
+        const pts = [];
+        for (let i = 0; i <= n; i++) {
+          const p = curve.getPoint(i / n);
+          const y = trailTerrainSample(p.x, p.z);
+          pts.push(new THREE.Vector3(p.x, (isFinite(y) ? y : p.y) + 0.1, p.z));
+        }
+        c = new THREE.CatmullRomCurve3(pts);
+      }
+      return addTrailT(new THREE.TubeGeometry(c, segments, radius, 8, false));
+    }
+
+    // 航点贴到 DEM 地表 / 切回时还原
+    function snapWaypointsToDem() {
+      if (!demSample) return;
+      waypointMarkers.forEach((w) => {
+        const h = demSample(w.x, w.z);
+        if (!isFinite(h)) return;
+        w.mesh.scale.setScalar(1);
+        w.label.visible = true;
+        w.label.scale.set(w.labelScaleX, w.labelScaleY, 1);
+        w.label.userData.baseS = null;
+        if (w.pill) w.pill.visible = false;
+        w.mesh.position.set(w.x, h + 0.34, w.z);
+        w.label.position.set(w.x, h + 2.6, w.z);
+      });
+    }
+    function restoreWaypoints() {
+      waypointMarkers.forEach((w) => {
+        w.mesh.scale.setScalar(1);
+        w.label.visible = true;
+        w.label.scale.set(w.labelScaleX, w.labelScaleY, 1);
+        w.label.userData.baseS = null;
+        if (w.pill) w.pill.userData.baseS = null;
+        w.mesh.position.set(w.x, w.yBase, w.z);
+        w.label.position.set(w.x, w.yBase + 1.5, w.z);
+        if (w.pill) w.pill.visible = false;
+      });
+    }
+
+    function snapMarkersToDem() {
+      if (!demSample) return;
+      const put = (m, lift, s) => {
+        if (!m) return;
+        const h = demSample(m.position.x, m.position.z);
+        if (!isFinite(h)) return;
+        m.position.y = h + lift;
+        if (s) m.scale.setScalar(s);
+      };
+      put(startMarker, 0.2, 1.5);
+      put(endMarker, 0.2, 1.5);
+      put(currentPositionMarker, 0.2, 1.5);
+      const lbl = (l, m, lift) => {
+        if (!l || !m) return;
+        if (!l.userData.baseScale) l.userData.baseScale = l.scale.x;
+        l.scale.setScalar(l.userData.baseScale * 0.45);
+        l.userData.baseS = null;
+        l.position.set(m.position.x, m.position.y + lift, m.position.z);
+      };
+      lbl(startLabel, startMarker, 1.2);
+      lbl(endLabel, endMarker, 1.2);
+      if (currentElevLabel) currentElevLabel.position.y = currentPositionMarker.position.y + 3.2;
+    }
+
+    function restoreMarkers() {
+      if (trailWorldPoints && trailWorldPoints.length) {
+        if (startMarker) startMarker.position.copy(trailWorldPoints[0]);
+        if (endMarker) endMarker.position.copy(trailWorldPoints[trailWorldPoints.length - 1]);
+        if (currentPositionMarker) currentPositionMarker.position.copy(trailWorldPoints[0]);
+        if (startLabel) { startLabel.position.copy(trailWorldPoints[0]); startLabel.position.y += 2.5; }
+        if (endLabel) { endLabel.position.copy(trailWorldPoints[trailWorldPoints.length - 1]); endLabel.position.y += 2.5; }
+        if (currentElevLabel) { currentElevLabel.position.copy(trailWorldPoints[0]); currentElevLabel.position.y += 3.2; }
+      }
+      [startMarker, endMarker, currentPositionMarker].forEach((m) => { if (m) m.scale.setScalar(1); });
+      [startLabel, endLabel, currentElevLabel].forEach((l) => { if (l && l.userData.baseScale) l.scale.setScalar(l.userData.baseScale); l.userData.baseS = null; });
+    }
+
+    function removePeakLabels() {
+      peakLabels.forEach((l) => {
+        worldGroup.remove(l);
+        if (l.material.map) l.material.map.dispose();
+        l.material.dispose();
+      });
+      peakLabels = [];
+    }
+
+    // 从这张（按上传轨迹范围取的）高度场里挑互不相邻的主峰，标真实海拔
+    // 只在内圈找，避开 DEM 外扩的边带；并要求相对周边有明显的「拔起」，避免把缓坡认成峰
+    function buildPeakLabels(gridW, G, cell, size, alignY, scaleY, rawW) {
+      removePeakLabels();
+      const half = size / 2;
+      let mn = Infinity, mx = -Infinity;
+      for (let k = 0; k < G * G; k++) { if (gridW[k] < mn) mn = gridW[k]; if (gridW[k] > mx) mx = gridW[k]; }
+      const span = mx - mn || 1;
+      const i0 = Math.max(3, Math.round(G * 0.1)), i1 = Math.min(G - 4, Math.round(G * 0.9));
+      const r = Math.max(3, Math.round(G * 0.05));
+      const cands = [];
+      for (let j = i0; j <= i1; j++) {
+        for (let i = i0; i <= i1; i++) {
+          const h = gridW[j * G + i];
+          let top = true;
+          for (let dj = -2; dj <= 2 && top; dj++) {
+            for (let di = -2; di <= 2; di++) {
+              if (gridW[(j + dj) * G + i + di] > h) { top = false; break; }
+            }
+          }
+          if (!top) continue;
+          // 峰高（相对四周一整圈的最低点）
+          let ring = Infinity;
+          for (let a = 0; a < 16; a++) {
+            const ang = a / 16 * Math.PI * 2;
+            const ii = Math.min(G - 1, Math.max(0, Math.round(i + Math.cos(ang) * r)));
+            const jj = Math.min(G - 1, Math.max(0, Math.round(j + Math.sin(ang) * r)));
+            ring = Math.min(ring, gridW[jj * G + ii]);
+          }
+          const prom = h - ring;
+          if (prom < span * 0.15) continue;
+          cands.push({ i, j, h });
+        }
+      }
+      cands.sort((a, b) => b.h - a.h); // 主峰＝真高，拔起感只用来过滤缓坡
+      const picked = [];
+      for (const c of cands) {
+        if (picked.length >= 4) break;
+        const cx = c.i * cell - half, cz = c.j * cell - half;
+        if (picked.some((q) => Math.hypot(q.cx - cx, q.cz - cz) < size * 0.24)) continue;
+        picked.push({ cx, cz, h: c.h, raw: rawW ? rawW[c.j * G + c.i] : c.h });
+      }
+      picked.forEach((q) => {
+        const ele = Math.round((q.raw !== undefined ? q.raw : q.h) / (scaleY || 1));
+        const label = createTextSprite('主峰 · ' + ele.toLocaleString('en-US') + ' m', '#ffe082', 22);
+        label.scale.multiplyScalar(1.6);
+        label.material.depthTest = true; // 被山脊挡住就隐藏，不穿透地表
+        label.position.set(q.cx, q.h + alignY + 0.9, q.cz);
+        worldGroup.add(label);
+        peakLabels.push(label);
+      });
+    }
+
+    function buildTrailFromPoints(points, waypoints = []) {
+      // points: [[lat, lon, ele], ...] 转成 Three.js 坐标
+      // 清理旧的所有物体
+      if (terrainMesh) {
+        worldGroup.remove(terrainMesh);
+        terrainMesh.geometry.dispose();
+        terrainMesh.material.dispose();
+      }
+      if (trailMesh) {
+        worldGroup.remove(trailMesh);
+        trailMesh.geometry.dispose();
+        trailMesh.material.dispose();
+      }
+      if (remainingTrailMesh) {
+        worldGroup.remove(remainingTrailMesh);
+        remainingTrailMesh.geometry.dispose();
+        remainingTrailMesh.material.dispose();
+      }
+      if (walkedTrailMesh) {
+        worldGroup.remove(walkedTrailMesh);
+        walkedTrailMesh.geometry.dispose();
+        walkedTrailMesh.material.dispose();
+      }
+      if (typeof startMarker !== 'undefined' && startMarker) {
+        worldGroup.remove(startMarker);
+        worldGroup.remove(startLabel);
+        worldGroup.remove(endMarker);
+        worldGroup.remove(endLabel);
+      }
+      if (typeof currentPositionMarker !== 'undefined' && currentPositionMarker) {
+        worldGroup.remove(currentPositionMarker);
+        worldGroup.remove(currentElevLabel);
+      }
+      // 清除旧路点
+      waypointMarkers.forEach(w => {
+        worldGroup.remove(w.mesh);
+        worldGroup.remove(w.label);
+      });
+      waypointMarkers = [];
+
+      // 归一化到 80x80 范围
+      const lats = points.map(p => p[0]);
+      const lons = points.map(p => p[1]);
+      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+      const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+      const rangeLat = maxLat - minLat || 1;
+      const rangeLon = maxLon - minLon || 1;
+      geoRef = { minLon, minLat, rangeLon, rangeLat };
+      demField = null;
+
+      // 山体基准高度（不带偏移，精确等于轨迹海拔）
+      // 高海拔轨迹（上千米）按 ele/10 会顶到 100+ 单位、把相机埋进山里，
+      // 这里整体等比压到 26 单位以内：形状不变，只把尺度压进取景范围
+      const rawY = points.map((p) => (p[2] || 10) / 10);
+      const rawMaxY = Math.max(...rawY);
+      trailYScale = rawMaxY > 26 ? 26 / rawMaxY : 1;
+      const terrainBasePoints = points.map((p, i) => {
+        const x = ((p[1] - minLon) / rangeLon - 0.5) * 70;
+        const z = -((p[0] - minLat) / rangeLat - 0.5) * 70;
+        const y = ((p[2] || 10) / 10) * trailYScale;
+        return new THREE.Vector3(x, y, z);
+      });
+
+      // 先建地形，再把轨迹按地表高度贴上去（离地 1 m = 0.1 世界单位）
+      buildTerrain(80, 300, terrainBasePoints);
+      trailWorldPoints = terrainBasePoints.map(p => {
+        const h = trailTerrainSample ? trailTerrainSample(p.x, p.z) : p.y;
+        return new THREE.Vector3(p.x, h + 0.1, p.z);
+      });
+      if (terrainModel === 'dem') rebuildTerrainByModel();
+
+      trailCurve = new THREE.CatmullRomCurve3(trailWorldPoints);
+      if (terrainModel === 'cliff') buildCliffLines();
+      const mat = new THREE.MeshStandardMaterial({
+        color: STYLES[state.style].trail,
+        emissive: STYLES[state.style].trail,
+        emissiveIntensity: 0.5,
+        roughness: 0.4,
+        metalness: 0.5, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      });
+      trailMesh = new THREE.Mesh(makeTrailGeometry(trailCurve, 300, 0.12), mat);
+      trailMesh.castShadow = true;
+      trailMesh.visible = false; // 完整轨迹默认隐藏，用分段的代替
+      worldGroup.add(trailMesh);
+
+      // 创建未走轨迹（原色，慢闪）- 初始为完整轨迹
+      if (remainingTrailMesh) scene.remove(remainingTrailMesh);
+      remainingTrailMesh = new THREE.Mesh(
+        makeTrailGeometry(trailCurve, 300, 0.12),
+        makeTrailMaterial()
+      );
+      remainingTrailMesh.castShadow = true;
+      remainingTrailMesh.visible = true;
+      worldGroup.add(remainingTrailMesh);
+
+      // 已走段不用单独网格：同一根管道按 progress 上色，交界平滑
+      if (walkedTrailMesh) { scene.remove(walkedTrailMesh); walkedTrailMesh = null; }
+
+      // 创建当前位置发光点 + 海拔标签
+      if (currentPositionMarker) scene.remove(currentPositionMarker);
+      if (currentElevLabel) scene.remove(currentElevLabel);
+      currentPositionMarker = new THREE.Mesh(
+        new THREE.SphereGeometry(0.8, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.0 })
+      );
+      currentPositionMarker.position.copy(trailWorldPoints[0]);
+      worldGroup.add(currentPositionMarker);
+      // 海拔标签
+      currentElevLabel = makeElevSprite('--M', '#ffffff');
+      currentElevLabel.position.copy(trailWorldPoints[0]);
+      currentElevLabel.position.y += 3.2;
+      worldGroup.add(currentElevLabel);
+
+      // 起点终点标记 + 文字标签
+      const startPos = trailWorldPoints[0];
+      const endPos = trailWorldPoints[trailWorldPoints.length - 1];
+
+      startMarker = new THREE.Mesh(
+        new THREE.SphereGeometry(1.0, 24, 24),
+        new THREE.MeshStandardMaterial({ color: STYLES[state.style].start, emissive: STYLES[state.style].start, emissiveIntensity: 1.5 })
+      );
+      startMarker.position.copy(startPos);
+      worldGroup.add(startMarker);
+      // 起点标签
+      startLabel = createTextSprite('起点', '#00ff88', 28);
+      startLabel.position.copy(startPos);
+      startLabel.position.y += 2.5;
+      worldGroup.add(startLabel);
+
+      endMarker = new THREE.Mesh(
+        new THREE.SphereGeometry(1.0, 24, 24),
+        new THREE.MeshStandardMaterial({ color: STYLES[state.style].end, emissive: STYLES[state.style].end, emissiveIntensity: 1.5 })
+      );
+      endMarker.position.copy(endPos);
+      worldGroup.add(endMarker);
+      // 终点标签
+      endLabel = createTextSprite('终点', '#ff4444', 28);
+      endLabel.position.copy(endPos);
+      endLabel.position.y += 2.5;
+      worldGroup.add(endLabel);
+
+      // 路点标记
+      waypoints.forEach(wp => {
+        const x = ((wp.lon - minLon) / rangeLon - 0.5) * 70;
+        const z = -((wp.lat - minLat) / rangeLat - 0.5) * 70; // 取反：上北下南
+        const y = ((wp.ele || 100) / 10) * trailYScale;
+        const gy = trailTerrainSample ? trailTerrainSample(x, z) : y;
+        const pos = new THREE.Vector3(x, gy + 0.1, z); // 贴地表
+
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.5, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0x00ff88, emissive: 0x00ff66, emissiveIntensity: 1.2 })
+        );
+        dot.position.copy(pos);
+        worldGroup.add(dot);
+
+        const label = createTextSprite(wp.name || '路点', '#00ff88', 66);
+        label.position.copy(pos);
+        label.position.y += 1.5;
+        worldGroup.add(label);
+
+        waypointMarkers.push({ mesh: dot, label: label, x: x, z: z, yBase: gy + 0.1, labelScaleX: label.scale.x, labelScaleY: label.scale.y, name: wp.name || '路点' });
+      });
+
+      // 算统计数据
+      computeTrailStats(points);
+    }
+
+    function computeTrailStats(points) {
+      let totalDist = 0, totalClimb = 0, maxElev = 0, minElev = Infinity;
+      let firstTime = null, lastTime = null;
+      for (let i = 1; i < points.length; i++) {
+        const dLat = points[i][0] - points[i-1][0];
+        const dLon = points[i][1] - points[i-1][1];
+        const dElev = points[i][2] - points[i-1][2];
+        // 粗略距离估算
+        totalDist += Math.sqrt(dLat*dLat + dLon*dLon) * 111; // km
+        if (dElev > 0) totalClimb += dElev;
+        if (points[i][2] > maxElev) maxElev = points[i][2];
+        if (points[i][2] < minElev) minElev = points[i][2];
+      }
+      // 从时间戳算总时长
+      const times = points.map(p => p[3]).filter(t => t !== null && !isNaN(t));
+      if (times.length > 1) {
+        firstTime = times[0];
+        lastTime = times[times.length - 1];
+        state.totalDuration = lastTime - firstTime; // 秒
+      } else {
+        // 没有时间戳，用 4km/h 估算
+        state.totalDuration = (totalDist / 4) * 3600; // 秒
+      }
+      state.totalDist = totalDist;
+      state.minElev = minElev;
+      state.maxElev = maxElev;
+      // 存海拔数组（采样到 100 个点）
+      const sampleCount = 100;
+      state.elevations = [];
+      for (let i = 0; i <= sampleCount; i++) {
+        const idx = Math.floor(i / sampleCount * (points.length - 1));
+        state.elevations.push(points[idx][2]);
+      }
+      document.getElementById('stat-dist').textContent = totalDist.toFixed(1) + ' km';
+      document.getElementById('stat-climb').textContent = Math.round(totalClimb) + ' m';
+      document.getElementById('stat-max').textContent = Math.round(maxElev) + ' m';
+    }
+
+    // 默认演示轨迹
+    function createDemoTrail() {
+      realTrack = false;
+      const pts = [];
+      for (let i = 0; i <= 100; i++) {
+        const t = i / 100;
+        const lat = 23.2 + t * 0.1 + Math.sin(t * 10) * 0.01;
+        const lon = 113.3 + t * 0.12 + Math.cos(t * 8) * 0.01;
+        const ele = 50 + Math.sin(t * 6) * 100 + t * 200;
+        pts.push([lat, lon, ele]);
+      }
+      buildTrailFromPoints(pts);
+    }
+    createDemoTrail();
+
+    // ========== 星空背景 ==========
+    const starGeo = new THREE.BufferGeometry();
+    const starCount = 1500;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 200 + Math.random() * 200;
+      starPos[i*3] = (Math.random() - 0.5) * r * 2;
+      starPos[i*3+1] = Math.random() * r * 0.6 + 10;
+      starPos[i*3+2] = (Math.random() - 0.5) * r * 2;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0x8899bb, size: 0.5, transparent: true, opacity: 0.6 }));
+    scene.add(stars);
+
+    // ========== KML/GPX 解析 ==========
+    document.getElementById('trail-upload-btn').addEventListener('click', () => {
+      document.getElementById('file-input').click();
+    });
+
+    // 画面标题可以直接改名（同步左上角 HUD 与成片文件名）
+    const trailNameInput = document.getElementById('trail-name-input');
+    trailNameInput.addEventListener('input', () => {
+      const name = trailNameInput.value.trim() || '未加载轨迹';
+      state.trailName = name;
+      document.getElementById('trail-name').textContent = name;
+    });
+    trailNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') trailNameInput.blur();
+    });
+
+    // 山体显示/隐藏切换
+    // 地貌选择：展开列表 / 选中后按新的地貌重新绘制山体（轨迹与海拔不变）
+    document.getElementById('terrain-type-btn').addEventListener('click', () => {
+      document.getElementById('terrain-options').classList.toggle('open');
+      document.getElementById('terrain-type-btn').classList.toggle('open');
+    });
+    document.getElementById('terrain-model-btn').addEventListener('click', () => {
+      document.getElementById('terrain-model-options').classList.toggle('open');
+      document.getElementById('terrain-model-btn').classList.toggle('open');
+    });
+    document.getElementById('terrain-model-options').addEventListener('click', async (ev) => {
+      const chip = ev.target.closest('.terrain-chip');
+      if (!chip) return;
+      const m = chip.dataset.model;
+      if (!m || m === terrainModel) return;
+      if (m === 'dem' && (!geoRef || !lastTerrainTrailPoints)) {
+        const st = document.getElementById('trail-status');
+        if (st) { st.textContent = '先上传一条 GPX 轨迹，再用真实 DEM 地形'; st.className = 'upload-status err'; }
+        document.getElementById('terrain-model-options').classList.remove('open');
+        document.getElementById('terrain-model-btn').classList.remove('open');
+        return;
+      }
+      terrainModel = m;
+      document.querySelectorAll('#terrain-model-options .terrain-chip').forEach((c) => c.classList.toggle('active', c === chip));
+      document.getElementById('terrain-model-options').classList.remove('open');
+      document.getElementById('terrain-model-btn').classList.remove('open');
+      document.getElementById('terrain-model-btn').textContent =
+        m === 'dem' ? '山体模型 · DEM' : (m === 'cliff' ? '山体模型 · 绝壁' : '山体模型');
+      await rebuildTerrainByModel();
+      if (m !== 'dem') {
+        demSample = null;
+        restoreWaypoints();
+        restoreMarkers();
+        removePeakLabels();
+        rebuildTrailGeometry();
+        camera.position.set(0, 38, 64);
+        controls.target.set(0, 5, 0);
+        controls.update();
+      }
+      document.getElementById('terrain-model-btn').textContent = m === 'dem' ? '山体模型 · DEM' : '山体模型';
+    });
+    document.getElementById('terrain-options').addEventListener('click', (ev) => {
+      const chip = ev.target.closest('.terrain-chip');
+      if (!chip) return;
+      const t = chip.dataset.terrain;
+      if (!TERRAIN_TYPES[t] || t === terrainType) return;
+      terrainType = t;
+      document.querySelectorAll('.terrain-chip').forEach((c) => c.classList.toggle('active', c === chip));
+      document.getElementById('terrain-type-label').textContent = '地貌 · ' + TERRAIN_TYPES[t].label;
+      document.getElementById('terrain-options').classList.remove('open');
+      document.getElementById('terrain-type-btn').classList.remove('open');
+      rebuildTerrainByModel();
+    });
+
+    document.getElementById('toggle-terrain-btn').addEventListener('click', () => {
+      terrainVisible = !terrainVisible;
+      if (terrainMesh) terrainMesh.visible = terrainVisible;
+      if (contourGroup) contourGroup.visible = terrainVisible;
+      if (baseSlab) baseSlab.visible = terrainVisible;
+      if (cliffGroup) cliffGroup.visible = terrainVisible;
+      document.getElementById('toggle-terrain-btn').textContent = terrainVisible ? '隐藏山体' : '显示山体';
+    });
+
+    // 跟随模式切换
+    const followBtn = document.getElementById('follow-btn');
+    followBtn.addEventListener('click', () => {
+      state.followMode = !state.followMode;
+      followBtn.textContent = state.followMode ? '跟随中' : '跟随';
+      followBtn.classList.toggle('btn-primary', state.followMode);
+      document.querySelector('.view-switch').style.display = state.followMode ? 'flex' : 'none';
+    });
+
+    // 视角切换
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.viewMode = btn.dataset.view;
+      });
+    });
+    document.getElementById('file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('trail-status').textContent = '解析中...';
+      document.getElementById('trail-status').className = 'upload-status';
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const text = ev.target.result;
+          const parser = new DOMParser();
+          const xml = parser.parseFromString(text, 'text/xml');
+          const points = [];
+          const lowerName = file.name.toLowerCase();
+
+          // KML 格式
+          if (lowerName.endsWith('.kml') || lowerName.endsWith('.xml')) {
+            // 方式1: <coordinates> 标签（最常见）
+            const coordsNodes = xml.getElementsByTagName('coordinates');
+            for (let cn of coordsNodes) {
+              const lines = cn.textContent.trim().split(/\s+/);
+              for (let line of lines) {
+                const parts = line.split(',');
+                if (parts.length >= 2) {
+                  const lon = parseFloat(parts[0]);
+                  const lat = parseFloat(parts[1]);
+                  const ele = parts[2] ? parseFloat(parts[2]) : 100;
+                  if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) > 0.001) {
+                    points.push([lat, lon, ele || 100]);
+                  }
+                }
+              }
+            }
+            // 方式2: <gx:Track> 里的 <gx:coord>
+            if (points.length < 2) {
+              const gxCoords = xml.getElementsByTagName('gx:coord');
+              for (let gc of gxCoords) {
+                const parts = gc.textContent.trim().split(/\s+/);
+                if (parts.length >= 2) {
+                  const lon = parseFloat(parts[0]);
+                  const lat = parseFloat(parts[1]);
+                  const ele = parts[2] ? parseFloat(parts[2]) : 100;
+                  if (!isNaN(lat) && !isNaN(lon)) {
+                    points.push([lat, lon, ele || 100]);
+                  }
+                }
+              }
+            }
+          }
+
+          // GPX 格式
+          if (points.length < 2 && (lowerName.endsWith('.gpx') || lowerName.includes('.gpx'))) {
+            const trkpts = xml.getElementsByTagName('trkpt');
+            for (let pt of trkpts) {
+              const lat = parseFloat(pt.getAttribute('lat'));
+              const lon = parseFloat(pt.getAttribute('lon'));
+              let ele = 100;
+              const eleNode = pt.getElementsByTagName('ele')[0];
+              if (eleNode) ele = parseFloat(eleNode.textContent) || 100;
+              // 提取时间戳
+              let timeSec = null;
+              const timeNode = pt.getElementsByTagName('time')[0];
+              if (timeNode) {
+                try { timeSec = new Date(timeNode.textContent).getTime() / 1000; } catch(e) {}
+              }
+              if (!isNaN(lat) && !isNaN(lon)) {
+                points.push([lat, lon, ele, timeSec]);
+              }
+            }
+          }
+
+          // 如果还没找到点，再全局搜一下
+          if (points.length < 2) {
+            const allCoords = xml.getElementsByTagName('coordinates');
+            for (let cn of allCoords) {
+              const lines = cn.textContent.trim().split(/\s+/);
+              for (let line of lines) {
+                const parts = line.split(',');
+                if (parts.length >= 2) {
+                  const lon = parseFloat(parts[0]);
+                  const lat = parseFloat(parts[1]);
+                  const ele = parts[2] ? parseFloat(parts[2]) : 100;
+                  if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) > 0.001) {
+                    points.push([lat, lon, ele || 100]);
+                  }
+                }
+              }
+            }
+          }
+
+          if (points.length < 2) {
+            throw new Error(`未找到有效轨迹点（文件大小: ${(file.size/1024).toFixed(1)}KB）`);
+          }
+
+          // 提取轨迹名称
+          let trailName = file.name.replace(/\.(kml|gpx|xml)$/i, '');
+          const nameNodes = xml.getElementsByTagName('name');
+          if (nameNodes.length > 0) {
+            const n = nameNodes[0].textContent.trim();
+            if (n && n.length > 1) trailName = n;
+          }
+          state.trailName = trailName;
+          document.getElementById('trail-name').textContent = trailName;
+          document.getElementById('trail-name-input').value = trailName;
+
+          // 提取日期（只保留年月日，不要上下午和时间）
+          let trailDateStr = '--';
+          const timeNodes = xml.getElementsByTagName('time');
+          if (timeNodes.length > 0) {
+            try {
+              const t = new Date(timeNodes[0].textContent);
+              const year = t.getFullYear();
+              const month = t.getMonth() + 1;
+              const day = t.getDate();
+              trailDateStr = `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+            } catch(e) {}
+          }
+          state.trailDate = trailDateStr;
+          document.getElementById('trail-date').textContent = trailDateStr;
+
+          // 提取路点（关键点位）
+          const waypoints = [];
+          // KML: <Placemark> 里的 <Point>
+          const placemarks = xml.getElementsByTagName('Placemark');
+          for (let pm of placemarks) {
+            const pointNode = pm.getElementsByTagName('Point')[0];
+            if (pointNode) {
+              const coordNode = pointNode.getElementsByTagName('coordinates')[0];
+              if (coordNode) {
+                const parts = coordNode.textContent.trim().split(',');
+                if (parts.length >= 2) {
+                  const lon = parseFloat(parts[0]);
+                  const lat = parseFloat(parts[1]);
+                  const ele = parts[2] ? parseFloat(parts[2]) : 100;
+                  const nameNode = pm.getElementsByTagName('name')[0];
+                  const name = nameNode ? nameNode.textContent.trim() : '路点';
+                  if (!isNaN(lat) && !isNaN(lon)) {
+                    waypoints.push({ lat, lon, ele, name });
+                  }
+                }
+              }
+            }
+          }
+          // GPX: <wpt> 标签
+          const wpts = xml.getElementsByTagName('wpt');
+          for (let wpt of wpts) {
+            const lat = parseFloat(wpt.getAttribute('lat'));
+            const lon = parseFloat(wpt.getAttribute('lon'));
+            const eleNode = wpt.getElementsByTagName('ele')[0];
+            const ele = eleNode ? parseFloat(eleNode.textContent) : 100;
+            const nameNode = wpt.getElementsByTagName('name')[0];
+            const name = nameNode ? nameNode.textContent.trim() : '路点';
+            if (!isNaN(lat) && !isNaN(lon)) {
+              waypoints.push({ lat, lon, ele, name });
+            }
+          }
+          // 显示全部路点
+          const displayWaypoints = waypoints;
+
+          realTrack = true;
+          buildTrailFromPoints(points, displayWaypoints);
+          document.getElementById('trail-status').textContent = `✓ 已加载 ${points.length} 个轨迹点 · ${displayWaypoints.length} 个路点`;
+          document.getElementById('trail-status').className = 'upload-status ok';
+        } catch (err) {
+          console.error('轨迹解析失败:', err);
+          document.getElementById('trail-status').textContent = '✗ ' + err.message;
+          document.getElementById('trail-status').className = 'upload-status err';
+        }
+      };
+      reader.onerror = () => {
+        document.getElementById('trail-status').textContent = '✗ 文件读取失败';
+        document.getElementById('trail-status').className = 'upload-status err';
+      };
+      reader.readAsText(file);
+    });
+
+    // ========== 音频引擎 ==========
+    let recAudioDest = null; // 录屏专用的音频输出节点
+    document.getElementById('audio-upload-btn').addEventListener('click', () => {
+      document.getElementById('audio-input').click();
+    });
+
+    document.getElementById('audio-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        if (!state.audioCtx) {
+          state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const arrayBuf = await file.arrayBuffer();
+        state.audioBuffer = await state.audioCtx.decodeAudioData(arrayBuf);
+        state.analyser = state.audioCtx.createAnalyser();
+        state.analyser.fftSize = 128;
+        state.analyser.smoothingTimeConstant = 0.7;
+        state.spectrum = new Uint8Array(state.analyser.frequencyBinCount);
+
+        // 音量控制节点
+        state.gainNode = state.audioCtx.createGain();
+        state.gainNode.gain.value = 0.8; // 默认 80% 音量
+        state.analyser.connect(state.gainNode);
+        state.gainNode.connect(state.audioCtx.destination);
+
+        // 录屏用的音频输出（和扬声器并行，成片才有 BGM）
+        if (!recAudioDest) {
+          recAudioDest = state.audioCtx.createMediaStreamDestination();
+        }
+        state.gainNode.connect(recAudioDest);
+
+        // 简单 beat 检测：找能量峰值
+        state.beats = detectBeats(state.audioBuffer);
+        document.getElementById('audio-status').textContent = `✓ ${file.name} · ${state.bpm} BPM`;
+        document.getElementById('audio-status').className = 'upload-status ok';
+      } catch (err) {
+        document.getElementById('audio-status').textContent = '✗ 音频解析失败';
+        document.getElementById('audio-status').className = 'upload-status err';
+      }
+    });
+
+    function detectBeats(buffer) {
+      // 简化版 beat 检测：RMS 能量峰值
+      const channel = buffer.getChannelData(0);
+      const sampleRate = buffer.sampleRate;
+      const windowSize = 1024;
+      const hopSize = 512;
+      const rmsValues = [];
+      for (let i = 0; i < channel.length - windowSize; i += hopSize) {
+        let sum = 0;
+        for (let j = 0; j < windowSize; j++) {
+          sum += channel[i+j] * channel[i+j];
+        }
+        rmsValues.push(Math.sqrt(sum / windowSize));
+      }
+      // 找峰值
+      const threshold = 1.3;
+      const beats = [];
+      for (let i = 1; i < rmsValues.length - 1; i++) {
+        if (rmsValues[i] > rmsValues[i-1] * threshold && rmsValues[i] > rmsValues[i+1] * threshold && rmsValues[i] > 0.05) {
+          beats.push(i * hopSize / sampleRate);
+        }
+      }
+      // 算 BPM
+      if (beats.length > 4) {
+        const intervals = [];
+        for (let i = 1; i < beats.length; i++) intervals.push(beats[i] - beats[i-1]);
+        const avgInterval = intervals.reduce((a,b) => a+b, 0) / intervals.length;
+        state.bpm = Math.round(60 / avgInterval);
+      }
+      return beats;
+    }
+
+    // ========== 播放控制 ==========
+    let audioSourceNode = null;
+    let audioGen = 0; // 每次重开 source 递增；用来忽略「被主动 stop」触发的 onended
+    const playBtn = document.getElementById('play-btn');
+
+    // 音量控制
+    document.getElementById('volume-slider').addEventListener('input', (e) => {
+      const vol = e.target.value / 100;
+      if (state.gainNode) {
+        state.gainNode.gain.value = vol;
+      }
+    });
+
+    // 真实播放位置：以 audio 时钟为准，不用 rAF 时间
+    function currentAudioPos() {
+      if (!state.audioCtx) return state.pausedAt;
+      return state.pausedAt + (state.audioCtx.currentTime - state.playStartTime);
+    }
+
+    function stopAudioSource() {
+      audioGen++;
+      if (audioSourceNode) {
+        const src = audioSourceNode;
+        audioSourceNode = null;
+        src.onended = null;
+        try { src.stop(); } catch (e) {}
+        try { src.disconnect(); } catch (e) {}
+      }
+    }
+
+    function startAudioSource(from) {
+      if (!state.audioCtx || !state.audioBuffer) return;
+      stopAudioSource(); // 同一时刻只留一个 source
+      const gen = audioGen;
+      const src = state.audioCtx.createBufferSource();
+      src.buffer = state.audioBuffer;
+      src.connect(state.analyser);
+      src.onended = () => {
+        if (gen !== audioGen || !state.playing) return; // 暂停 / 拖动进度造成的停止，不算播完
+        onAudioEnded();
+      };
+      audioSourceNode = src;
+      const offset = Math.max(0, Math.min(from || 0, state.audioBuffer.duration - 0.01));
+      src.start(0, offset);
+      state.playStartTime = state.audioCtx.currentTime;
+    }
+
+    // 音乐自然播完：收尾；若正在录制，稍等两帧让最后一帧入镜后自动停止
+    function onAudioEnded() {
+      state.playing = false;
+      state.pausedAt = state.audioBuffer.duration;
+      state.progress = 1;
+      progressFill.style.width = '100%';
+      playBtn.textContent = '▶ 播放';
+      if (rec.state === 'recording') {
+        setTimeout(() => { if (rec.state === 'recording') stopRecording(); }, 150);
+      }
+    }
+
+    playBtn.addEventListener('click', () => {
+      if (!state.audioBuffer) {
+        alert('请先上传 BGM 音乐文件');
+        return;
+      }
+      if (state.playing) {
+        // 暂停：记录当前播放位置
+        state.pausedAt = Math.min(currentAudioPos(), state.audioBuffer.duration);
+        stopAudioSource();
+        state.playing = false;
+        playBtn.textContent = '▶ 播放';
+        if (rec.state === 'recording') pauseRecording(); // 录制跟着一起暂停
+        return;
+      }
+      // 播完之后再点播放：从头开始
+      if (state.pausedAt >= state.audioBuffer.duration - 0.01) state.pausedAt = 0;
+      // 已准备录制：先开录，再出声，让成片第一帧就是音乐起点
+      if (rec.state === 'armed') startRecording();
+      else if (rec.state === 'paused') resumeRecording();
+      startAudioSource(state.pausedAt);
+      state.playing = true;
+      playBtn.textContent = '⏸ 暂停';
+    });
+
+    // ========== 配色切换 ==========
+    document.querySelectorAll('.style-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.style-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        state.style = parseInt(chip.dataset.style);
+        applyStyle();
+      });
+    });
+
+    function applyStyle() {
+      const s = STYLES[state.style];
+      // 只有用户没上传背景时，才用风格默认背景色
+      if (bgList.length === 0) {
+        scene.background = new THREE.Color(s.bg);
+      }
+      scene.fog = new THREE.FogExp2(s.fog, 0.006);
+      if (trailMesh) trailMesh.material.color.setHex(s.trail);
+      if (trailMesh) trailMesh.material.emissive.setHex(s.trail);
+      if (startMarker) startMarker.material.color.setHex(s.start);
+      if (startMarker) startMarker.material.emissive.setHex(s.start);
+      if (endMarker) endMarker.material.color.setHex(s.end);
+      if (endMarker) endMarker.material.emissive.setHex(s.end);
+      // 进度条颜色跟着频谱风格变
+      document.getElementById('progress-fill').style.background = s.spectrum[0];
+    }
+
+    // ========== 背景上传（多背景轮播） ==========
+    let bgList = []; // 背景列表：{type: 'image'/'video', url, name, element}
+    let currentBgIdx = 0;
+    let bgVideo = null; // 当前视频背景元素
+    let imageTimer = null;
+
+    // 渲染背景列表小方格
+    function renderBgList() {
+      const listEl = document.getElementById('bg-list');
+      listEl.innerHTML = '';
+      bgList.forEach((bg, idx) => {
+        const item = document.createElement('div');
+        item.className = 'bg-item' + (idx === currentBgIdx ? ' active' : '');
+        item.draggable = true;
+        item.dataset.idx = idx;
+
+        // 缩略图
+        if (bg.type === 'image') {
+          const img = document.createElement('img');
+          img.src = bg.url;
+          item.appendChild(img);
+        } else if (bg.type === 'video') {
+          const vid = document.createElement('video');
+          vid.src = bg.url;
+          vid.muted = true;
+          item.appendChild(vid);
+        } else if (bg.type === 'empty') {
+          // 空素材：灰色背景 + 文字
+          item.style.background = '#333';
+          item.style.display = 'flex';
+          item.style.alignItems = 'center';
+          item.style.justifyContent = 'center';
+          item.style.color = '#888';
+          item.style.fontSize = '10px';
+          item.textContent = `${bg.duration}s`;
+        }
+
+        // 删除按钮
+        const delBtn = document.createElement('div');
+        delBtn.className = 'delete-btn';
+        delBtn.textContent = '×';
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (confirm(`确定删除「${bg.name}」吗？`)) {
+            bgList.splice(idx, 1);
+            if (currentBgIdx >= bgList.length) currentBgIdx = 0;
+            renderBgList();
+            showCurrentBg();
+          }
+        };
+        item.appendChild(delBtn);
+
+        // 点击切换到这个背景
+        item.onclick = () => {
+          currentBgIdx = idx;
+          renderBgList();
+          showCurrentBg();
+        };
+
+        // 拖拽排序
+        item.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', idx);
+        });
+        item.addEventListener('dragover', (e) => {
+          e.preventDefault();
+        });
+        item.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const fromIdx = parseInt(e.dataTransfer.getData('text/plain'));
+          const toIdx = idx;
+          if (fromIdx !== toIdx) {
+            const moved = bgList.splice(fromIdx, 1)[0];
+            bgList.splice(toIdx, 0, moved);
+            if (currentBgIdx === fromIdx) currentBgIdx = toIdx;
+            else if (fromIdx < currentBgIdx && toIdx >= currentBgIdx) currentBgIdx--;
+            else if (fromIdx > currentBgIdx && toIdx <= currentBgIdx) currentBgIdx++;
+            renderBgList();
+            showCurrentBg();
+          }
+        });
+
+        listEl.appendChild(item);
+      });
+    }
+
+    // 显示当前背景
+    function showCurrentBg() {
+      if (imageTimer) {
+        clearTimeout(imageTimer);
+        imageTimer = null;
+      }
+      if (bgVideo) {
+        bgVideo.pause();
+        bgVideo = null;
+      }
+
+      if (bgList.length === 0) {
+        // 恢复默认背景
+        clearBgTexture();
+        scene.background = new THREE.Color(STYLES[state.style].bg);
+        document.getElementById('bg-status').textContent = '默认深蓝星空背景';
+        document.getElementById('bg-status').className = 'upload-status';
+        return;
+      }
+
+      const bg = bgList[currentBgIdx];
+      document.getElementById('bg-status').textContent = `✓ ${currentBgIdx + 1}/${bgList.length}: ${bg.name}`;
+      document.getElementById('bg-status').className = 'upload-status ok';
+
+      // 调整世界组大小和位置（现在用视口裁剪，不需要缩放移动）
+      worldTargetScale = 1;
+      worldTargetPos.set(0, 0, 0);
+
+      if (bg.type === 'image') {
+        // 图片背景：按原始比例贴在相机前，短边方向裁切
+        const url = bg.url;
+        new THREE.TextureLoader().load(url, (tex) => {
+          if (bgList[currentBgIdx] !== bg) { tex.dispose(); return; } // 已经切到别的背景了
+          tex.colorSpace = THREE.SRGBColorSpace;
+          setBgTexture(tex);
+        });
+        // 2 秒后切下一个（暂停状态不计时）
+        if (!bgPaused) {
+          imageTimer = setTimeout(() => {
+            nextBg();
+          }, 2000);
+        }
+      } else if (bg.type === 'video') {
+        // 视频背景
+        bgVideo = document.createElement('video');
+        bgVideo.src = bg.url;
+        bgVideo.muted = false;
+        bgVideo.volume = document.getElementById('bg-volume-slider').value / 100;
+        bgVideo.play();
+        const videoTexture = new THREE.VideoTexture(bgVideo);
+        videoTexture.colorSpace = THREE.SRGBColorSpace;
+        setBgTexture(videoTexture);
+        // 元数据到位后按真实分辨率重算裁切
+        bgVideo.onloadedmetadata = () => updateBgQuad();
+        // 视频播完切下一个
+        bgVideo.onended = () => {
+          nextBg();
+        };
+      } else if (bg.type === 'empty') {
+        // 空素材：透明/深色背景
+        clearBgTexture();
+        scene.background = new THREE.Color(STYLES[state.style].bg);
+        // 自定义时长后切下一个
+        if (!bgPaused) {
+          imageTimer = setTimeout(() => {
+            nextBg();
+          }, bg.duration * 1000);
+        }
+      }
+    }
+
+    // 切下一个背景
+    function nextBg() {
+      currentBgIdx = (currentBgIdx + 1) % bgList.length;
+      renderBgList();
+      showCurrentBg();
+    }
+
+    // 背景暂停/播放
+    let bgPaused = false;
+    const bgPauseBtn = document.getElementById('bg-pause-btn');
+    bgPauseBtn.addEventListener('click', () => {
+      bgPaused = !bgPaused;
+      bgPauseBtn.textContent = bgPaused ? '▶ 播放' : '⏸ 暂停';
+      if (bgPaused) {
+        // 暂停：清除计时器，暂停视频
+        if (imageTimer) {
+          clearTimeout(imageTimer);
+          imageTimer = null;
+        }
+        if (bgVideo) {
+          bgVideo.pause();
+        }
+      } else {
+        // 继续：如果是图片/空素材，重新开始计时；如果是视频，继续播放
+        if (bgVideo) {
+          bgVideo.play();
+        } else if (bgList.length > 0) {
+          const curBg = bgList[currentBgIdx];
+          const dur = curBg.type === 'empty' ? curBg.duration * 1000 : 2000;
+          imageTimer = setTimeout(() => {
+            nextBg();
+          }, dur);
+        }
+      }
+    });
+
+    // 添加空素材（透明背景，自定义时长）
+    document.getElementById('bg-add-empty-btn').addEventListener('click', () => {
+      const secs = prompt('空素材显示多少秒？', '3');
+      const dur = parseInt(secs);
+      if (isNaN(dur) || dur <= 0) return;
+      bgList.push({ type: 'empty', duration: dur, name: `空素材 ${dur}s` });
+      renderBgList();
+      currentBgIdx = bgList.length - 1;
+      showCurrentBg();
+    });
+
+    // 背景视频音量控制
+    document.getElementById('bg-volume-slider').addEventListener('input', (e) => {
+      const vol = e.target.value / 100;
+      if (bgVideo) {
+        bgVideo.volume = vol;
+      }
+    });
+    document.getElementById('bg-upload-btn').addEventListener('click', () => {
+      document.getElementById('bg-input').click();
+    });
+    document.getElementById('bg-input').addEventListener('change', (e) => {
+      const files = e.target.files;
+      if (!files.length) return;
+      for (let file of files) {
+        const url = URL.createObjectURL(file);
+        const type = file.type.startsWith('image/') ? 'image' : 'video';
+        bgList.push({ type, url, name: file.name });
+      }
+      renderBgList();
+      // 如果是第一个，立即显示
+      if (bgList.length === files.length) {
+        currentBgIdx = bgList.length - files.length;
+        showCurrentBg();
+      }
+      e.target.value = ''; // 重置，允许重复上传同一文件
+    });
+
+    // ========== 录屏：左侧 9:16 整屏合成（1080×1920，带 BGM 音轨） ==========
+    // 时序：点「录屏」= 待录制 → 点「播放」= 开录 → BGM 播完 = 自动停止 → 提示保存 → 选路径写入
+    const OUT_W = 1080, OUT_H = 1920, CAPTURE_FPS = 30;
+    const rec = {
+      state: 'idle',      // idle → armed → recording ⇄ paused
+      mr: null,
+      chunks: [],
+      mime: '',
+      out: null,
+      ctx: null,
+      stream: null,
+      videoTrack: null,
+      hud: null,          // 录制开始时对 HUD 布局取一次快照
+      startedAt: 0,
+      duration: 0,
+      blob: null,
+      url: null,
+    };
+    const recordBtn = document.getElementById('record-btn');
+    const recStatus = document.getElementById('rec-status');
+    const saveMask = document.getElementById('save-mask');
+    const savePreview = document.getElementById('save-preview');
+    const saveMeta = document.getElementById('save-meta');
+    const saveNote = document.getElementById('save-note');
+
+    function fmtDur(sec) {
+      const s = Math.max(0, Math.round(sec));
+      const m = Math.floor(s / 60);
+      return m + ':' + String(s % 60).padStart(2, '0');
+    }
+    function fmtSize(bytes) {
+      if (!bytes) return '0.0 MB';
+      return (bytes / 1048576).toFixed(1) + ' MB';
+    }
+    function roundRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, h / 2, w / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.arcTo(x + w, y, x + w, y + rr, rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+      ctx.lineTo(x + rr, y + h);
+      ctx.arcTo(x, y + h, x, y + h - rr, rr);
+      ctx.lineTo(x, y + rr);
+      ctx.arcTo(x, y, x + rr, y, rr);
+      ctx.closePath();
+    }
+
+    function ensureComposite() {
+      if (!rec.out) {
+        rec.out = document.createElement('canvas');
+        rec.out.width = OUT_W;
+        rec.out.height = OUT_H;
+        rec.ctx = rec.out.getContext('2d', { alpha: false });
+      }
+      return rec.out;
+    }
+
+    // DOM 上的标题 / 运动数据 / 进度条不会被 canvas 的 captureStream 带上，
+    // 所以按元素实际位置取一次快照，每帧用 2D 画布重画，成片才和预览一致。
+    function snapshotHud() {
+      const stageW = stage.clientWidth;
+      if (!stageW) return;
+      const S = OUT_W / stageW;                 // CSS px → 输出 px
+      const base = stage.getBoundingClientRect();
+      const rectOf = (el) => {
+        const r = el.getBoundingClientRect();
+        return { x: (r.left - base.left) * S, y: (r.top - base.top) * S, w: r.width * S, h: r.height * S };
+      };
+      const items = [];
+      const nameEl = document.getElementById('trail-name');
+      const dateEl = document.getElementById('trail-date');
+      items.push({ rect: rectOf(nameEl), size: 17, weight: 700, color: '#ffffff', get: () => nameEl.textContent });
+      items.push({ rect: rectOf(dateEl), size: 13, weight: 400, color: '#ffffff', get: () => dateEl.textContent });
+      document.querySelectorAll('.live-stat').forEach((block) => {
+        const labelEl = block.querySelector('.label');
+        const numEl = block.querySelector('.num');
+        const numColor = numEl.classList.contains('orange') ? '#ffaa00' : '#00ff88';
+        items.push({ rect: rectOf(labelEl), size: 13, weight: 400, color: '#ffffff', get: () => labelEl.textContent });
+        // 「已走 / 剩余」里斜杠后面那段在界面上是灰的，这里拆开画
+        items.push({ rect: rectOf(numEl), size: 20, weight: 700, color: numColor, split: true, get: () => numEl.textContent });
+      });
+      rec.hud = {
+        S,
+        items,
+        font: getComputedStyle(document.body).fontFamily,
+        band: rectOf(document.querySelector('.bottom-panel')),
+        bar: rectOf(document.getElementById('progress-bar')),
+      };
+    }
+
+    function drawCompositeFrame() {
+      if (!rec.ctx) return;
+      if (!rec.hud) snapshotHud();
+      if (!rec.hud) return;
+      const ctx = rec.ctx;
+      const hud = rec.hud;
+
+      // 1) 3D 场景（含上传的图片 / 视频背景、小窗口 PiP）
+      ctx.fillStyle = '#030509';
+      ctx.fillRect(0, 0, OUT_W, OUT_H);
+      ctx.drawImage(canvas3d, 0, 0, OUT_W, OUT_H);
+
+      // 2) 底部压暗（与 .bottom-panel 的渐变一致）
+      const band = hud.band;
+      const g = ctx.createLinearGradient(0, band.y, 0, band.y + band.h);
+      g.addColorStop(0, 'rgba(5,8,16,0)');
+      g.addColorStop(1, 'rgba(5,8,16,0.9)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, band.y, OUT_W, band.h);
+
+      // 3) 频谱（下层）→ 海拔曲线（上层）
+      ctx.drawImage(specCanvas, band.x, band.y, band.w, band.h);
+      ctx.drawImage(elevCanvas, band.x, band.y, band.w, band.h);
+
+      // 4) HUD 文本
+      ctx.textBaseline = 'top';
+      for (const it of hud.items) {
+        const px = Math.round(it.size * hud.S);
+        ctx.font = it.weight + ' ' + px + 'px ' + hud.font;
+        const text = it.get() || '';
+        if (it.split) {
+          const cut = text.indexOf('/');
+          const main = cut > -1 ? text.slice(0, cut) : text;
+          const rest = cut > -1 ? text.slice(cut) : '';
+          ctx.fillStyle = it.color;
+          ctx.fillText(main, it.rect.x, it.rect.y);
+          if (rest) {
+            const mainW = ctx.measureText(main).width;
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.font = '400 ' + Math.round(13 * hud.S) + 'px ' + hud.font;
+            ctx.fillText(rest.replace(/^\/\s*/, '/ '), it.rect.x + mainW, it.rect.y + (it.size - 13) * hud.S);
+          }
+        } else {
+          ctx.fillStyle = it.color;
+          ctx.fillText(text, it.rect.x, it.rect.y);
+        }
+      }
+
+      // 5) 进度条
+      const bar = hud.bar;
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      roundRect(ctx, bar.x, bar.y, bar.w, bar.h, bar.h / 2);
+      ctx.fill();
+      const p = Math.max(0, Math.min(1, state.progress));
+      if (p > 0) {
+        ctx.fillStyle = STYLES[state.style].spectrum[0];
+        roundRect(ctx, bar.x, bar.y, bar.w * p, bar.h, bar.h / 2);
+        ctx.fill();
+      }
+    }
+
+    function pickMime() {
+      const list = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      for (const m of list) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+      }
+      return 'video/webm';
+    }
+
+    function updateRecStatus() {
+      if (rec.state !== 'recording') return;
+      rec.duration = (performance.now() - rec.startedAt) / 1000;
+      recStatus.textContent = '● ' + fmtDur(rec.duration) + ' 录制中 · 音乐播完自动停止';
+      recStatus.className = 'rec-status live';
+    }
+
+    function setRecState(s) {
+      rec.state = s;
+      recordBtn.classList.remove('is-armed', 'is-recording');
+      if (s === 'idle') {
+        recordBtn.textContent = '● 录屏';
+        recordBtn.classList.remove('is-recording');
+        recStatus.className = 'rec-status';
+        recStatus.textContent = state.audioBuffer
+          ? '先点「录屏」准备，再点「播放」开始录制；音乐播完自动停止'
+          : '先上传 BGM，再点「录屏」准备、点「播放」开始录制';
+      } else if (s === 'armed') {
+        recordBtn.textContent = '● 待录制';
+        recordBtn.classList.add('is-armed');
+        recStatus.className = 'rec-status live';
+        recStatus.textContent = '已就绪：点「播放」即开始录制，音乐播完自动停止';
+      } else if (s === 'recording') {
+        recordBtn.textContent = '■ 停止';
+        recordBtn.classList.add('is-recording');
+        updateRecStatus();
+      } else if (s === 'paused') {
+        recordBtn.textContent = '■ 停止';
+        recordBtn.classList.add('is-recording');
+        recStatus.className = 'rec-status';
+        recStatus.textContent = '录制已暂停，音乐恢复后继续';
+      }
+    }
+
+    function startRecording() {
+      if (!state.audioCtx || !state.audioBuffer) { alert('请先上传 BGM 音乐文件'); return; }
+      if (!window.MediaRecorder) { alert('当前浏览器不支持 MediaRecorder，请用 Chrome 或 Edge'); return; }
+      ensureComposite();
+      if (!recAudioDest) {
+        recAudioDest = state.audioCtx.createMediaStreamDestination();
+        if (state.gainNode) state.gainNode.connect(recAudioDest);
+      }
+      snapshotHud();
+
+      const canvasStream = ensureComposite().captureStream(CAPTURE_FPS);
+      const vTrack = canvasStream.getVideoTracks()[0];
+      const tracks = [vTrack];
+      recAudioDest.stream.getAudioTracks().forEach((t) => tracks.push(t));
+      rec.stream = new MediaStream(tracks);
+      rec.videoTrack = vTrack;
+
+      rec.chunks = [];
+      rec.mime = pickMime();
+      try {
+        rec.mr = new MediaRecorder(rec.stream, {
+          mimeType: rec.mime,
+          videoBitsPerSecond: 6000000,
+          audioBitsPerSecond: 128000,
+        });
+      } catch (e) {
+        rec.mr = new MediaRecorder(rec.stream);
+        rec.mime = rec.mr.mimeType || 'video/webm';
+      }
+      rec.mr.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+      rec.mr.onstop = onRecordingStopped;
+      rec.mr.start(200);
+      rec.startedAt = performance.now();
+      rec.duration = 0;
+      setRecState('recording');
+    }
+
+    function pauseRecording() {
+      if (rec.mr && rec.state === 'recording') {
+        try { rec.mr.pause(); } catch (e) {}
+        setRecState('paused');
+      }
+    }
+
+    function resumeRecording() {
+      if (rec.mr && rec.state === 'paused') {
+        try { rec.mr.resume(); } catch (e) {}
+        setRecState('recording');
+      }
+    }
+
+    function stopRecording() {
+      if (!rec.mr || rec.state === 'stopping') return;
+      rec.duration = (performance.now() - rec.startedAt) / 1000;
+      rec.state = 'stopping';
+      try { rec.mr.stop(); } catch (e) {}
+      recStatus.className = 'rec-status';
+      recStatus.textContent = '正在生成成片…';
+    }
+
+    function onRecordingStopped() {
+      rec.blob = new Blob(rec.chunks, { type: (rec.mime || 'video/webm').split(';')[0] });
+      rec.chunks = [];
+      // 只停视频轨；音频轨来自 AudioContext，停掉会影响下一次录制
+      if (rec.videoTrack) {
+        try { rec.videoTrack.stop(); } catch (e) {}
+        rec.videoTrack = null;
+      }
+      rec.mr = null;
+      rec.stream = null;
+      if (rec.url) URL.revokeObjectURL(rec.url);
+      rec.url = rec.blob.size ? URL.createObjectURL(rec.blob) : null;
+      setRecState('idle');
+      if (!rec.blob.size) {
+        recStatus.className = 'rec-status err';
+        recStatus.textContent = '没有录到画面，请重试一次';
+        return;
+      }
+      showSaveDialog();
+    }
+
+    function suggestedName() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const stamp = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes());
+      const base = (state.trailName && state.trailName !== '未加载轨迹' ? state.trailName : 'vibe-trail')
+        .replace(/[\\/:*?"<>|]/g, '').slice(0, 24);
+      return base + '_' + stamp + '.webm';
+    }
+
+    function showSaveDialog() {
+      savePreview.src = rec.url;
+      savePreview.currentTime = 0;
+      savePreview.play().catch(() => {});
+      // 以成片真实时长为准（录制启动/收尾有几帧误差）
+      const refreshMeta = () => {
+        const d = (savePreview.duration && isFinite(savePreview.duration)) ? savePreview.duration : rec.duration;
+        saveMeta.textContent = fmtDur(d) + ' · ' + fmtSize(rec.blob.size) + ' · ' + OUT_W + '×' + OUT_H + ' · WebM';
+      };
+      savePreview.onloadedmetadata = refreshMeta;
+      refreshMeta();
+      saveNote.textContent = '';
+      saveMask.hidden = false;
+      document.getElementById('save-confirm').focus();
+    }
+
+    function closeSaveDialog(keep) {
+      saveMask.hidden = true;
+      savePreview.pause();
+      if (!keep && rec.url) {
+        URL.revokeObjectURL(rec.url);
+        rec.url = null;
+        rec.blob = null;
+      }
+    }
+
+    document.getElementById('save-cancel').addEventListener('click', () => closeSaveDialog(false));
+
+    // 能力不可用 / 被系统拒绝时，退回浏览器下载
+    function downloadFallback(name) {
+      const a = document.createElement('a');
+      a.href = rec.url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      saveNote.textContent = '没能弹出选路径窗口，已放入浏览器下载文件夹';
+      setTimeout(() => closeSaveDialog(true), 900);
+    }
+
+    document.getElementById('save-confirm').addEventListener('click', async () => {
+      if (!rec.blob) return;
+      const name = suggestedName();
+      saveNote.textContent = '';
+      if (window.showSaveFilePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: name,
+            types: [{ description: 'WebM 视频', accept: { 'video/webm': ['.webm'] } }],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(rec.blob);
+          await writable.close();
+          saveNote.textContent = '已保存：' + handle.name;
+          setTimeout(() => closeSaveDialog(true), 900);
+        } catch (e) {
+          if (e && e.name === 'AbortError') {
+            saveNote.textContent = '已取消选择位置，可再点「保存到本地」';
+          } else {
+            downloadFallback(name);
+          }
+        }
+      } else {
+        downloadFallback(name);
+      }
+    });
+
+    recordBtn.addEventListener('click', () => {
+      if (rec.state === 'armed') { setRecState('idle'); return; }        // 再点一次 = 取消准备
+      if (rec.state === 'recording' || rec.state === 'paused') { stopRecording(); return; }
+      if (rec.state !== 'idle') return;
+      if (!state.audioBuffer) {
+        recStatus.className = 'rec-status err';
+        recStatus.textContent = '先上传 BGM 音乐，才能录制带声音的成片';
+        return;
+      }
+      if (state.playing) {
+        recStatus.className = 'rec-status err';
+        recStatus.textContent = '音乐正在播放，先暂停再准备录屏';
+        return;
+      }
+      if (!window.MediaRecorder) {
+        recStatus.className = 'rec-status err';
+        recStatus.textContent = '当前浏览器不支持录屏，请用 Chrome 或 Edge';
+        return;
+      }
+      ensureComposite();
+      setRecState('armed');
+    });
+
+    // ========== 2D UI 绘制（海拔曲线 + 频谱） ==========
+    const elevCanvas = document.getElementById('elevation-canvas');
+    const specCanvas = document.getElementById('spectrum-canvas');
+    const elevCtx = elevCanvas.getContext('2d');
+    const specCtx = specCanvas.getContext('2d');
+
+    function drawElevation() {
+      const w = elevCanvas.width = elevCanvas.offsetWidth * 2;
+      const h = elevCanvas.height = elevCanvas.offsetHeight * 2;
+      elevCtx.clearRect(0, 0, w, h);
+
+      if (!state.elevations || state.elevations.length < 2) return;
+      const s = STYLES[state.style];
+      const elevRange = state.maxElev - state.minElev || 1;
+
+      // 画海拔曲线 + 心电图式节奏抖动（只画到当前位置）
+      const grad = elevCtx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, s.curve + '60');
+      grad.addColorStop(1, s.curve);
+      elevCtx.strokeStyle = grad;
+      elevCtx.lineWidth = 4;
+      elevCtx.beginPath();
+      const maxIdx = Math.floor(state.progress * (state.elevations.length - 1));
+      for (let i = 0; i <= maxIdx; i++) {
+        const x = (i / (state.elevations.length - 1)) * w;
+        // 海拔归一化
+        const normElev = (state.elevations[i] - state.minElev) / elevRange;
+        // 心电图式剧烈抖动：跟着 BGM 能量随机上下跳
+        const jitter = (Math.random() - 0.5) * 50 * state.energy;
+        const y = h * 0.85 - normElev * h * 0.75 + jitter - 50; // 整体往上移50px
+        if (i === 0) elevCtx.moveTo(x, y);
+        else elevCtx.lineTo(x, y);
+      }
+      elevCtx.stroke();
+
+      // 当前位置高亮圆点
+      const px = state.progress * w;
+      const elevIdx = Math.floor(state.progress * (state.elevations.length - 1));
+      const normElev = (state.elevations[elevIdx] - state.minElev) / elevRange;
+      const jitter = (Math.random() - 0.5) * 50 * state.energy;
+      const py = h * 0.85 - normElev * h * 0.75 + jitter - 50; // 和曲线一起往上移50px
+      // 外圈光晕
+      elevCtx.fillStyle = s.curve + '50';
+      elevCtx.beginPath();
+      elevCtx.arc(px, py, 12 + state.energy * 10, 0, Math.PI * 2);
+      elevCtx.fill();
+      // 实心点
+      elevCtx.fillStyle = '#ffffff';
+      elevCtx.beginPath();
+      elevCtx.arc(px, py, 6, 0, Math.PI * 2);
+      elevCtx.fill();
+    }
+
+    function drawSpectrum() {
+      const w = specCanvas.width = specCanvas.offsetWidth * 2;
+      const h = specCanvas.height = specCanvas.offsetHeight * 2;
+      specCtx.clearRect(0, 0, w, h);
+
+      if (state.analyser) {
+        state.analyser.getByteFrequencyData(state.spectrum);
+      }
+
+      const s = STYLES[state.style];
+      const bars = 32;
+      const barW = w / bars;
+      for (let i = 0; i < bars; i++) {
+        const v = state.spectrum[i] / 255;
+        const barH = Math.max(v * h * 0.56, h * 0.05); // 高度减少30%
+        const grad = specCtx.createLinearGradient(0, h, 0, h - barH);
+        grad.addColorStop(0, s.spectrum[0] + '60');
+        grad.addColorStop(1, s.spectrum[1]);
+        specCtx.fillStyle = grad;
+        specCtx.fillRect(i * barW + 1, h - barH, barW - 2, barH);
+      }
+    }
+
+    // ========== 进度条 ==========
+    const progressBar = document.getElementById('progress-bar');
+    const progressFill = document.getElementById('progress-fill');
+
+    // 进度条拖动控制
+    let isDraggingProgress = false;
+    function updateProgressFromEvent(e) {
+      const rect = progressBar.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const t = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      state.progress = t;
+      progressFill.style.width = (t * 100) + '%';
+      // 同步音乐位置
+      if (state.audioBuffer) {
+        state.pausedAt = t * state.audioBuffer.duration;
+        // 播放中拖动 = 从新位置重开（音频时钟跟着走）
+        if (state.playing) startAudioSource(state.pausedAt);
+      }
+    }
+    progressBar.addEventListener('mousedown', (e) => {
+      isDraggingProgress = true;
+      updateProgressFromEvent(e);
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (isDraggingProgress) updateProgressFromEvent(e);
+    });
+    document.addEventListener('mouseup', () => {
+      isDraggingProgress = false;
+    });
+    // 触摸支持
+    progressBar.addEventListener('touchstart', (e) => {
+      isDraggingProgress = true;
+      updateProgressFromEvent(e);
+    });
+    document.addEventListener('touchmove', (e) => {
+      if (isDraggingProgress) updateProgressFromEvent(e);
+    });
+    document.addEventListener('touchend', () => {
+      isDraggingProgress = false;
+    });
+    progressBar.addEventListener('click', (e) => {
+      const rect = progressBar.getBoundingClientRect();
+      state.progress = (e.clientX - rect.left) / rect.width;
+      progressFill.style.width = (state.progress * 100) + '%';
+    });
+
+    // ========== 渲染循环 ==========
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // beat 衰减
+      state.beat *= 0.92;
+
+      // 世界组平滑过渡（缩放 + 位置）
+      worldGroup.scale.lerp(new THREE.Vector3(worldTargetScale, worldTargetScale, worldTargetScale), 0.05);
+      worldGroup.position.lerp(worldTargetPos, 0.05);
+
+      // 如果有音频，读频谱和检测 beat
+      if (state.analyser && state.playing) {
+        state.analyser.getByteFrequencyData(state.spectrum);
+        state.energy = state.spectrum.reduce((a,b) => a+b, 0) / state.spectrum.length / 255;
+
+        // 检测当前时间附近有没有 beat（用实际播放位置）
+        if (state.audioCtx && state.audioBuffer && state.playing) {
+          const playPosition = state.pausedAt + (state.audioCtx.currentTime - state.playStartTime);
+          for (const bt of state.beats) {
+            if (Math.abs(bt - playPosition) < 0.1) {
+              state.beat = 1;
+              break;
+            }
+          }
+        }
+        // beat 值慢慢衰减，产生闪烁效果
+        state.beat *= 0.9;
+
+        // 更新进度（拖动时不自动更新）
+        if (state.audioBuffer && state.playing && !isDraggingProgress) {
+          // 真实播放位置 = 暂停时已经播的 + 本次播放的时间
+          const playPosition = state.pausedAt + (state.audioCtx.currentTime - state.playStartTime);
+          state.progress = Math.min(playPosition / state.audioBuffer.duration, 1);
+          progressFill.style.width = (state.progress * 100) + '%';
+        }
+      }
+
+      // 更新左下角动态数据 + 当前位置点
+      if (state.totalDist > 0 && trailCurve) {
+        const walked = state.progress * state.totalDist;
+        const remaining = state.totalDist - walked;
+        document.getElementById('live-dist').innerHTML =
+          walked.toFixed(1) + ' <span class="dim">/ ' + remaining.toFixed(1) + ' km</span>';
+        const elapsedSec = Math.floor(state.progress * state.totalDuration);
+        const h = Math.floor(elapsedSec / 3600);
+        const m = Math.floor((elapsedSec % 3600) / 60);
+        const s = elapsedSec % 60;
+        document.getElementById('live-time').textContent =
+          String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+
+        // 更新当前位置点 + 分段轨迹
+        if (currentPositionMarker && trailCurve) {
+          const pos = trailCurve.getPoint(state.progress);
+          const demNow = terrainModel === 'dem' && demSample;
+          const surfY = demNow ? demSample(pos.x, pos.z) + 0.34 : pos.y + 0.2;
+          currentPositionMarker.position.set(pos.x, surfY, pos.z);
+          // 呼吸效果（DEM 档点位小一些，别盖住轨迹带）
+          const nearFade = Math.min(1, Math.max(0.18, camera.position.distanceTo(currentPositionMarker.position) / 62));
+          const base = 1.5;
+          const scale = base * nearFade * (1 + Math.sin(Date.now() * 0.005) * 0.2);
+          currentPositionMarker.scale.set(scale, scale, scale);
+          const followPos = demNow ? new THREE.Vector3(pos.x, surfY, pos.z) : pos;
+
+          // 更新海拔标签 + 当前位置点颜色（根据海拔渐变：绿→黄→橙→红）
+          if (currentElevLabel && currentPositionMarker) {
+            currentElevLabel.position.set(pos.x, surfY + 3.2, pos.z);
+            // pos.y 里含垂直压缩系数 trailYScale，还原成 GPX 原始海拔
+            const elevMeters = Math.round(((pos.y - 0.1) / (trailYScale || 1)) * 10);
+            const text = elevMeters + 'M';
+
+            // 海拔归一化到 0~1
+            const elevRange = state.maxElev - state.minElev || 1;
+            const t = Math.max(0, Math.min(1, (elevMeters - state.minElev) / elevRange));
+
+            // 颜色插值：绿 → 黄 → 橙 → 红
+            let r, g, b;
+            if (t < 0.33) {
+              // 绿 → 黄
+              const lt = t / 0.33;
+              r = Math.round(0 + lt * 255);
+              g = Math.round(255 - lt * 35);
+              b = Math.round(100 - lt * 100);
+            } else if (t < 0.66) {
+              // 黄 → 橙
+              const lt = (t - 0.33) / 0.33;
+              r = 255;
+              g = Math.round(220 - lt * 100);
+              b = 0;
+            } else {
+              // 橙 → 深红
+              const lt = (t - 0.66) / 0.34;
+              r = Math.round(255 - lt * 55);
+              g = Math.round(120 - lt * 120);
+              b = 0;
+            }
+            const colorHex = `rgb(${r},${g},${b})`;
+
+            // 更新当前位置点颜色
+            currentPositionMarker.material.color.setRGB(r/255, g/255, b/255);
+            currentPositionMarker.material.emissive.setRGB(r/255, g/255, b/255);
+
+            // 更新海拔标签文字颜色
+            drawElevLabel(currentElevLabel, text, colorHex);
+          }
+
+          // 相机跟随模式（用 OrbitControls）
+          if (state.followMode && trailCurve) {
+            if (state.viewMode === 'full') {
+              // 全轨迹：目标点固定在中心，相机拉远确保看到整条路线
+              controls.target.lerp(new THREE.Vector3(0, 5, 0), 0.05);
+              const desiredCamPos = new THREE.Vector3(0, 60, 110);
+              camera.position.lerp(desiredCamPos, 0.05);
+            } else if (state.viewMode === 'half') {
+              // 半轨迹：目标点跟着当前位置，相机距离中等
+              controls.target.lerp(followPos, 0.12);
+              // 相机位置也跟着移（保持相对角度）
+              const camOffset = new THREE.Vector3(0, 15, 18);
+              const desiredCamPos = followPos.clone().add(camOffset);
+              camera.position.lerp(desiredCamPos, 0.08);
+            } else {
+              // 特写：目标点锁在当前位置，让点位落在画面中心
+              controls.target.lerp(followPos, state.playing ? 0.35 : 0.7);
+              // 相机在当前位置后方斜上方
+              const tangent = trailCurve.getTangent(state.progress); // 当前前进方向
+              const backDir = tangent.clone().multiplyScalar(-1); // 后方
+              const camOffset = new THREE.Vector3(backDir.x * 8, 6, backDir.z * 8);
+              const desiredCamPos = followPos.clone().add(camOffset);
+              camera.position.lerp(desiredCamPos, state.playing ? 0.22 : 0.6);
+            }
+            controls.update();
+          }
+
+          // 更新已走轨迹（红色）- 只控制可见性，geometry 在后面统一重建
+
+
+          // 更新未走轨迹（原色）- 只控制可见性
+          if (remainingTrailMesh) remainingTrailMesh.visible = true;
+        }
+      }
+
+      // 轨迹红/原色渐变 + 跟鼓点闪烁：只更新两位 uniform，几何不动
+      if (remainingTrailMesh) {
+        remainingTrailMesh.visible = true;
+        const sh = remainingTrailMesh.material.userData.shader;
+        if (sh) {
+          sh.uniforms.uProgress.value = state.progress;
+          sh.uniforms.uBeat.value = state.energy;
+          sh.uniforms.uTrail.value.set(STYLES[state.style].trail);
+        }
+      }
+      // 标记点呼吸
+      // 文字标签按相机距离缩放：近景不变成巨幅字，远景仍然可读
+      const keepLabelSize = () => {
+        const items = [];
+        [currentElevLabel, startLabel, endLabel].forEach((l) => { if (l) items.push(l); });
+        waypointMarkers.forEach((w) => { if (w.label && w.label.visible) items.push(w.label); if (w.pill && w.pill.visible) items.push(w.pill); });
+        peakLabels.forEach((l) => items.push(l));
+        items.forEach((l) => {
+          if (!l.userData.baseS) l.userData.baseS = l.scale.clone();
+          const d = camera.position.distanceTo(l.position);
+          const f = Math.min(1.15, Math.max(0.22, d / 62));
+          l.scale.set(l.userData.baseS.x * f, l.userData.baseS.y * f, 1);
+        });
+      };
+      keepLabelSize();
+      // 远处航点只留点位不留字，避免总览时标签叠成一团
+      waypointMarkers.forEach((w) => {
+        if (!w.label) return;
+        w.label.visible = camera.position.distanceTo(w.label.position) < 58;
+      });
+
+      const mScale = 1.5;
+      if (startMarker) {
+        const f = Math.min(1, Math.max(0.18, camera.position.distanceTo(startMarker.position) / 62));
+        startMarker.scale.setScalar(mScale * f * (1 + Math.sin(t * 3) * 0.1 + state.beat * 0.2));
+      }
+      if (endMarker) {
+        const f = Math.min(1, Math.max(0.18, camera.position.distanceTo(endMarker.position) / 62));
+        endMarker.scale.setScalar(mScale * f * (1 + Math.sin(t * 3 + Math.PI) * 0.1 + state.beat * 0.2));
+      }
+
+      controls.update();
+
+      // 画 2D UI
+      drawElevation();
+      drawSpectrum();
+
+      controls.update(); // 轨道控制阻尼更新
+
+      // 目标视口：空素材=全屏，非空素材=右上角1:1小窗
+      const isSmallMode = bgList.length > 0 && bgList[currentBgIdx].type !== 'empty';
+      const stageW = stage.clientWidth;
+      const stageH = stage.clientHeight;
+      const targetWin = isSmallMode
+        ? { x: stageW * 0.55, y: stageH - stageW * 0.42 - stageH * 0.05, w: stageW * 0.42, h: stageW * 0.42 } // 右上角 1:1 小窗
+        : { x: 0, y: 0, w: stageW, h: stageH }; // 全屏
+
+      // 平滑过渡视口大小
+      if (!window.currentWin) window.currentWin = { ...targetWin };
+      window.currentWin.x += (targetWin.x - window.currentWin.x) * 0.08;
+      window.currentWin.y += (targetWin.y - window.currentWin.y) * 0.08;
+      window.currentWin.w += (targetWin.w - window.currentWin.w) * 0.08;
+      window.currentWin.h += (targetWin.h - window.currentWin.h) * 0.08;
+
+      // 第一次渲染：全屏背景（隐藏世界）
+      worldGroup.visible = false;
+      updateBgQuad(); // 尺寸/视频分辨率变化后重算裁切
+      renderer.autoClear = true; // 第一次清整个屏
+      renderer.setViewport(0, 0, stageW, stageH);
+      renderer.setScissor(0, 0, stageW, stageH);
+      renderer.setScissorTest(false);
+      composer.render();
+
+      // 第二次渲染：在当前视口里渲染世界（背景透明，不清整个屏）
+      worldGroup.visible = true;
+      const oldBg = scene.background;
+      const bgQuadWasVisible = bgQuad.visible;
+      const slabWasVisible = baseSlab ? baseSlab.visible : false;
+      if (baseSlab) baseSlab.visible = false; // 小窗里连地台也藏起来，背景才透得过来
+      scene.background = null; // 小窗口里不要背景图，透明
+      bgQuad.visible = false;  // 背景面片也不要盖住小窗
+      camera.aspect = window.currentWin.w / window.currentWin.h;
+      camera.updateProjectionMatrix();
+      renderer.setViewport(window.currentWin.x, window.currentWin.y, window.currentWin.w, window.currentWin.h);
+      renderer.setScissor(window.currentWin.x, window.currentWin.y, window.currentWin.w, window.currentWin.h);
+      renderer.setScissorTest(true);
+      renderer.autoClear = false; // 不清整个屏，只清小视口
+      renderer.clearDepth(); // 只清深度
+      renderer.render(scene, camera); // 直接渲染，透明
+      renderer.setScissorTest(false);
+      renderer.autoClear = true;
+      scene.background = oldBg; // 恢复背景
+      bgQuad.visible = bgQuadWasVisible;
+      if (baseSlab) baseSlab.visible = slabWasVisible;
+
+      // 恢复相机 aspect 为全屏比例
+      camera.aspect = stageW / stageH;
+      camera.updateProjectionMatrix();
+
+      // 录制中：把整屏（3D + 频谱 + 海拔 + HUD）合成到 1080×1920
+      if (rec.state === 'recording') drawCompositeFrame();
+    }
+    animate();
+
+    // ========== 窗口适配 ==========
+    window.addEventListener('resize', () => {
+      const w = stage.clientWidth, h = stage.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      rec.hud = null; // 尺寸变了，录制时下一帧重新取 HUD 布局
+    });
+
+    // ========== 欢迎卡片：关掉后收进左侧日期下方的「!」 ==========
+    const welcomeCard = document.getElementById('welcome-card');
+    const welcomeBadge = document.getElementById('welcome-badge');
+    const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    function welcomeShift() {
+      const c = welcomeCard.getBoundingClientRect();
+      const b = welcomeBadge.getBoundingClientRect();
+      return {
+        dx: (b.left + b.width / 2) - (c.left + c.width / 2),
+        dy: (b.top + b.height / 2) - (c.top + c.height / 2),
+      };
+    }
+
+    function collapseWelcome() {
+      if (welcomeCard.hidden) return;
+      welcomeBadge.classList.remove('is-off'); // 先露出感叹号，卡片朝它缩进去
+      if (reduceMotion) { welcomeCard.hidden = true; return; }
+      const { dx, dy } = welcomeShift();
+      welcomeCard.style.transition = 'transform .46s cubic-bezier(.22,1,.36,1), opacity .46s ease';
+      welcomeCard.style.transformOrigin = '50% 50%';
+      welcomeCard.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.06)';
+      welcomeCard.style.opacity = '0';
+      const done = () => {
+        welcomeCard.hidden = true;
+        welcomeCard.style.transition = 'none';
+        welcomeCard.style.transform = 'none';
+        welcomeCard.style.opacity = '1';
+      };
+      welcomeCard.addEventListener('transitionend', done, { once: true });
+      setTimeout(() => { if (!welcomeCard.hidden) done(); }, 620);
+    }
+
+    function expandWelcome() {
+      if (!welcomeCard.hidden) return;
+      welcomeCard.hidden = false;
+      if (reduceMotion) { welcomeBadge.classList.add('is-off'); return; }
+      const { dx, dy } = welcomeShift();
+      welcomeBadge.classList.add('is-off');
+      welcomeCard.style.transition = 'none';
+      welcomeCard.style.transformOrigin = '50% 50%';
+      welcomeCard.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(.06)';
+      welcomeCard.style.opacity = '0';
+      requestAnimationFrame(() => {
+        welcomeCard.style.transition = 'transform .5s cubic-bezier(.22,1,.36,1), opacity .4s ease';
+        welcomeCard.style.transform = 'none';
+        welcomeCard.style.opacity = '1';
+      });
+    }
+
+    document.getElementById('welcome-close').addEventListener('click', collapseWelcome);
+
+    // 左上角「+」：展开/收起控制面板（关闭时缩回加号）
+    const sidePanel = document.getElementById('side-panel');
+    const panelScrim = document.getElementById('panel-scrim');
+    const panelToggle = document.getElementById('panel-toggle');
+    const setPanel = (open) => {
+      sidePanel.classList.toggle('is-open', open);
+      panelScrim.classList.toggle('is-open', open);
+      panelToggle.classList.toggle('is-on', open);
+      sidePanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    };
+    panelToggle.addEventListener('click', () => setPanel(!sidePanel.classList.contains('is-open')));
+    document.getElementById('panel-close').addEventListener('click', () => setPanel(false));
+    panelScrim.addEventListener('click', () => setPanel(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setPanel(false); });
+    welcomeBadge.addEventListener('click', expandWelcome);
+
+    window.__vibeTrailReady = true;
+  </script>
+</body>
+</html>

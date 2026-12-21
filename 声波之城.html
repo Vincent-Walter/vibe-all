@@ -1,0 +1,2870 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>FREQUENCY CITY · 频谱城市</title>
+<link rel="preconnect" href="https://fastly.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" />
+<style>
+  :root{
+    --ink: #e9f4f7;
+    --dim: rgba(233,244,247,.46);
+    --line: rgba(255,255,255,.10);
+    --cyan: #3fe7d4;
+    --violet: #8a6bff;
+    --amber: #ffb45a;
+    --ui: "Noto Sans SC", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; background:#04070c; color:var(--ink); font-family:var(--ui); overflow:hidden; -webkit-font-smoothing:antialiased; }
+  #stage{ position:fixed; inset:0; width:100%; height:100%; display:block; }
+  .ui{ position:fixed; inset:0; pointer-events:none; z-index:4; }
+  .ui > *{ pointer-events:none; }
+  .ui button, .ui label, .ui .player{ pointer-events:auto; }
+
+  /* ---------- 品牌 ---------- */
+  .brand{ position:fixed; top:26px; left:28px; display:flex; gap:13px; align-items:flex-start; }
+  .brand__mark{
+    width:24px; height:24px; margin-top:3px; flex:0 0 auto;
+    border:1px solid rgba(63,231,212,.55);
+    background:
+      linear-gradient(180deg, rgba(63,231,212,.85) 0 22%, transparent 22% 34%, rgba(63,231,212,.35) 34% 56%, transparent 56% 68%, rgba(138,107,255,.55) 68% 100%);
+    box-shadow:0 0 18px rgba(63,231,212,.35), inset 0 0 10px rgba(63,231,212,.18);
+  }
+  .brand h1{ font-size:15px; font-weight:500; letter-spacing:.34em; line-height:1; }
+  .brand p{ margin-top:8px; font-size:11px; font-weight:300; letter-spacing:.12em; color:var(--dim); }
+
+  /* ---------- 右上电平表 ---------- */
+  .meters{ position:fixed; top:26px; right:28px; width:172px; display:grid; gap:9px; }
+  .meter{ display:grid; grid-template-columns:34px 1fr 26px; gap:8px; align-items:center; }
+  .meter__k{ font-family:var(--mono); font-size:9px; letter-spacing:.14em; color:var(--dim); }
+  .meter__bar{ height:2px; background:rgba(255,255,255,.10); position:relative; overflow:hidden; }
+  .meter__bar b{ position:absolute; inset:0 auto 0 0; width:0%; display:block!important; transition:width .06s linear; }
+  #mLow{ background:linear-gradient(90deg, var(--cyan), #7ff3e6); box-shadow:0 0 10px rgba(63,231,212,.7); }
+  #mMid{ background:linear-gradient(90deg, #5fd0ff, var(--violet)); box-shadow:0 0 10px rgba(138,107,255,.6); }
+  #mHigh{ background:linear-gradient(90deg, var(--violet), var(--amber)); box-shadow:0 0 10px rgba(255,180,90,.5); }
+  .meter__v{ font-family:var(--mono); font-size:9px; color:rgba(233,244,247,.7); text-align:right; }
+  .meter__bar b{ transition:none; }
+
+  /* ---------- 左下角图例 ---------- */
+  .legend{ position:fixed; left:28px; bottom:104px; display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:9px; letter-spacing:.16em; color:rgba(233,244,247,.34); }
+  .legend i{ display:block; width:88px; height:2px; background:linear-gradient(90deg, var(--cyan), #5fd0ff 38%, var(--violet) 68%, var(--amber)); opacity:.75; }
+  .hintline{ position:fixed; left:28px; bottom:30px; font-family:var(--mono); font-size:9px; letter-spacing:.16em; color:rgba(233,244,247,.26); }
+
+  /* ---------- 播放器 ---------- */
+  .player{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
+    width:min(900px, calc(100vw - 40px));
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px 18px;
+    padding:16px 20px 14px;
+    background:linear-gradient(180deg, rgba(15,24,35,.74), rgba(7,12,19,.86));
+    border:1px solid rgba(255,255,255,.09);
+    border-radius:15px;
+    backdrop-filter:blur(22px) saturate(130%);
+    -webkit-backdrop-filter:blur(22px) saturate(130%);
+    box-shadow:0 24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.07);
+    z-index:6;
+  }
+  .btn-play{
+    width:46px; height:46px; border-radius:50%;
+    display:grid; place-items:center; cursor:pointer;
+    border:1px solid rgba(63,231,212,.42);
+    background:radial-gradient(circle at 50% 30%, rgba(63,231,212,.20), rgba(63,231,212,.04) 70%);
+    box-shadow:0 0 22px rgba(63,231,212,.18), inset 0 0 12px rgba(63,231,212,.10);
+    color:#bff9f1; transition:transform .18s ease, box-shadow .25s ease, background .25s ease;
+  }
+  .btn-play:hover{ transform:scale(1.05); box-shadow:0 0 30px rgba(63,231,212,.35), inset 0 0 14px rgba(63,231,212,.16); }
+  .btn-play svg{ width:16px; height:16px; display:block; }
+  .player__meta{ display:flex; flex-direction:column; justify-content:center; gap:5px; min-width:0; }
+  .track{ font-size:13px; font-weight:400; letter-spacing:.04em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sub{ font-family:var(--mono); font-size:9px; letter-spacing:.14em; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .player__actions{ display:flex; align-items:center; gap:10px; }
+  .btn-ghost{
+    width:32px; height:32px; display:grid; place-items:center; cursor:pointer;
+    background:transparent; border:1px solid rgba(255,255,255,.12); border-radius:8px; color:rgba(233,244,247,.62);
+    transition:color .2s, border-color .2s, background .2s;
+  }
+  .btn-ghost:hover{ color:var(--ink); border-color:rgba(63,231,212,.45); background:rgba(63,231,212,.06); }
+  .btn-ghost svg{ width:15px; height:15px; }
+  .btn-ghost.btn-fx{
+    width:auto; height:32px; padding:0 11px; display:inline-flex; align-items:center; gap:6px;
+  }
+  .btn-ghost.btn-fx span{ font-size:10.5px; letter-spacing:.08em; white-space:nowrap; }
+  .vol{ display:flex; align-items:center; gap:8px; }
+  .vol input{
+    -webkit-appearance:none; appearance:none; width:74px; height:2px; background:rgba(255,255,255,.16); outline:none; cursor:pointer;
+  }
+  .vol input::-webkit-slider-thumb{ -webkit-appearance:none; width:9px; height:9px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px rgba(63,231,212,.8); }
+  .vol input::-moz-range-thumb{ width:9px; height:9px; border:0; border-radius:50%; background:var(--cyan); }
+  .btn-cta{
+    display:inline-flex; align-items:center; gap:8px; cursor:pointer; user-select:none;
+    height:34px; padding:0 15px; border-radius:8px;
+    font-size:12px; letter-spacing:.06em; color:#04120f; font-weight:500;
+    background:linear-gradient(120deg, #6ff3e2, #3fe7d4 55%, #4fd0ff);
+    box-shadow:0 6px 22px rgba(63,231,212,.26);
+    transition:transform .18s ease, box-shadow .25s ease, filter .2s ease;
+  }
+  .btn-cta:hover{ transform:translateY(-1px); box-shadow:0 10px 28px rgba(63,231,212,.4); filter:brightness(1.06); }
+  .btn-cta svg{ width:13px; height:13px; }
+
+  .player__progress{ grid-column:1 / -1; display:grid; grid-template-columns:42px 1fr 42px; align-items:center; gap:12px; margin-top:2px; }
+  .t{ font-family:var(--mono); font-size:9.5px; color:rgba(233,244,247,.42); letter-spacing:.08em; }
+  .t:last-child{ text-align:right; }
+  .trackline{ position:relative; height:14px; display:flex; align-items:center; cursor:pointer; }
+  .trackline::before{ content:""; position:absolute; left:0; right:0; height:2px; background:rgba(255,255,255,.12); }
+  .trackline i{ position:absolute; left:0; height:2px; width:0%; background:linear-gradient(90deg, rgba(63,231,212,.5), var(--cyan)); box-shadow:0 0 12px rgba(63,231,212,.6); }
+  .trackline s{ position:absolute; left:0; top:50%; width:7px; height:7px; margin:-3.5px 0 0 -3.5px; border-radius:50%; background:#dffffb; box-shadow:0 0 12px rgba(63,231,212,.95); }
+
+  /* ---------- 拖放层 ---------- */
+  .drop{
+    position:fixed; inset:0; z-index:9; display:none; place-items:center;
+    background:rgba(4,8,13,.78); backdrop-filter:blur(6px);
+  }
+  .drop.on{ display:grid; }
+  .drop__inner{
+    padding:44px 64px; border:1px dashed rgba(63,231,212,.55); border-radius:12px;
+    font-size:14px; letter-spacing:.18em; color:#cdfffa;
+    box-shadow:0 0 80px rgba(63,231,212,.16) inset;
+  }
+
+  /* ---------- 载入层 ---------- */
+  .boot{
+    position:fixed; inset:0; z-index:20; display:grid; place-content:center; gap:18px; justify-items:center;
+    background:#04070c; transition:opacity .9s ease, visibility .9s;
+  }
+  .boot.off{ opacity:0; visibility:hidden; }
+  .boot__t{ font-size:13px; letter-spacing:.5em; color:rgba(233,244,247,.8); }
+  .boot__bar{ width:180px; height:1px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .boot__bar b{ display:block; width:40%; height:100%; background:linear-gradient(90deg, transparent, var(--cyan), transparent); animation:sweep 1.1s infinite linear; }
+  @keyframes sweep{ from{ transform:translateX(-100%); } to{ transform:translateX(350%); } }
+  .boot__l{ font-family:var(--mono); font-size:9px; letter-spacing:.2em; color:rgba(233,244,247,.35); }
+
+  /* ---------- 节拍轨道指示 ---------- */
+  .beats{ display:flex; gap:11px; margin-top:3px; }
+  .beat{ display:flex; align-items:center; gap:5px; font-family:var(--mono); font-size:8px; letter-spacing:.12em; color:rgba(233,244,247,.34); }
+  .beat i{ width:4px; height:4px; border-radius:50%; background:rgba(255,255,255,.22); display:block; transform-origin:center; transition:opacity .08s linear; }
+  .beat[data-track="kick"] i{ background:var(--cyan); box-shadow:0 0 9px rgba(63,231,212,.9); }
+  .beat[data-track="snare"] i{ background:#5fd0ff; box-shadow:0 0 9px rgba(95,208,255,.9); }
+  .beat[data-track="hat"] i{ background:var(--amber); box-shadow:0 0 9px rgba(255,180,90,.9); }
+  .bpm{ margin-left:auto; font-family:var(--mono); font-size:8px; letter-spacing:.1em; color:rgba(233,244,247,.42); }
+
+  /* ---------- 导出视频 ---------- */
+  .recpop{
+    position:fixed; right:24px; bottom:104px; width:216px; padding:14px 14px 12px;
+    background:linear-gradient(180deg, rgba(15,24,35,.94), rgba(7,12,19,.97));
+    border:1px solid rgba(255,255,255,.10); border-radius:12px;
+    backdrop-filter:blur(20px) saturate(130%);
+    box-shadow:0 22px 60px rgba(0,0,0,.6);
+    z-index:13; opacity:0; visibility:hidden; transform:translateY(8px);
+    transition:opacity .22s ease, transform .22s ease, visibility .22s;
+  }
+  .recpop.on{ opacity:1; visibility:visible; transform:none; }
+  .recpop__h{ font-size:11px; letter-spacing:.16em; color:rgba(233,244,247,.72); margin-bottom:11px; }
+  .recpop__row{ display:flex; gap:6px; }
+  .recpop__opt{
+    flex:1; height:30px; cursor:pointer; border-radius:7px;
+    background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.10);
+    color:rgba(233,244,247,.82); font-size:11px; font-family:var(--ui);
+    transition:.18s ease;
+  }
+  .recpop__opt:hover{ background:rgba(63,231,212,.12); border-color:rgba(63,231,212,.45); color:#dffffb; }
+  .recpop__p{ margin-top:10px; font-size:10px; line-height:1.6; color:rgba(233,244,247,.36); }
+
+  .recbar{
+    position:fixed; top:22px; left:50%; transform:translateX(-50%) translateY(-8px);
+    display:flex; align-items:center; gap:11px; padding:7px 8px 7px 14px; border-radius:999px;
+    background:rgba(12,8,10,.86); border:1px solid rgba(255,90,90,.38);
+    backdrop-filter:blur(18px); box-shadow:0 12px 34px rgba(0,0,0,.55);
+    z-index:15; opacity:0; visibility:hidden; transition:.24s ease;
+  }
+  .recbar.on{ opacity:1; visibility:visible; transform:translateX(-50%); }
+  .recbar__dot{ width:7px; height:7px; border-radius:50%; background:#ff5a5a; box-shadow:0 0 12px #ff5a5a; animation:recpulse 1.1s infinite; }
+  @keyframes recpulse{ 50%{ opacity:.25; transform:scale(.85); } }
+  .recbar__t{ font-family:var(--mono); font-size:11px; letter-spacing:.12em; color:#ffd9d9; }
+  .recbar__stop{
+    height:26px; padding:0 12px; border-radius:999px; cursor:pointer;
+    background:rgba(255,90,90,.16); border:1px solid rgba(255,90,90,.45);
+    color:#ffd9d9; font-size:11px; letter-spacing:.06em;
+  }
+  .recbar__stop:hover{ background:rgba(255,90,90,.3); }
+
+  .recres{
+    position:fixed; left:50%; bottom:120px; transform:translateX(-50%) translateY(8px);
+    display:flex; align-items:center; gap:14px; padding:11px 12px 11px 16px; border-radius:10px;
+    background:rgba(10,16,24,.92); border:1px solid rgba(63,231,212,.30);
+    backdrop-filter:blur(18px); box-shadow:0 18px 45px rgba(0,0,0,.55);
+    z-index:14; opacity:0; visibility:hidden; transition:.24s ease;
+  }
+  .recres.on{ opacity:1; visibility:visible; transform:translateX(-50%); }
+  .recres span{ font-size:11px; color:rgba(233,244,247,.7); letter-spacing:.04em; }
+  .recres a{
+    height:28px; padding:0 14px; border-radius:7px; display:inline-flex; align-items:center;
+    font-size:11px; color:#04120f; font-weight:500; text-decoration:none;
+    background:linear-gradient(120deg,#6ff3e2,#3fe7d4 55%,#4fd0ff);
+  }
+  .recres button{
+    height:28px; padding:0 10px; border-radius:7px; cursor:pointer; font-size:11px;
+    background:transparent; border:1px solid rgba(255,255,255,.14); color:rgba(233,244,247,.6);
+  }
+  body.recording .player{ opacity:.45; }
+
+  .toast{
+    position:fixed; left:50%; bottom:120px; transform:translateX(-50%) translateY(6px);
+    padding:10px 18px; border-radius:8px; font-size:12px; color:#e9f4f7;
+    background:rgba(12,20,30,.94); border:1px solid rgba(255,255,255,.12);
+    box-shadow:0 14px 40px rgba(0,0,0,.5); z-index:30;
+    opacity:0; visibility:hidden; transition:.22s ease; pointer-events:none;
+  }
+  .toast.on{ opacity:1; visibility:visible; transform:translateX(-50%); }
+
+  .fadein{ animation:fadein 1.6s ease both; }
+  @keyframes fadein{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
+  .fadeo{ animation:fadeo 1.6s ease both; }
+  @keyframes fadeo{ from{ opacity:0; } to{ opacity:1; } }
+
+  /* ---------- 效果控件面板 ---------- */
+  .fxmask{
+    position:fixed; inset:0; background:rgba(2,5,9,.55); backdrop-filter:blur(2px);
+    opacity:0; visibility:hidden; transition:.25s ease; z-index:40;
+  }
+  .fxmask.on{ opacity:1; visibility:visible; }
+  .fx{
+    position:fixed; top:0; right:0; width:332px; height:100%; z-index:41;
+    display:flex; flex-direction:column;
+    background:linear-gradient(180deg, rgba(12,19,29,.97), rgba(6,10,16,.98));
+    border-left:1px solid rgba(255,255,255,.09);
+    box-shadow:-30px 0 80px rgba(0,0,0,.55);
+    transform:translateX(100%); transition:transform .3s cubic-bezier(.3,.8,.3,1);
+    font-family:var(--ui);
+  }
+  .fx.on{ transform:none; }
+  .fx__h{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 18px 14px; border-bottom:1px solid rgba(255,255,255,.07);
+  }
+  .fx__h span{ font-size:12px; letter-spacing:.22em; color:rgba(233,244,247,.86); }
+  .fx__h button{
+    width:26px; height:26px; border-radius:6px; cursor:pointer;
+    background:transparent; border:1px solid rgba(255,255,255,.12); color:rgba(233,244,247,.6);
+  }
+  .fx__tabs{
+    display:flex; gap:4px; padding:8px 12px 4px; overflow-x:auto; scrollbar-width:none;
+    border-bottom:1px solid rgba(255,255,255,.05);
+  }
+  .fx__tabs::-webkit-scrollbar{ display:none; }
+  .fx__tabs b{
+    flex:0 0 auto; font-size:9px; font-weight:500; letter-spacing:.04em; color:rgba(233,244,247,.55);
+    padding:4px 7px; border-radius:6px; background:rgba(255,255,255,.05); cursor:pointer; transition:.15s;
+  }
+  .fx__tabs b:hover{ color:#e9f4f7; background:rgba(255,255,255,.10); }
+  .fx__tabs b.on{ color:#03121a; background:var(--cyan); }
+
+  .fx__presets{ display:flex; gap:6px; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,.06); }
+  .fx__presets button{
+    flex:1; height:28px; border-radius:6px; cursor:pointer; font-size:11px;
+    background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.10); color:rgba(233,244,247,.68);
+    transition:.18s ease;
+  }
+  .fx__presets button:hover{ border-color:rgba(63,231,212,.45); color:#dffffb; }
+  .fx__presets button.on{ background:rgba(63,231,212,.14); border-color:rgba(63,231,212,.55); color:#dffffb; }
+  .fx__body{ flex:1; overflow-y:auto; padding:4px 0 18px; }
+  .fx__body::-webkit-scrollbar{ width:6px; }
+  .fx__body::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.14); border-radius:3px; }
+  .fxg{ border-bottom:1px solid rgba(255,255,255,.05); }
+  .fxg__h{
+    display:flex; align-items:center; justify-content:space-between; cursor:pointer;
+    padding:12px 18px; font-size:10px; letter-spacing:.18em; color:rgba(233,244,247,.44);
+    user-select:none;
+  }
+  .fxg__h b{ font-weight:400; }
+  .fxg__h i{ font-style:normal; font-size:9px; transition:transform .2s; opacity:.6; }
+  .fxg.open .fxg__h i{ transform:rotate(90deg); }
+  .fxg__c{ display:none; padding:0 18px 12px; }
+  .fxg.open .fxg__c{ display:block; }
+
+  .fxr{ display:flex; align-items:center; gap:10px; min-height:34px; }
+  .fxr__t{ flex:1; font-size:11.5px; color:rgba(233,244,247,.78); line-height:1.35; }
+  .fxr__d{ display:block; font-size:9px; color:rgba(233,244,247,.30); margin-top:2px; letter-spacing:.02em; }
+  .fxr__v{ font-family:var(--mono); font-size:9.5px; color:rgba(63,231,212,.85); min-width:38px; text-align:right; padding-right:1px; }
+
+  .sw{
+    width:34px; height:19px; border-radius:999px; position:relative; cursor:pointer; flex:0 0 auto;
+    background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.10); transition:.2s;
+  }
+  .sw::after{
+    content:''; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%;
+    background:rgba(233,244,247,.55); transition:.2s;
+  }
+  .sw.on{ background:rgba(63,231,212,.28); border-color:rgba(63,231,212,.6); }
+  .sw.on::after{ left:17px; background:#6ff3e2; box-shadow:0 0 9px rgba(63,231,212,.9); }
+
+  .fxr input[type=range]{
+    -webkit-appearance:none; appearance:none; width:86px; height:2px; outline:none; cursor:pointer;
+    background:rgba(255,255,255,.16);
+  }
+  .fxr input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:10px; height:10px; border-radius:50%;
+    background:var(--cyan); box-shadow:0 0 8px rgba(63,231,212,.8);
+  }
+  .fxr select{
+    background:rgba(255,255,255,.05); color:rgba(233,244,247,.8);
+    border:1px solid rgba(255,255,255,.12); border-radius:6px;
+    font-size:10.5px; padding:4px 6px; outline:none; cursor:pointer;
+  }
+  .fxr select option{ background:#0b121a; }
+
+  .fx__f{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 18px; border-top:1px solid rgba(255,255,255,.07);
+  }
+  .fx__f button{
+    height:26px; padding:0 12px; border-radius:6px; cursor:pointer; font-size:10.5px;
+    background:transparent; border:1px solid rgba(255,255,255,.14); color:rgba(233,244,247,.6);
+  }
+  .fx__f span{ font-size:9px; color:rgba(233,244,247,.26); letter-spacing:.08em; }
+
+  @media (max-width: 760px){
+    .brand{ top:16px; left:16px; }
+    .brand__mark{ width:20px; height:20px; }
+    .brand h1{ font-size:11px; letter-spacing:.24em; }
+    .brand p{ font-size:9px; margin-top:6px; letter-spacing:.06em; }
+    .meters{ top:84px; right:14px; width:88px; gap:6px; }
+    .meter{ grid-template-columns:26px 1fr; }
+    .meter__v{ display:none; }
+    .legend{ display:none; }
+    .hintline{ display:none; }
+    .player{ bottom:12px; width:calc(100vw - 24px); padding:12px 13px 10px; gap:8px 10px; border-radius:13px;
+             grid-template-columns:auto minmax(0,1fr) auto; }
+    .btn-play{ width:38px; height:38px; }
+    .btn-play svg{ width:14px; height:14px; }
+    .vol{ display:none; }
+    .btn-ghost{ display:none; }
+    .btn-ghost#recBtn{ display:grid; width:28px; height:28px; border-radius:7px; }
+  .btn-ghost.btn-fx{ display:inline-flex; width:28px; height:28px; padding:0; justify-content:center; }
+  .btn-ghost.btn-fx span{ display:none; }
+    .btn-ghost#recBtn svg{ width:12px; height:12px; }
+    .btn-cta{ padding:0 11px; font-size:11px; height:31px; gap:5px; letter-spacing:.02em; }
+    .btn-cta svg{ width:11px; height:11px; }
+    .btn-cta span{ font-size:11px; }
+    .beats{ display:none; }
+    .recpop{ left:12px; right:12px; width:auto; bottom:92px; }
+    .fx{ width:100%; }
+    .recbar{ left:auto; right:12px; transform:translateY(-8px); }
+    .recbar.on{ transform:none; }
+    .recres{ left:12px; right:12px; transform:translateY(8px); justify-content:space-between; }
+    .recres.on{ transform:none; }
+    .track{ font-size:12px; }
+    .sub{ font-size:8px; letter-spacing:.08em; }
+    .player__progress{ grid-template-columns:34px 1fr 34px; gap:8px; }
+    .t{ font-size:9px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div class="ui">
+  <div class="brand fadein">
+    <span class="brand__mark"></span>
+    <div>
+      <h1>FREQUENCY&nbsp;CITY</h1>
+      <p>频谱城市 · 建筑立面实时音频可视化</p>
+    </div>
+  </div>
+
+  <div class="meters fadein">
+    <div class="meter"><span class="meter__k">LOW</span><span class="meter__bar"><b id="mLow"></b></span><span class="meter__v" id="vLow">00</span></div>
+    <div class="meter"><span class="meter__k">MID</span><span class="meter__bar"><b id="mMid"></b></span><span class="meter__v" id="vMid">00</span></div>
+    <div class="meter"><span class="meter__k">HIGH</span><span class="meter__bar"><b id="mHigh"></b></span><span class="meter__v" id="vHigh">00</span></div>
+    <div class="beats">
+      <span class="beat" data-track="kick"><i id="bDot0"></i>KICK</span>
+      <span class="beat" data-track="snare"><i id="bDot1"></i>SNARE</span>
+      <span class="beat" data-track="hat"><i id="bDot2"></i>HAT</span>
+      <span class="bpm" id="bpmVal">--</span>
+    </div>
+  </div>
+
+  <div class="legend fadein"><span>LO</span><i></i><span>HI</span></div>
+  <div class="hintline fadein">DRAG TO ORBIT · SCROLL TO ZOOM · SPACE TO PLAY</div>
+
+  <section class="player fadeo">
+    <button class="btn-play" id="playBtn" aria-label="播放"></button>
+
+    <div class="player__meta">
+      <span class="track" id="trackName">尚未载入音频</span>
+      <span class="sub" id="trackSub">DEMO SEQUENCE · 点击播放或拖入 BGM</span>
+    </div>
+
+    <div class="player__actions">
+      <div class="vol">
+        <input type="range" id="volRange" min="0" max="1" step="0.01" value="0.72" aria-label="音量" />
+      </div>
+      <button class="btn-ghost" id="muteBtn" aria-label="静音"></button>
+      <button class="btn-ghost btn-fx" id="fxBtn" aria-label="效果控件" title="效果控件">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h7M15 17h5"/><circle cx="15" cy="7" r="2"/><circle cx="8.5" cy="12" r="2"/><circle cx="13" cy="17" r="2"/></svg>
+        <span>效果</span>
+      </button>
+      <button class="btn-ghost" id="recBtn" aria-label="导出视频" title="导出视频">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="6.6" width="12.4" height="10.8" rx="2.2"/><path d="M15.2 11.1l4.6-2.7v7.2l-4.6-2.7z"/></svg>
+      </button>
+      <label class="btn-cta" for="fileInput">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        <span>导入 BGM</span>
+      </label>
+      <input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.aac" hidden />
+    </div>
+
+    <div class="player__progress">
+      <span class="t" id="tCur">00:00</span>
+      <div class="trackline" id="trackline"><i id="trackFill"></i><s id="trackDot"></s></div>
+      <span class="t" id="tDur">--:--</span>
+    </div>
+  </section>
+</div>
+
+<div class="fxmask" id="fxMask"></div>
+<aside class="fx" id="fxPanel">
+  <div class="fx__h"><span>效果控件</span><button id="fxClose" aria-label="关闭">✕</button></div>
+  <div class="fx__presets" id="fxPresets"></div>
+  <div class="fx__tabs" id="fxTabs"></div>
+  <div class="fx__body" id="fxBody"></div>
+  <div class="fx__f"><button id="fxReset">恢复默认</button><span>改动自动保存</span></div>
+</aside>
+
+<div class="recpop" id="recPop">
+  <div class="recpop__h">导出视频</div>
+  <div class="recpop__row">
+    <button class="recpop__opt" data-sec="10">10 秒</button>
+    <button class="recpop__opt" data-sec="20">20 秒</button>
+    <button class="recpop__opt" data-sec="0">手动</button>
+  </div>
+  <p class="recpop__p">录制当前 3D 画面与音乐，界面不会入镜。未播放时会自动启动示例音轨。</p>
+</div>
+
+<div class="recbar" id="recBar">
+  <span class="recbar__dot"></span>
+  <span class="recbar__t" id="recTime">00:00</span>
+  <button class="recbar__stop" id="recStop">停止并保存</button>
+</div>
+
+<div class="recres" id="recRes">
+  <span id="recInfo">视频已生成</span>
+  <a id="recLink" download>下载视频</a>
+  <button id="recClose">关闭</button>
+</div>
+
+<div class="drop" id="drop"><div class="drop__inner">释放以载入音频</div></div>
+
+<div class="boot" id="boot">
+  <div class="boot__t">FREQUENCY CITY</div>
+  <div class="boot__bar"><b></b></div>
+  <div class="boot__l" id="bootLabel">BOOTING SCENE</div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
+
+/* =========================================================
+   0. 全局参数
+   ========================================================= */
+const CFG = {
+  skyTop:      new THREE.Color(0x030609),
+  fogColor:    new THREE.Color(0x060c14),
+  fogDensity:  0.0022,
+  moonDir:     new THREE.Vector3(-0.42, 0.30, -0.86).normalize(),
+  blockSize:   32,
+  gridRadius:  3,
+  colorA:      new THREE.Color(0x2fe3d0),
+  colorB:      new THREE.Color(0x8a6bff),
+  colorPeak:   new THREE.Color(0xffb45a),
+  unitsPerCol: 2.55,
+  rowHeight:   3.00
+};
+
+/* =========================================================
+   1. 工具
+   ========================================================= */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const clamp = (v,a,b)=>Math.min(b, Math.max(a,v));
+const rand = mulberry32(20261209);
+
+/* =========================================================
+   2. 频谱引擎
+   ========================================================= */
+const SPEC_N = 512;
+const spectrumBytes = new Uint8Array(SPEC_N);
+const spectrumSmooth = new Float32Array(SPEC_N);
+
+/* A2：节拍时钟（BPM 估计 + 锁相 + 重音层级） */
+const BeatClock = {
+  period: 0, anchor: 0, conf: 0, lastOnset: -1, bpm: 0,
+  _iv: [], fired: -1, beatIdx: 0,
+  accent: 0, accentEnv: 0, cityEnv: 0, offEnv: 0, gridEnv: 0, _lastGrid: -1,
+
+  clock(){ return AudioEngine.ctx ? AudioEngine.ctx.currentTime : performance.now() / 1000; },
+  now(){ return this.clock() - FX.latency / 1000; },
+
+  reset(){
+    this.period = 0; this.anchor = 0; this.conf = 0; this.lastOnset = -1;
+    this._iv = []; this.fired = -1; this.bpm = 0;
+    this.accentEnv = 0; this.cityEnv = 0; this.offEnv = 0;
+  },
+
+  setTempo(bpm, t){
+    this.period = 60 / bpm;
+    this.anchor = t;
+    this.conf = 1;
+    this.bpm = bpm;
+    this._iv = [this.period];
+    this.fired = -1;
+  },
+
+  onKick(t){
+    if (this.lastOnset > 0){
+      const iv = t - this.lastOnset;
+      if (iv > 0.26 && iv < 1.4){
+        this._iv.push(iv);
+        if (this._iv.length > 8) this._iv.shift();
+        if (this._iv.length >= 3){
+          const sorted = this._iv.slice().sort((a, b) => a - b);
+          const med = sorted[Math.floor(sorted.length / 2)];
+          if (!this.period) this.period = med;
+          else this.period = this.period * 0.84 + med * 0.16;
+          this.bpm = 60 / this.period;
+        }
+      }
+    }
+    this.lastOnset = t;
+
+    if (this.period){
+      if (this.conf < 0.25){
+        this.anchor = t;
+      } else {
+        const k = Math.round((t - this.anchor) / this.period);
+        const pred = this.anchor + k * this.period;
+        const err = t - pred;
+        if (Math.abs(err) < this.period * 0.32) this.anchor += err * 0.22;
+        else this.anchor = t;
+      }
+    }
+    this.conf = Math.min(1, this.conf + 0.05);
+  },
+
+  update(dt, playing){
+    const now = this.now();
+    // 衰减
+    this.accentEnv = Math.max(0, this.accentEnv - dt / 0.26);
+    this.cityEnv = Math.max(0, this.cityEnv - dt / 1.6);
+    this.offEnv = Math.max(0, this.offEnv - dt / 0.20);
+    this.gridEnv = Math.max(0, this.gridEnv - dt / 0.14);
+
+    if (!playing || !this.period) return;
+
+    if (now - this.lastOnset > this.period * 4) this.conf *= 0.996;
+
+    const p = this.period;
+    const leadSec = FX.pll ? FX.lead / 60 : 0;
+    const idx = Math.floor((now - this.anchor) / p) + 1;
+    const tNext = this.anchor + idx * p;
+
+    if (tNext - now <= leadSec && idx !== this.fired){
+      this.fired = idx;
+      this.beatIdx = idx;
+      const a = FX.accent ? [1.0, 0.42, 0.72, 0.42][((idx % 4) + 4) % 4] : 1;
+      this.accent = a;
+      this.accentEnv = a;
+      if (FX.cityEvent && ((idx % 8) + 8) % 8 === 0) this.cityEnv = 1;
+    }
+
+    const sub = FX.grid === '16' ? 4 : (FX.grid === '8' ? 2 : 0);
+    if (sub){
+      const g = Math.floor((now - this.anchor) / (p / sub));
+      if (g !== this._lastGrid){
+        this._lastGrid = g;
+        if (((g % sub) + sub) % sub !== 0){
+          this.offEnv = 1;
+          this.gridEnv = 1;
+        }
+      }
+    }
+  }
+};
+
+/* 节拍历史：128 帧 @60Hz，供每个楼栋按自己的延迟取样 */
+const Hist = {
+  N: 128, head: 0, acc: 0, data: null, tex: null,
+  init(){
+    this.data = new Uint8Array(this.N * 4);
+    this.tex = new THREE.DataTexture(this.data, this.N, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+    this.tex.minFilter = THREE.LinearFilter;
+    this.tex.magFilter = THREE.LinearFilter;
+    this.tex.wrapS = THREE.RepeatWrapping;
+    this.tex.wrapT = THREE.ClampToEdgeWrapping;
+    this.tex.generateMipmaps = false;
+    this.tex.needsUpdate = true;
+  },
+  push(a, b, c, d, dt){
+    this.acc += dt;
+    let guard = 0;
+    while (this.acc >= 1 / 60 && guard++ < 6){
+      this.acc -= 1 / 60;
+      const i = this.head * 4;
+      this.data[i]     = a * 255;
+      this.data[i + 1] = b * 255;
+      this.data[i + 2] = c * 255;
+      this.data[i + 3] = d * 255;
+      this.head = (this.head + 1) % this.N;
+    }
+    if (this.tex) this.tex.needsUpdate = true;
+  }
+};
+Hist.init();
+
+const AudioEngine = {
+  ctx: null, analyser: null, master: null, mediaSource: null,
+  freqData: null, logMap: null,
+  mode: 'idle',           // idle | demo | file
+  playing: false,
+  volume: 0.72,
+  muted: false,
+  energies: { low: 0, mid: 0, high: 0 },
+  pulse: 0,
+  beat: 0,
+  /* A1：三条节拍轨道（低频 / 中频 / 高频），按楼群绑定 */
+  tracks: [
+    { id: 'kick',  range: [0.00, 0.15], env: 0, amp: 0, base: 0.12, last: 0, life: 0.50, thr: 1.20, min: 0.040, cool: 200 },
+    { id: 'snare', range: [0.34, 0.62], env: 0, amp: 0, base: 0.12, last: 0, life: 0.36, thr: 1.16, min: 0.035, cool: 150 },
+    { id: 'hat',   range: [0.76, 0.97], env: 0, amp: 0, base: 0.10, last: 0, life: 0.24, thr: 1.14, min: 0.030, cool: 90 }
+  ],
+
+  init(){
+    if (this.ctx) return this.ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    this.ctx = new AC();
+    this.analyser = this.ctx.createAnalyser();
+    this.analyser.fftSize = 2048;
+    this.analyser.smoothingTimeConstant = 0.72;
+    this.analyser.minDecibels = -95;
+    this.analyser.maxDecibels = -12;
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : this.volume;
+    this.analyser.connect(this.master);
+    this.master.connect(this.ctx.destination);
+    this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+    // 对数频率映射表（30Hz - 12kHz）
+    const bins = this.analyser.frequencyBinCount;
+    const sr = this.ctx.sampleRate;
+    const nyq = sr / 2;
+    const fMin = 32, fMax = 12000;
+    const map = new Int32Array(SPEC_N * 2);
+    for (let i = 0; i < SPEC_N; i++){
+      const f0 = fMin * Math.pow(fMax / fMin, i / SPEC_N);
+      const f1 = fMin * Math.pow(fMax / fMin, (i + 1) / SPEC_N);
+      const b0 = clamp(Math.floor(f0 / nyq * bins), 1, bins - 1);
+      const b1 = clamp(Math.ceil(f1 / nyq * bins), b0 + 1, bins);
+      map[i * 2] = b0; map[i * 2 + 1] = b1;
+    }
+    this.logMap = map;
+    return this.ctx;
+  },
+
+  resume(){
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+
+  setVolume(v){
+    this.volume = v;
+    if (this.master) this.master.gain.value = this.muted ? 0 : v;
+  },
+
+  setMuted(m){
+    this.muted = m;
+    if (this.master) this.master.gain.value = m ? 0 : this.volume;
+  },
+
+  attachElement(el){
+    this.init();
+    if (!this.mediaSource && this.ctx){
+      this.mediaSource = this.ctx.createMediaElementSource(el);
+      this.mediaSource.connect(this.analyser);
+    }
+  },
+
+  /* 每帧更新：live 分析 or 合成演示 */
+  update(time, dt){
+    let raw;
+    if (dt === undefined) dt = 0.016;
+
+    if (this.mode === 'idle'){
+      raw = this.synthetic(time);
+    } else if (this.playing && this.analyser){
+      this.analyser.getByteFrequencyData(this.freqData);
+      const d = this.freqData, map = this.logMap;
+      raw = this._rawLive || (this._rawLive = new Float32Array(SPEC_N));
+      for (let i = 0; i < SPEC_N; i++){
+        const b0 = map[i * 2], b1 = map[i * 2 + 1];
+        let m = 0;
+        for (let b = b0; b < b1; b++) if (d[b] > m) m = d[b];
+        const tilt = 1.0 + 1.55 * Math.pow(i / SPEC_N, 1.5);
+        raw[i] = Math.min(1, (m / 255) * tilt);
+      }
+      // 三段自动增益：低/中/高各自跟随近期峰值，保证整座城市都在跳
+      const bands = [[0.0, 0.14], [0.14, 0.45], [0.45, 1.0]];
+      if (!this._bp) this._bp = [0.25, 0.25, 0.25];
+      for (let k = 0; k < 3; k++){
+        const i0 = Math.floor(bands[k][0] * SPEC_N);
+        const i1 = Math.ceil(bands[k][1] * SPEC_N);
+        let mx = 0;
+        for (let i = i0; i < i1; i++) if (raw[i] > mx) mx = raw[i];
+        this._bp[k] = Math.max(mx, this._bp[k] * 0.982);
+        const gain = clamp(0.72 / Math.max(this._bp[k], 0.10), 0.45, 7.0);
+        for (let i = i0; i < i1; i++) raw[i] = Math.min(1.04, raw[i] * gain);
+      }
+    } else {
+      raw = this._zero || (this._zero = new Float32Array(SPEC_N));
+    }
+
+    let lowSum = 0, midSum = 0, highSum = 0, lowN = 0, midN = 0, highN = 0;
+    for (let i = 0; i < SPEC_N; i++){
+      const f = i / SPEC_N;
+      let v = raw[i];
+      const prev = spectrumSmooth[i];
+      v = v > prev ? v : prev * 0.82 + v * 0.18;
+      spectrumSmooth[i] = v;
+      spectrumBytes[i] = Math.min(255, v * 255 * 1.15);
+
+      if (f < 0.12){ lowSum += v; lowN++; }
+      else if (f < 0.42){ midSum += v; midN++; }
+      else if (f < 0.92){ highSum += v; highN++; }
+    }
+
+    const low = lowSum / Math.max(1, lowN);
+    const mid = midSum / Math.max(1, midN);
+    const high = highSum / Math.max(1, highN);
+
+    this.energies.low  += (low  - this.energies.low)  * 0.35;
+    this.energies.mid  += (mid  - this.energies.mid)  * 0.28;
+    this.energies.high += (high - this.energies.high) * 0.22;
+
+    // 低频击打检测
+    this._avgLow = (this._avgLow || 0) * 0.965 + low * 0.035;
+    const now = performance.now();
+    if (low > this._avgLow * 1.32 && low > 0.10 && now - (this._lastBeat || 0) > 210){
+      this._lastBeat = now;
+      this.beat = 1;
+    }
+    this.beat *= 0.90;
+    this.pulse += (this.energies.low - this.pulse) * 0.18;
+
+    // A1：三条轨道各自做击打检测（对频谱包络，实时与演示通用）
+    this.clock = (this.clock || 0) + dt;
+    const nowSec = this.clock;
+    let kickHit = false;
+    for (let k = 0; k < this.tracks.length; k++){
+      const tr = this.tracks[k];
+      const i0 = Math.floor(tr.range[0] * SPEC_N);
+      const i1 = Math.ceil(tr.range[1] * SPEC_N);
+      let sum = 0;
+      for (let i = i0; i < i1; i++) sum += spectrumSmooth[i];
+      const e = sum / Math.max(1, i1 - i0);
+
+      tr.amp += (Math.min(1, e * 1.7) - tr.amp) * Math.min(1, dt * 9);
+      tr.base = tr.base * 0.94 + e * 0.06;
+      tr.env = Math.max(0, tr.env - dt / tr.life);
+
+      const sens = tr.id === 'kick' ? FX.sensK : (tr.id === 'snare' ? FX.sensS : FX.sensH);
+      if (e * sens > tr.base * tr.thr && e > tr.min && nowSec - tr.last > tr.cool / 1000){
+        tr.last = nowSec;
+        tr.env = 1;
+        if (tr.id === 'kick') kickHit = true;
+      }
+    }
+
+    // 节拍时钟（音频时钟，含延迟补偿）
+    if (kickHit) BeatClock.onKick(BeatClock.now());
+    BeatClock.update(dt, this.playing || this.mode === 'idle');
+
+    // 写入历史纹理（KICK / SNARE / HAT / 全城）
+    const t0 = this.tracks[0].env, t1 = this.tracks[1].env, t2 = this.tracks[2].env;
+    const globalEnv = Math.max(BeatClock.accentEnv * 0.72, BeatClock.cityEnv);
+    Hist.push(t0, t1, t2, globalEnv, dt);
+  },
+
+  /* 未载入音频时的程序化频谱 */
+  synthetic(t){
+    if (!this._syn) this._syn = new Float32Array(SPEC_N);
+    const out = this._syn;
+    const bpm = 96, beatT = t * (bpm / 60);
+    const beatPhase = beatT % 1;
+    const kick = Math.exp(-beatPhase * 7.0) * (beatT % 4 < 3 ? 1 : 0.35);
+    const hatPhase = (t * (bpm / 60) * 4) % 1;
+    const hat = Math.exp(-hatPhase * 16.0);
+    const bar = Math.floor(beatT / 4);
+
+    for (let i = 0; i < SPEC_N; i++){
+      const f = i / (SPEC_N - 1);
+      let v = 0;
+
+      v += kick * Math.exp(-Math.pow((f - 0.045) / 0.085, 2)) * 1.10;
+      v += kick * Math.exp(-Math.pow((f - 0.16) / 0.13, 2)) * 0.55;
+
+      const wob = 0.5 + 0.5 * Math.sin(t * 1.9 + f * 9.0 + bar * 0.7);
+      v += 0.42 * Math.exp(-Math.pow((f - 0.30) / 0.16, 2)) * (0.35 + 0.65 * wob);
+
+      const wob2 = 0.5 + 0.5 * Math.sin(t * 2.7 - f * 26.0);
+      v += 0.34 * Math.exp(-Math.pow((f - 0.55) / 0.20, 2)) * (0.25 + 0.75 * wob2);
+
+      v += hat * Math.pow(f, 1.5) * 0.75;
+      v += 0.16 * Math.pow(f, 1.1) * (0.55 + 0.45 * Math.sin(t * 3.7 + i * 0.9));
+      v += 0.05 * (0.5 + 0.5 * Math.sin(t * 5.3 + i * 0.61));
+      v *= 1.0 + 1.9 * Math.pow(f, 1.7);
+
+      v *= 0.62 + 0.38 * Math.sin(i * 0.41 + Math.floor(t * 9.0) * 1.73);
+      v = v * 1.10;
+      out[i] = v;
+    }
+    let mx = 0;
+    for (let i = 0; i < SPEC_N; i++) if (out[i] > mx) mx = out[i];
+    const k = mx > 0.05 ? 0.82 / mx : 0;
+    for (let i = 0; i < SPEC_N; i++) out[i] = clamp(out[i] * k, 0, 1);
+    return out;
+  }
+};
+
+/* =========================================================
+   3. 演示合成器（96 BPM 极简节拍）
+   ========================================================= */
+const Demo = {
+  out: null, timer: null, step: 0, nextTime: 0, running: false, noise: null,
+
+  ensure(){
+    AudioEngine.init();
+    if (!AudioEngine.ctx) return false;
+    if (!this.out){
+      this.out = AudioEngine.ctx.createGain();
+      this.out.gain.value = 0.9;
+      this.out.connect(AudioEngine.analyser);
+    }
+    if (!this.noise){
+      const ctx = AudioEngine.ctx;
+      const len = Math.floor(ctx.sampleRate * 0.5);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      this.noise = buf;
+    }
+    return true;
+  },
+
+  start(){
+    if (!this.ensure()) return;
+    AudioEngine.resume();
+    if (this.running) return;
+    this.running = true;
+    this.step = 0;
+    this.nextTime = AudioEngine.ctx.currentTime + 0.08;
+    this.out.gain.cancelScheduledValues(AudioEngine.ctx.currentTime);
+    this.out.gain.setTargetAtTime(0.9, AudioEngine.ctx.currentTime, 0.02);
+    this.timer = setInterval(() => this.tick(), 25);
+  },
+
+  stop(){
+    this.running = false;
+    if (this.timer){ clearInterval(this.timer); this.timer = null; }
+    if (this.out && AudioEngine.ctx){
+      const t0 = AudioEngine.ctx.currentTime;
+      this.out.gain.cancelScheduledValues(t0);
+      this.out.gain.setTargetAtTime(0, t0, 0.04);
+    }
+  },
+
+  tick(){
+    const ctx = AudioEngine.ctx;
+    if (!ctx) return;
+    if (this.nextTime < ctx.currentTime - 0.4) this.nextTime = ctx.currentTime + 0.05;
+    while (this.nextTime < ctx.currentTime + 0.12){
+      this.schedule(this.step, this.nextTime);
+      this.nextTime += 60 / 96 / 4;
+      this.step = (this.step + 1) % 32;
+    }
+  },
+
+  schedule(s, t){
+    const ctx = AudioEngine.ctx;
+    const s16 = s % 16;
+    if (s16 === 0 || s16 === 6 || s16 === 8) this.kick(t);
+    if (s16 === 4 || s16 === 12) this.snare(t);
+    if (s16 % 2 === 1) this.hat(t, 0.055);
+    if (s16 % 4 === 2) this.hat(t, 0.085);
+    const bassSeq = [0, 0, 3, 0, 5, 0, 3, 0, 0, 0, 7, 0, 5, 0, 3, 0];
+    const root = [55, 55, 43.65, 49][Math.floor(s / 16) % 4];
+    if (s16 % 2 === 0 && bassSeq[s16] >= 0) this.bass(t, root * Math.pow(1.1892, bassSeq[s16]));
+    if (s === 0 || s === 16) this.pad(t, s === 0 ? [110, 164.8, 220, 261.6] : [98, 146.8, 196, 246.9]);
+  },
+
+  kick(t){
+    const ctx = AudioEngine.ctx;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(44, t + 0.14);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.85, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+    o.connect(g).connect(this.out);
+    o.start(t); o.stop(t + 0.4);
+  },
+
+  snare(t){
+    const ctx = AudioEngine.ctx;
+    const s = ctx.createBufferSource(); s.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.8;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.22, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    s.connect(f).connect(g).connect(this.out);
+    s.start(t); s.stop(t + 0.2);
+  },
+
+  hat(t, gain){
+    const ctx = AudioEngine.ctx;
+    const s = ctx.createBufferSource(); s.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 8200;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    s.connect(f).connect(g).connect(this.out);
+    s.start(t); s.stop(t + 0.07);
+  },
+
+  bass(t, freq){
+    const ctx = AudioEngine.ctx;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass';
+    f.frequency.setValueAtTime(620, t);
+    f.frequency.exponentialRampToValueAtTime(160, t + 0.22);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.20, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+    o.connect(f).connect(g).connect(this.out);
+    o.start(t); o.stop(t + 0.3);
+  },
+
+  pad(t, notes){
+    const ctx = AudioEngine.ctx;
+    notes.forEach((freq, idx) => {
+      const o = ctx.createOscillator(); o.type = 'triangle';
+      o.frequency.value = freq * (1 + (idx - 1.5) * 0.0015);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.028, t + 0.7);
+      g.gain.linearRampToValueAtTime(0.0001, t + 5.2);
+      o.connect(lp).connect(g).connect(this.out);
+      o.start(t); o.stop(t + 5.4);
+    });
+  }
+};
+
+/* =========================================================
+   4. 渲染基础
+   ========================================================= */
+const canvas = document.getElementById('stage');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+} catch (e){
+  document.getElementById('bootLabel').textContent = '当前浏览器不支持 WebGL';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 5000);
+camera.position.set(202, 100, 232);
+
+const controls = new OrbitControls(camera, canvas);
+const camOffset = new THREE.Vector3();
+controls.target.set(0, 48, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.055;
+controls.enablePan = false;
+controls.minDistance = 70;
+controls.maxDistance = 520;
+controls.minPolarAngle = Math.PI * 0.12;
+controls.maxPolarAngle = Math.PI * 0.492;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.28;
+controls.rotateSpeed = 0.55;
+controls.update();
+
+let lastInteraction = 0;
+controls.addEventListener('start', () => { lastInteraction = performance.now(); controls.autoRotate = false; });
+controls.addEventListener('end',   () => { lastInteraction = performance.now(); });
+
+/* 频谱纹理（供建筑着色器采样） */
+const spectrumTex = new THREE.DataTexture(spectrumBytes, SPEC_N, 1, THREE.RedFormat, THREE.UnsignedByteType);
+spectrumTex.minFilter = THREE.LinearFilter;
+spectrumTex.magFilter = THREE.LinearFilter;
+spectrumTex.wrapS = THREE.ClampToEdgeWrapping;
+spectrumTex.wrapT = THREE.ClampToEdgeWrapping;
+spectrumTex.generateMipmaps = false;
+spectrumTex.needsUpdate = true;
+
+const trackUniforms = {};
+AudioEngine.tracks.forEach(tr => {
+  trackUniforms[tr.id] = { env: { value: 0 }, amp: { value: 0 } };
+});
+
+const shared = {
+  uSpectrum:  { value: spectrumTex },
+  uHist:      { value: Hist.tex },
+  uHead:      { value: 0 },
+  uTime:      { value: 0 },
+  uPulse:     { value: 0 },
+  uAccent:    { value: 0 },
+  uCity:      { value: 0 },
+  uOff:       { value: 0 },
+  uSlow:      { value: 0 },
+  uDuck:      { value: 1 },
+  uMirrorWave:{ value: 0 },
+  uFogColor:  { value: CFG.fogColor },
+  uFogDensity:{ value: CFG.fogDensity }
+};
+
+/* =========================================================
+   5. 天空 / 星 / 远山 / 地面
+   ========================================================= */
+function buildSky(){
+  const geo = new THREE.SphereGeometry(1600, 32, 24);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTop:  { value: new THREE.Color(0x020409) },
+      uMid:  { value: new THREE.Color(0x081726) },
+      uHor:  { value: new THREE.Color(0x0d2233) },
+      uMoon: { value: CFG.moonDir }
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main(){
+        vDir = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform vec3 uTop, uMid, uHor, uMoon;
+      varying vec3 vDir;
+      void main(){
+        vec3 d = normalize(vDir);
+        float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+        vec3 col = mix(uHor, uMid, smoothstep(0.47, 0.63, h));
+        col = mix(col, uTop, smoothstep(0.60, 0.96, h));
+
+        float hz = exp(-abs(d.y) * 12.0);
+        col += vec3(0.55, 0.30, 0.16) * hz * 0.075;
+        col += vec3(0.06, 0.22, 0.32) * hz * 0.24;
+
+        float m = max(dot(d, normalize(uMoon)), 0.0);
+        col += vec3(1.0, 0.94, 0.84) * pow(m, 1400.0) * 2.4;
+        col += vec3(0.50, 0.68, 0.95) * pow(m, 26.0) * 0.10;
+        col += vec3(0.30, 0.50, 0.80) * pow(m, 6.0) * 0.03;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -10;
+  return mesh;
+}
+
+function buildStars(){
+  const N = 900;
+  const pos = new Float32Array(N * 3);
+  const size = new Float32Array(N);
+  const seed = new Float32Array(N);
+  for (let i = 0; i < N; i++){
+    const r = 900 + Math.random() * 300;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(Math.random() * 0.92 + 0.04);
+    pos[i*3]   = Math.sin(phi) * Math.cos(theta) * r;
+    pos[i*3+1] = Math.cos(phi) * r * 0.9 + 60;
+    pos[i*3+2] = Math.sin(phi) * Math.sin(theta) * r;
+    size[i] = 0.7 + Math.random() * 1.9;
+    seed[i] = Math.random();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: shared.uTime },
+    vertexShader: `
+      attribute float aSize;
+      attribute float aSeed;
+      uniform float uTime;
+      varying float vA;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float tw = 0.55 + 0.45 * sin(uTime * (0.5 + aSeed * 1.6) + aSeed * 47.0);
+        gl_PointSize = aSize * tw * 2.4;
+        vA = 0.30 + 0.70 * tw;
+      }
+    `,
+    fragmentShader: `
+      varying float vA;
+      void main(){
+        vec2 c = gl_PointCoord - 0.5;
+        float a = smoothstep(0.5, 0.02, length(c));
+        gl_FragColor = vec4(vec3(0.70, 0.84, 1.0) * a * vA * 1.35, a);
+      }
+    `
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  return pts;
+}
+
+function ridgeHeight(a){
+  let h = 46
+    + 26 * Math.sin(a * 3.1 + 1.2)
+    + 13 * Math.sin(a * 7.3 + 0.4)
+    + 7  * Math.sin(a * 13.7 + 2.6)
+    + 3.5 * Math.sin(a * 29.1 + 1.1);
+  h *= 0.62 + 0.55 * Math.sin(a * 2.2 + 2.0);
+  return Math.max(8, h * 0.62 + 20);
+}
+
+function buildMountains(){
+  const segs = 260, R = 780;
+  const pos = [];
+  const idx = [];
+  for (let i = 0; i <= segs; i++){
+    const a = i / segs * Math.PI * 2;
+    const x = Math.cos(a) * R, z = Math.sin(a) * R;
+    const h = ridgeHeight(a);
+    pos.push(x, -40, z);
+    pos.push(x, h, z);
+  }
+  for (let i = 0; i < segs; i++){
+    const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1;
+    idx.push(a, c, d, a, d, b);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uLow:  { value: new THREE.Color(0x0a1520) },
+      uHigh: { value: new THREE.Color(0x040910) },
+      uHaze: { value: new THREE.Color(0x14384a) }
+    },
+    vertexShader: `
+      varying float vY;
+      void main(){
+        vY = position.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform vec3 uLow, uHigh, uHaze;
+      varying float vY;
+      void main(){
+        float k = clamp((vY + 20.0) / 130.0, 0.0, 1.0);
+        vec3 col = mix(uLow, uHigh, k);
+        col += uHaze * exp(-max(vY, 0.0) * 0.16) * 0.10;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = -9;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+function buildGround(){
+  const geo = new THREE.PlaneGeometry(2400, 2400, 1, 1);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: shared.uTime,
+      uPulse: shared.uPulse,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uBase: { value: new THREE.Color(0x090f18) },
+      uGrid: { value: new THREE.Color(0x2fe3d0) },
+      uWarm: { value: new THREE.Color(0x8a6bff) }
+    },
+    vertexShader: `
+      varying vec3 vWorld;
+      void main(){
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform float uTime, uPulse, uFogDensity;
+      uniform vec3 uFogColor, uBase, uGrid, uWarm;
+      varying vec3 vWorld;
+      void main(){
+        vec2 p = vWorld.xz;
+        float d = length(p);
+
+        vec3 col = uBase;
+
+        float s = 32.0;
+        vec2 gv = abs(fract(p / s + 0.5) - 0.5) * s;
+        float line = 1.0 - smoothstep(0.0, 0.55, min(gv.x, gv.y));
+        vec2 gv2 = abs(fract(p / 8.0 + 0.5) - 0.5) * 8.0;
+        float line2 = 1.0 - smoothstep(0.0, 0.18, min(gv2.x, gv2.y));
+
+        float fade = 1.0 - smoothstep(55.0, 340.0, d);
+        col += uGrid * line * 0.055 * fade * (0.65 + uPulse * 0.9);
+        col += uGrid * line2 * 0.010 * fade * fade;
+
+        col += vec3(0.025, 0.085, 0.105) * exp(-d / 92.0) * (0.30 + uPulse * 0.85);
+
+        float streak = 0.5 + 0.5 * sin(p.x * 0.75 + sin(p.y * 0.06) * 2.0);
+        col += uGrid * streak * 0.008 * fade * fade;
+
+        float dist = length(cameraPosition - vWorld);
+        float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+        col = mix(col, uFogColor, clamp(fogF, 0.0, 0.95));
+
+        float alpha = 0.80 * (1.0 - smoothstep(430.0, 880.0, d));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0;
+  mesh.renderOrder = 2;
+  return mesh;
+}
+
+/* =========================================================
+   6. 建筑（频谱着色器）
+   ========================================================= */
+const buildingVert = `
+  varying vec3 vWorld;
+  varying vec3 vNrm;
+  varying vec3 vLocal;
+  uniform float uTime;
+  uniform float uSeed;
+  uniform float uTopShake;
+  void main(){
+    vLocal = position;
+    vec3 pos = position;
+    // 顶部余震：只有上段参与，产生"塔顶晚一拍"的跟随感
+    float topK = smoothstep(0.08, 0.5, position.y);
+    pos.y += uTopShake * topK * 0.6;
+    pos.x += uTopShake * topK * 0.5 * sin(uTime * 9.0 + uSeed * 41.0);
+    pos.z += uTopShake * topK * 0.5 * cos(uTime * 7.3 + uSeed * 27.0);
+    vec4 wp = modelMatrix * vec4(pos, 1.0);
+    vWorld = wp.xyz;
+    vNrm = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const buildingFrag = `
+  precision highp float;
+
+  uniform sampler2D uSpectrum;
+  uniform float uOffset;
+  uniform float uRange;
+  uniform vec2  uSize;
+  uniform float uHeight;
+  uniform float uSeed;
+  uniform float uTime;
+  uniform float uPulse;
+  uniform float uMirror;
+  uniform vec3  uColorA;
+  uniform vec3  uColorB;
+  uniform vec3  uPeak;
+  uniform float uBeatAmp;
+  uniform sampler2D uHist;
+  uniform float uHead;
+  uniform float uRow;
+  uniform float uDelay;
+  uniform float uGhost;
+  uniform float uStyle;
+  uniform float uMirrorWave;
+  uniform float uAccent;
+  uniform float uCity;
+  uniform float uDuck;
+  uniform vec3  uFogColor;
+  uniform float uFogDensity;
+
+  float histEnv(float row, float delaySec){
+    float x = fract((uHead - 1.0 - delaySec * 60.0) / 128.0);
+    vec4 h = texture2D(uHist, vec2(x, 0.5));
+    if (row > 0.5 && row < 1.5) return h.g;
+    if (row > 1.5 && row < 2.5) return h.b;
+    if (row > 2.5) return h.a;
+    return h.r;
+  }
+
+  varying vec3 vWorld;
+  varying vec3 vNrm;
+  varying vec3 vLocal;
+
+  void main(){
+    vec3 n = normalize(vNrm);
+    float bEnv = histEnv(uRow, uDelay);
+
+    bool sideX = abs(n.x) > abs(n.z);
+    float wSide = sideX ? uSize.y : uSize.x;
+    float hcoord = sideX ? vLocal.z * uSize.y : vLocal.x * uSize.x;
+
+    float u01 = hcoord / max(wSide, 0.001) + 0.5;
+    float uM  = hcoord + wSide * 0.5;
+
+    float bars = max(1.0, floor(wSide / 2.55));
+    float barW = wSide / bars;
+    float barIdx = floor(uM / barW);
+    float barU = (barIdx + 0.5) / bars;
+
+    float freq = texture2D(uSpectrum, vec2(clamp(uOffset + barU * uRange, 0.002, 0.998), 0.5)).r;
+
+    float rowH = 3.00;
+    float rows = max(3.0, floor(uHeight / rowH));
+    float yM = abs(vWorld.y);
+    float rowF = yM / rowH;
+    float rowIdx = floor(rowF);
+    float fy = fract(rowF);
+    float fx = fract(uM / barW);
+
+    float fr = clamp((freq - 0.03) / 0.72, 0.0, 1.0);
+    float amp = pow(fr, 1.15);
+    float fill = amp * rows;
+    float cellE = clamp(fill - rowIdx, 0.0, 1.0);
+    float dFront = fill - (rowIdx + fy);
+    float front = exp(-abs(dFront) * 5.2) * smoothstep(0.02, 0.14, freq);
+
+    float winX = smoothstep(0.10, 0.16, fx) * (1.0 - smoothstep(0.84, 0.90, fx));
+    float winY = smoothstep(0.20, 0.26, fy) * (1.0 - smoothstep(0.78, 0.84, fy));
+    float mull = smoothstep(0.482, 0.492, fx) * (1.0 - smoothstep(0.508, 0.518, fx));
+    float window = winX * winY * (1.0 - mull * 0.85);
+
+    vec3 V = normalize(cameraPosition - vWorld);
+    float fres = pow(1.0 - abs(dot(n, V)), 4.0);
+
+    vec3 L = normalize(vec3(-0.48, 0.42, -0.76));
+    float ndl = max(dot(n, L), 0.0);
+    float shade = 0.55 + 0.45 * pow(ndl, 0.8);
+
+    vec3 col = vec3(0.0060, 0.0105, 0.0170) * (0.6 + 0.7 * shade);
+    col += vec3(0.055, 0.098, 0.140) * fres * (0.55 + 0.45 * shade);
+    col += vec3(0.016, 0.030, 0.048) * smoothstep(0.0, 1.0, yM / max(uHeight, 1.0));
+
+    float gcol = clamp((yM / max(uHeight, 1.0)) * 0.62 + (fill / max(rows, 1.0)) * 0.55, 0.0, 1.0);
+    vec3 bandCol = mix(uColorA, uColorB, pow(gcol, 0.9));
+    float flick = 0.94 + 0.06 * sin(uTime * 2.2 + uSeed * 31.0);
+
+    float rndW = fract(sin(floor(uM / barW) * 12.9898 + rowIdx * 78.233 + uSeed * 37.719) * 43758.5453);
+    float ambientWin = step(0.90, rndW) * 0.070;
+
+    vec3 emit = vec3(0.0);
+    emit += bandCol * window * (cellE * 1.05 + ambientWin + 0.004) * (1.0 + uPulse * 0.5) * flick;
+    emit += mix(uPeak, uColorB, 0.45) * window * front * (0.70 + uPulse * 0.55);
+
+    float core = smoothstep(0.415, 0.475, fx) * (1.0 - smoothstep(0.525, 0.585, fx));
+    emit += bandCol * core * window * cellE * 0.40 * (1.0 + uPulse * 0.4);
+
+    float seam = 1.0 - smoothstep(0.0, 0.035, min(fx, 1.0 - fx));
+    emit += uColorA * seam * 0.055 * smoothstep(0.20, 0.95, freq);
+
+    float rim = (1.0 - smoothstep(0.0, 0.030, u01)) + smoothstep(0.970, 1.0, u01);
+    emit += uColorA * rim * 0.13;
+
+    float capLine = exp(-abs(dFront) * 6.5) * smoothstep(0.03, 0.12, amp);
+    emit += mix(uPeak, vec3(1.0), 0.25) * capLine * 0.55 * (1.0 - smoothstep(0.55, 0.78, abs(n.y)));
+
+    // 非"窗格"样式时压低窗格底色，让样式层成为主角
+    float dimK = (uStyle > 1.5 && uStyle < 2.5) ? 0.90 : 0.55;
+    emit *= (1.0 - step(0.5, uStyle) * dimK) * (1.0 + bEnv * 0.26 + uBeatAmp * 0.16 + uGhost * 0.30);
+    col += emit;
+
+    // 立面样式层
+    float ny = yM / max(uHeight, 1.0);
+    if (uStyle > 0.5 && uStyle < 1.5){
+      // 竖柱：每栋楼一排 VU 柱
+      float barN = max(6.0, floor(wSide / 3.6));
+      float bu = (floor(u01 * barN) + 0.5) / barN;
+      float bv = texture2D(uSpectrum, vec2(clamp(uOffset + bu * uRange, 0.002, 0.998), 0.5)).r;
+      float bh = clamp((bv - 0.02) / 0.72, 0.0, 1.0);
+      float inside = step(abs(u01 - bu) * barN, 0.34);
+      float lit = step(ny, bh);
+      float edge = exp(-abs(ny - bh) * 46.0);
+      col += mix(uColorA, uColorB, bh) * (inside * lit * 0.42 + edge * 1.30);
+    } else if (uStyle > 1.5 && uStyle < 2.5){
+      // 等高线：频谱高度画成一圈圈等值线
+      float amp2 = clamp((freq - 0.03) / 0.72, 0.0, 1.0);
+      float lv = fract(ny / max(amp2, 0.06) * 7.0);
+      float rings = exp(-abs(lv - 0.5) * 15.0);
+      float topLine = exp(-abs(ny - amp2) * 110.0);
+      col += mix(uColorA, uPeak, 0.30) * (rings * 1.25 + topLine * 1.50) * step(0.02, amp2);
+    } else if (uStyle > 2.5 && uStyle < 3.5){
+      // 点阵屏
+      vec2 gg = vec2(floor(u01 * 16.0), floor(yM / 6.0));
+      vec2 ggf = vec2(fract(u01 * 16.0), fract(yM / 6.0));
+      float dotm = smoothstep(0.38, 0.16, length(ggf - 0.5));
+      float gv = texture2D(uSpectrum, vec2(clamp(uOffset + ((gg.x + 0.5) / 16.0) * uRange, 0.002, 0.998), 0.5)).r;
+      col += mix(uColorA, uColorB, clamp(gv * 1.2, 0.0, 1.0)) * dotm * smoothstep(0.06, 0.55, gv) * 1.05;
+    } else if (uStyle > 3.5){
+      // 频谱雨：竖直流下的光段，亮度由该列能量决定
+      float ci = floor(u01 * 22.0);
+      float sp = 0.55 + 0.75 * fract(sin(ci * 91.7) * 4321.0);
+      float fall = fract(ny * 1.5 + uTime * sp * 0.5 + ci * 0.37);
+      float streak = pow(fall, 12.0);
+      float rv = texture2D(uSpectrum, vec2(clamp(uOffset + ((ci + 0.5) / 22.0) * uRange, 0.002, 0.998), 0.5)).r;
+      col += mix(uColorA, uPeak, 0.35) * streak * smoothstep(0.10, 0.6, rv) * 1.5;
+    }
+
+    // 历史残影：上一拍留下的余晖
+    if (uGhost > 0.001){
+      col += mix(uColorA, vec3(1.0), 0.45) * uGhost * (0.05 + window * 0.55) * 0.55;
+    }
+
+    // 全城事件：每 8 / 16 拍一次的整体闪光
+    col += mix(uColorA, vec3(1.0), 0.62) * uCity * (0.05 + window * 0.30) * 0.55;
+
+    // A1：节拍光带沿立面上行（按楼高归一化，各楼带宽一致）
+    float btEnv = clamp(bEnv, 0.0, 1.0);
+    float btNy = 1.0 - pow(btEnv, 0.92);
+    float btDy = yM / max(uHeight, 1.0) - btNy;
+    float btCore = exp(-btDy * btDy * 900.0) * pow(btEnv, 0.55);
+    float btHalo = exp(-abs(btDy) * 9.0) * 0.30 * pow(btEnv, 0.70);
+    float btBand = (btCore + btHalo) * (0.16 + window * 0.84);
+    col += mix(uColorA, vec3(1.0), 0.50) * btBand * (0.75 + uAccent * 0.55)
+           * (1.0 - smoothstep(0.55, 0.78, abs(n.y)));
+
+    float roofMask = smoothstep(0.55, 0.78, abs(n.y));
+    vec3 roof = vec3(0.006, 0.010, 0.016) + uColorB * 0.006;
+    col = mix(col, roof, roofMask);
+    col += mix(uColorA, vec3(0.85,0.95,1.0), 0.5) * smoothstep(uHeight - 0.8, uHeight - 0.05, yM) * (1.0 - roofMask) * 0.22;
+
+    if (uMirror > 0.5){
+      float k = smoothstep(-uHeight * 2.2, 0.0, vWorld.y);
+      col *= 0.12 + (0.58 + uMirrorWave * 0.30) * k;
+    }
+
+    float dist = length(cameraPosition - vWorld);
+    float fogFac = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+    col = mix(col, uFogColor, clamp(fogFac, 0.0, 0.90));
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+function makeBuildingMaterial(opts){
+  const tu = trackUniforms[opts.track] || null;
+  const row = opts.row === undefined ? 0 : opts.row;
+  return new THREE.ShaderMaterial({
+    side: opts.mirror ? THREE.DoubleSide : THREE.FrontSide,
+    uniforms: {
+      uSpectrum: shared.uSpectrum,
+      uTime: shared.uTime,
+      uPulse: shared.uPulse,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uOffset: { value: opts.offset },
+      uRange:  { value: opts.range },
+      uSize:   { value: new THREE.Vector2(opts.w, opts.d) },
+      uHeight: { value: opts.h },
+      uSeed:   { value: opts.seed },
+      uMirror: { value: opts.mirror ? 1 : 0 },
+      uColorA: { value: opts.colorA || CFG.colorA },
+      uColorB: { value: opts.colorB || CFG.colorB },
+      uPeak:   { value: CFG.colorPeak },
+      uBeatAmp: tu ? tu.amp : { value: 0 },
+      uHist:   shared.uHist,
+      uHead:   shared.uHead,
+      uRow:    { value: row },
+      uDelay:  { value: 0 },
+      uGhost:  { value: 0 },
+      uStyle:  { value: 0 },
+      uTopShake:{ value: 0 },
+      uMirrorWave: shared.uMirrorWave,
+      uAccent: shared.uAccent,
+      uCity:   shared.uCity,
+      uDuck:   shared.uDuck
+    },
+    vertexShader: buildingVert,
+    fragmentShader: buildingFrag
+  });
+}
+
+const cityGroup = new THREE.Group();
+const reflectGroup = new THREE.Group();
+const buildingData = [];
+
+function buildCity(){
+  const R = CFG.gridRadius;
+  const list = [];
+
+  for (let gx = -R; gx <= R; gx++){
+    for (let gz = -R; gz <= R; gz++){
+      const distC = Math.sqrt(gx * gx + gz * gz);
+      if (distC > R + 0.35) continue;
+      if (Math.abs(gx) === R && Math.abs(gz) === R) continue;
+
+      const r = mulberry32(Math.floor((gx + 9) * 977 + (gz + 9) * 131 + 17));
+      const isCenter = (gx === 0 && gz === 0);
+
+      const w = isCenter ? 21 : 9 + r() * 11;
+      const d = isCenter ? 21 : 9 + r() * 11;
+
+      let h;
+      if (isCenter){
+        h = 124;
+      } else {
+        const falloff = Math.exp(-Math.pow(distC / 3.9, 2));
+        h = 16 + 84 * falloff * (0.42 + 0.58 * r()) + r() * 16;
+        if (r() > 0.84) h *= 1.30;
+      }
+      h = clamp(h, 12, 126);
+
+      const jitter = CFG.blockSize * 0.18;
+      const x = gx * CFG.blockSize + (r() - 0.5) * jitter * 2;
+      const z = gz * CFG.blockSize + (r() - 0.5) * jitter * 2;
+
+      // 体块切分：高层做退台，避免整城都是方块
+      const segs = [];
+      if (isCenter){
+        segs.push({ w, d, y0: 0, hh: h * 0.60 });
+        segs.push({ w: w * 0.64, d: d * 0.64, y0: h * 0.60, hh: h * 0.40 });
+      } else if (h > 62 && r() > 0.30){
+        const h1 = h * (0.48 + r() * 0.20);
+        segs.push({ w, d, y0: 0, hh: h1 });
+        const k2 = 0.56 + r() * 0.22;
+        segs.push({ w: w * k2, d: d * k2, y0: h1, hh: h - h1 });
+      } else if (h > 38 && r() > 0.50){
+        const h1 = h * (0.62 + r() * 0.16);
+        segs.push({ w, d, y0: 0, hh: h1 });
+        segs.push({ w: w * (0.72 + r() * 0.14), d: d * (0.72 + r() * 0.14), y0: h1, hh: h - h1 });
+      } else {
+        segs.push({ w, d, y0: 0, hh: h });
+      }
+
+      list.push({ x, z, w, d, h, seed: r(), segs });
+    }
+  }
+
+  let minX = Infinity, maxX = -Infinity;
+  list.forEach(b => { minX = Math.min(minX, b.x); maxX = Math.max(maxX, b.x); });
+  const span = Math.max(1, maxX - minX);
+
+  list.forEach(b => {
+    const t = (b.x - minX) / span;
+    const offset = clamp(0.015 + 0.70 * t + (b.seed - 0.5) * 0.05, 0, 0.72);
+    const range = 0.26;
+
+    const trackId = t < 0.34 ? 'kick' : (t < 0.67 ? 'snare' : 'hat');
+    const row = trackId === 'kick' ? 0 : (trackId === 'snare' ? 1 : 2);
+
+    const tintA = CFG.colorA.clone();
+    tintA.offsetHSL((b.seed - 0.5) * 0.07, (b.seed - 0.5) * 0.12, 0);
+
+    const items = [];
+    b.segs.forEach(sg => {
+      const matA = makeBuildingMaterial({ w: sg.w, d: sg.d, h: b.h, offset, range, seed: b.seed, mirror: false, colorA: tintA, track: trackId, row });
+      const mesh = new THREE.Mesh(boxGeo, matA);
+      mesh.position.set(b.x, sg.y0 + sg.hh / 2, b.z);
+      mesh.scale.set(sg.w, sg.hh, sg.d);
+      cityGroup.add(mesh);
+
+      const matB = makeBuildingMaterial({ w: sg.w, d: sg.d, h: b.h, offset, range, seed: b.seed, mirror: true, colorA: tintA, track: trackId, row });
+      const rmesh = new THREE.Mesh(boxGeo, matB);
+      rmesh.position.set(b.x, -(sg.y0 + sg.hh / 2), b.z);
+      rmesh.scale.set(sg.w, -sg.hh, sg.d);
+      reflectGroup.add(rmesh);
+
+      items.push({ mesh, rmesh });
+    });
+
+    buildingData.push({ items, baseOffset: offset, phase: b.seed * 6.283, track: trackId, row, x: b.x, z: b.z, ghost: 0, delay: 0 });
+  });
+
+  // 地标塔尖
+  const spireGeo = new THREE.CylinderGeometry(0.10, 1.0, 30, 6, 1, true);
+  const spireMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: shared.uTime, uPulse: shared.uPulse },
+    vertexShader: `
+      varying vec2 vUv;
+      void main(){
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform float uTime, uPulse;
+      varying vec2 vUv;
+      void main(){
+        float k = 1.0 - vUv.y;
+        vec3 c = mix(vec3(0.12, 0.62, 0.66), vec3(1.0, 0.66, 0.32), 1.0 - k);
+        float blink = 0.72 + 0.28 * sin(uTime * 2.2);
+        c *= (0.22 + 0.9 * pow(k, 1.5)) * (0.7 + uPulse * 1.2) * blink;
+        gl_FragColor = vec4(c, 0.55 * k + 0.05);
+      }
+    `
+  });
+  const spire = new THREE.Mesh(spireGeo, spireMat);
+  spire.position.set(0, 124 + 15, 0);
+  cityGroup.add(spire);
+}
+
+/* 分组重排：按空间关系把楼栋绑到不同节拍轨 */
+function hash01(v){ const x = Math.sin(v * 127.1) * 43758.5453; return x - Math.floor(x); }
+
+function onGroupChange(){
+  if (!buildingData.length) return;
+  let minX = Infinity, maxX = -Infinity, maxR = 1;
+  buildingData.forEach(b => {
+    minX = Math.min(minX, b.x); maxX = Math.max(maxX, b.x);
+    b.rr = Math.hypot(b.x, b.z);
+    maxR = Math.max(maxR, b.rr);
+  });
+  const span = Math.max(1, maxX - minX);
+  const mode = FX.group;
+  const maxDelay = FX.prop / 1000;
+
+  buildingData.forEach(b => {
+    let row;
+    if (mode === 'ring'){
+      const k = b.rr / maxR;
+      row = k < 0.40 ? 0 : (k < 0.74 ? 1 : 2);
+    } else if (mode === 'spiral'){
+      const a = (Math.atan2(b.z, b.x) + Math.PI) / (Math.PI * 2);
+      row = Math.floor(((a + b.rr / maxR * 0.55) % 1) * 3) % 3;
+    } else if (mode === 'random'){
+      row = Math.floor(hash01(b.x * 13.17 + b.z * 7.71) * 3);
+    } else {
+      const t = (b.x - minX) / span;
+      row = t < 0.34 ? 0 : (t < 0.67 ? 1 : 2);
+    }
+    b.row = row;
+    // 传播延迟：从中心向外的空间波
+    const spread = mode === 'ring' ? b.rr / maxR : (b.x - minX) / span;
+    b.delay = maxDelay * (0.25 + spread * 0.75);
+    b.items.forEach(it => {
+      it.mesh.material.uniforms.uRow.value = row;
+      it.rmesh.material.uniforms.uRow.value = row;
+      it.mesh.material.uniforms.uDelay.value = b.delay;
+      it.rmesh.material.uniforms.uDelay.value = b.delay;
+    });
+  });
+}
+
+function applyStyle(){
+  const idx = { window: 0, bar: 1, contour: 2, dot: 3, rain: 4 }[FX.facade] || 0;
+  buildingData.forEach(b => {
+    b.items.forEach(it => {
+      it.mesh.material.uniforms.uStyle.value = idx;
+      it.rmesh.material.uniforms.uStyle.value = idx;
+    });
+  });
+}
+
+/* 街灯：给城市一点尺度参照 */
+function buildStreetLights(){
+  const pts = [];
+  const B = CFG.blockSize;
+  for (let i = -3; i <= 3; i++){
+    for (let j = -3; j <= 3; j++){
+      if (Math.abs(i) + Math.abs(j) === 0) continue;
+      pts.push(i * B + B * 0.5, 0.7, j * B + B * 0.5);
+      pts.push(i * B - B * 0.5, 0.7, j * B + B * 0.5);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: shared.uTime, uPulse: shared.uPulse, uOff: shared.uOff },
+    vertexShader: `
+      uniform float uTime;
+      varying float vA;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(340.0 / max(-mv.z, 1.0), 1.4, 5.0);
+        vA = 0.5 + 0.5 * sin(uTime * 1.7 + position.x * 0.3);
+      }
+    `,
+    fragmentShader: `
+      uniform float uPulse, uOff;
+      varying float vA;
+      void main(){
+        vec2 c = gl_PointCoord - 0.5;
+        float a = smoothstep(0.5, 0.0, length(c));
+        vec3 col = vec3(1.0, 0.78, 0.52) * (0.55 + 0.45 * uPulse + uOff * 0.55);
+        gl_FragColor = vec4(col * a * (0.55 + 0.35 * vA), a);
+      }
+    `
+  });
+  return new THREE.Points(geo, mat);
+}
+
+/* =========================================================
+   7. 装配场景
+   ========================================================= */
+/* 依据画面比例给出合适的初始机位 */
+function fitView(force){
+  const asp = window.innerWidth / window.innerHeight;
+  if (!force && Math.abs(asp - (fitView._last || 0)) < 0.12) return;
+  fitView._last = asp;
+  const zoom = asp < 1.0 ? 1 + (1.0 - asp) * 0.62 : 1;
+  const dir = camera.position.clone().sub(controls.target);
+  dir.setLength(330 * zoom);
+  camera.position.copy(controls.target).add(dir);
+}
+
+const sky = buildSky();
+scene.add(sky);
+const stars = buildStars();
+scene.add(stars);
+scene.add(buildMountains());
+buildCity();
+scene.add(reflectGroup);
+scene.add(cityGroup);
+scene.add(buildGround());
+scene.add(buildStreetLights());
+
+/* 低空薄雾 */
+const mistMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uTime: shared.uTime, uOff: shared.uOff },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: `
+    precision highp float;
+    uniform float uTime, uOff;
+    varying vec2 vUv;
+    void main(){
+      vec2 p = vUv - 0.5;
+      float r = length(p * vec2(1.0, 1.9));
+      float a = smoothstep(0.5, 0.06, r);
+      a *= 0.55 + 0.45 * sin(vUv.x * 8.0 + uTime * 0.35) * sin(vUv.y * 6.0 - uTime * 0.24);
+      a *= 0.018 * (1.0 + uOff * 0.9);
+      gl_FragColor = vec4(vec3(0.20, 0.42, 0.52) * a, a);
+    }
+  `
+});
+const mist = new THREE.Mesh(new THREE.PlaneGeometry(720, 520), mistMat);
+mist.rotation.x = -Math.PI / 2;
+mist.position.set(0, 11, 0);
+scene.add(mist);
+
+/* =========================================================
+   8. 后期
+   ========================================================= */
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+composer.setSize(window.innerWidth, window.innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth * 0.5, window.innerHeight * 0.5), 0.56, 0.58, 0.80);
+composer.addPass(bloom);
+
+const grade = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null }, uTime: { value: 0 },
+    uAberr: { value: 0 }, uGrain: { value: 1 }, uVignette: { value: 1 },
+    uFlash: { value: 0 }, uScan: { value: 0 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    uniform float uTime, uAberr, uGrain, uVignette, uFlash, uScan;
+    varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec2 p = vUv - 0.5;
+      vec4 c;
+      if (uAberr > 0.0005){
+        vec2 off = p * uAberr * 0.010;
+        c.r = texture2D(tDiffuse, vUv + off).r;
+        c.g = texture2D(tDiffuse, vUv).g;
+        c.b = texture2D(tDiffuse, vUv - off).b;
+        c.a = 1.0;
+      } else {
+        c = texture2D(tDiffuse, vUv);
+      }
+      float v = smoothstep(0.92, 0.22, length(p));
+      c.rgb *= mix(1.0, mix(0.58, 1.0, v), uVignette);
+      c.rgb = mix(c.rgb, c.rgb * vec3(0.95, 1.0, 1.07), 0.55);
+      if (uGrain > 0.001){
+        float g = hash(vUv * 640.0 + fract(uTime) * 37.0);
+        c.rgb += (g - 0.5) * 0.016 * uGrain;
+      }
+      if (uScan > 0.001){
+        c.rgb *= 1.0 - uScan * 0.12 * (0.5 + 0.5 * sin(vUv.y * 1400.0));
+      }
+      c.rgb *= 1.0 + uFlash;
+      gl_FragColor = c;
+    }
+  `
+});
+const afterimage = new AfterimagePass(0.62);
+afterimage.enabled = false;
+composer.addPass(afterimage);
+composer.addPass(grade);
+composer.addPass(new OutputPass());
+
+/* =========================================================
+   8.5 效果控件：状态 / 面板 / 预设
+   ========================================================= */
+const FX_DEFAULTS = {
+  pll: true, grid: '16', lead: 1, latency: 0,
+  sensK: 1.0, sensS: 1.0, sensH: 1.0,
+  accent: true, duck: true, duckAmt: 8,
+  facade: 'window', bandOn: true,
+  breath: true, tops: true, ghost: false, mirrorFx: true,
+  group: 'lr', prop: 40, offbeatEnv: false, poly: false, cityEvent: true,
+  push: true, shake: false, orbit: true,
+  bloomPulse: true, chroma: false, trail: false, grain: true, vignette: true,
+  fogBreath: true, ripple: false, stars: true,
+  safe: true, perf: 'mid'
+};
+
+const FX_PRESETS = {
+  calm:  { pll:true, grid:'8',  lead:1, duck:true, duckAmt:6,  prop:70, cityEvent:false, breath:true, tops:true, push:false, orbit:true, bloomPulse:false, chroma:false, trail:false, poly:false, facade:'window', group:'lr', ripple:false },
+  groove:{ pll:true, grid:'16', lead:1, duck:true, duckAmt:8,  prop:40, cityEvent:true,  breath:true, tops:true, push:true,  orbit:true, bloomPulse:true,  chroma:false, trail:false, poly:false, facade:'window', group:'lr', ripple:false, accent:true, bandOn:true, mirrorFx:true },
+  burst: { pll:true, grid:'16', lead:2, duck:true, duckAmt:13, prop:80, cityEvent:true,  breath:true, tops:true, push:true,  orbit:true, bloomPulse:true,  chroma:true,  trail:true,  poly:true,  facade:'window', group:'spiral', ripple:true, shake:true },
+  minimal:{ pll:true, grid:'8', lead:1, duck:false, prop:0, cityEvent:false, breath:false, tops:false, push:false, orbit:true, bloomPulse:false, chroma:false, trail:false, poly:false, facade:'contour', group:'ring', ripple:false, bandOn:false, mirrorFx:false, grain:true, vignette:true }
+};
+
+const FX_SCHEMA = [
+  { id:'beat', name:'节奏 · 检测', open:true, items:[
+    { k:'pll', t:'锁相节拍', d:'估 BPM 与相位，提前触发', type:'toggle' },
+    { k:'grid', t:'量化网格', d:'把触发吸附到拍点', type:'select', opts:[['off','关'],['8','8 分'],['16','16 分']] },
+    { k:'lead', t:'预测提前', d:'提前几帧启动，抵消检测延迟', type:'range', min:0, max:3, step:1, unit:'帧' },
+    { k:'latency', t:'延迟补偿', d:'画面相对声音前后微调', type:'range', min:-80, max:80, step:10, unit:'ms' },
+    { k:'accent', t:'重音权重', d:'强拍大、弱拍小，才有轻重', type:'toggle' },
+    { k:'duck', t:'侧链呼吸', d:'Kick 时全城下沉再回弹', type:'toggle' },
+    { k:'duckAmt', t:'下沉幅度', type:'range', min:0, max:16, step:1, unit:'%' }
+  ]},
+  { id:'detect', name:'节奏 · 灵敏度', items:[
+    { k:'sensK', t:'KICK 灵敏度', type:'range', min:0.4, max:2.2, step:0.1 },
+    { k:'sensS', t:'SNARE 灵敏度', type:'range', min:0.4, max:2.2, step:0.1 },
+    { k:'sensH', t:'HAT 灵敏度', type:'range', min:0.4, max:2.2, step:0.1 }
+  ]},
+  { id:'facade', name:'立面 · 画什么', items:[
+    { k:'facade', t:'立面样式', type:'select', opts:[['window','窗格'],['bar','竖柱'],['contour','等高线'],['dot','点阵'],['rain','频谱雨']] },
+    { k:'bandOn', t:'节拍光带', d:'沿立面上行的光带', type:'toggle' },
+    { k:'breath', t:'整栋呼吸', d:'随低频轻微起伏', type:'toggle' },
+    { k:'tops', t:'顶部余震', d:'塔顶延迟回弹（跟随动作）', type:'toggle' },
+    { k:'ghost', t:'历史残影', d:'保留过去几拍的余晖', type:'toggle' },
+    { k:'mirrorFx', t:'镜面随拍', d:'湿面倒影跟着节拍亮', type:'toggle' }
+  ]},
+  { id:'space', name:'空间 · 怎么排', open:true, items:[
+    { k:'group', t:'分组模式', type:'select', opts:[['lr','左中右'],['ring','同心'],['spiral','螺旋'],['random','随机']] },
+    { k:'prop', t:'传播延迟', d:'沿城市铺开的波', type:'range', min:0, max:120, step:5, unit:'ms' },
+    { k:'offbeatEnv', t:'反拍环境', d:'地面与星点只在反拍亮', type:'toggle' },
+    { k:'poly', t:'复节奏', d:'楼体慢呼吸、细节快闪', type:'toggle' },
+    { k:'cityEvent', t:'全城事件', d:'每 8 / 16 拍爆发一次', type:'toggle' }
+  ]},
+  { id:'camera', name:'相机', items:[
+    { k:'push', t:'节拍微推', d:'随低频做极小的推镜', type:'toggle' },
+    { k:'shake', t:'强拍微抖', d:'强拍瞬间 1–3px 抖动', type:'toggle' },
+    { k:'orbit', t:'段落运镜', d:'空闲时缓慢环绕', type:'toggle' }
+  ]},
+  { id:'post', name:'后期 · 质感', items:[
+    { k:'bloomPulse', t:'Bloom 脉冲', d:'泛光随节拍呼吸', type:'toggle' },
+    { k:'chroma', t:'色差', d:'强拍 RGB 分离', type:'toggle' },
+    { k:'trail', t:'拖影', d:'强拍留残影', type:'toggle' },
+    { k:'grain', t:'胶片颗粒', type:'toggle' },
+    { k:'vignette', t:'暗角', type:'toggle' }
+  ]},
+  { id:'env', name:'环境', items:[
+    { k:'fogBreath', t:'雾呼吸', d:'四小节一个周期', type:'toggle' },
+    { k:'ripple', t:'地面波纹', d:'Kick 触发同心波纹', type:'toggle' },
+    { k:'stars', t:'星空', type:'toggle' }
+  ]},
+  { id:'sys', name:'预设 · 安全 · 性能', items:[
+    { k:'safe', t:'安全模式', d:'亮度闪烁限制在 3Hz 以下', type:'toggle' },
+    { k:'perf', t:'性能档', type:'select', opts:[['low','流畅'],['mid','均衡'],['high','精细']] }
+  ]}
+];
+
+function loadFX(){
+  try {
+    const raw = localStorage.getItem('freqcity.fx.v1');
+    if (raw) return Object.assign({}, FX_DEFAULTS, JSON.parse(raw));
+  } catch (e){}
+  return Object.assign({}, FX_DEFAULTS);
+}
+
+const FX = loadFX();
+let fxPresetName = 'groove';
+
+function saveFX(){
+  try { localStorage.setItem('freqcity.fx.v1', JSON.stringify(FX)); } catch (e){}
+}
+
+/* 性能档：像素比 / bloom 分辨率 */
+const PERF = {
+  low:  { pr: 1.0, bloom: 0.30 },
+  mid:  { pr: 1.35, bloom: 0.42 },
+  high: { pr: 1.75, bloom: 0.50 }
+};
+
+function applyPerf(){
+  const p = PERF[FX.perf] || PERF.mid;
+  const pr = Math.min(window.devicePixelRatio || 1, p.pr);
+  renderer.setPixelRatio(pr);
+  composer.setPixelRatio(pr);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloom.setSize(Math.round(window.innerWidth * p.bloom), Math.round(window.innerHeight * p.bloom));
+}
+
+function applyFX(){
+  if (typeof stars !== 'undefined' && stars) stars.visible = FX.stars;
+  if (typeof afterimage !== 'undefined' && afterimage) afterimage.enabled = !!FX.trail;
+  applyPerf();
+  if (typeof onGroupChange === 'function') onGroupChange();
+  if (typeof applyStyle === 'function') applyStyle();
+}
+
+/* ---- 面板 ---- */
+function buildPanel(){
+  const body = document.getElementById('fxBody');
+  const presets = document.getElementById('fxPresets');
+  body.innerHTML = '';
+  presets.innerHTML = '';
+  const oldTabs = document.getElementById('fxTabs');
+  if (oldTabs) oldTabs.innerHTML = '';
+
+  [['calm','沉稳'],['groove','律动'],['burst','爆裂'],['minimal','极简']].forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.dataset.preset = id;
+    if (id === fxPresetName) b.classList.add('on');
+    b.addEventListener('click', () => applyPreset(id));
+    presets.appendChild(b);
+  });
+
+  const tabs = document.getElementById('fxTabs');
+  if (tabs) tabs.innerHTML = '';
+
+  FX_SCHEMA.forEach((g, gi) => {
+    const sec = document.createElement('section');
+    sec.className = 'fxg' + (g.open ? ' open' : '');
+    sec.dataset.idx = gi;
+    const h = document.createElement('div');
+    h.className = 'fxg__h';
+    h.innerHTML = '<b>' + g.name + '</b><i>▶</i>';
+    h.addEventListener('click', () => sec.classList.toggle('open'));
+    sec.appendChild(h);
+
+    const c = document.createElement('div');
+    c.className = 'fxg__c';
+    g.items.forEach(it => c.appendChild(buildRow(it)));
+    sec.appendChild(c);
+    body.appendChild(sec);
+
+    if (tabs){
+      const chip = document.createElement('b');
+      const parts = g.name.split('·').map(x => x.trim());
+      const used = [...tabs.children].map(x => x.textContent);
+      chip.textContent = used.includes(parts[0]) ? parts[parts.length - 1] : parts[0];
+      chip.dataset.idx = gi;
+      chip.addEventListener('click', () => {
+        sec.classList.add('open');
+        sec.scrollIntoView({ block:'start' });
+        [...tabs.children].forEach(x => x.classList.toggle('on', x === chip));
+      });
+      tabs.appendChild(chip);
+    }
+  });
+}
+
+function syncPanel(){
+  document.querySelectorAll('#fxBody .fxr').forEach(r => { if (r.__sync) r.__sync(); });
+  const presets = document.getElementById('fxPresets');
+  if (presets) [...presets.children].forEach(b => b.classList.toggle('on', b.dataset.preset === fxPresetName));
+}
+
+function buildRow(it){
+  const row = document.createElement('div');
+  row.className = 'fxr';
+  const label = document.createElement('div');
+  label.className = 'fxr__t';
+  label.innerHTML = it.t + (it.d ? '<span class="fxr__d">' + it.d + '</span>' : '');
+  row.appendChild(label);
+
+  if (it.type === 'toggle'){
+    const sw = document.createElement('div');
+    sw.className = 'sw' + (FX[it.k] ? ' on' : '');
+    sw.addEventListener('click', () => {
+      FX[it.k] = !FX[it.k];
+      sw.classList.toggle('on', !!FX[it.k]);
+      afterChange(it.k);
+    });
+    row.appendChild(sw);
+    row.__sync = () => sw.classList.toggle('on', !!FX[it.k]);
+  } else if (it.type === 'range'){
+    const val = document.createElement('span');
+    val.className = 'fxr__v';
+    const fmtV = v => (it.unit === '帧' || it.unit === 'ms' || it.unit === '%' ? v + (it.unit || '') : v);
+    val.textContent = fmtV(FX[it.k]);
+    const inp = document.createElement('input');
+    inp.type = 'range'; inp.min = it.min; inp.max = it.max; inp.step = it.step; inp.value = FX[it.k];
+    inp.addEventListener('input', () => {
+      FX[it.k] = parseFloat(inp.value);
+      val.textContent = fmtV(FX[it.k]);
+      afterChange(it.k);
+    });
+    row.appendChild(inp);
+    row.appendChild(val);
+    row.__sync = () => { inp.value = FX[it.k]; val.textContent = fmtV(FX[it.k]); };
+  } else if (it.type === 'select'){
+    const sel = document.createElement('select');
+    it.opts.forEach(([v, label2]) => {
+      const o = document.createElement('option');
+      o.value = v; o.textContent = label2;
+      sel.appendChild(o);
+    });
+    sel.value = FX[it.k];
+    sel.addEventListener('change', () => {
+      FX[it.k] = sel.value;
+      afterChange(it.k);
+    });
+    row.appendChild(sel);
+    row.__sync = () => { sel.value = FX[it.k]; };
+  }
+  row.dataset.key = it.k;
+  return row;
+}
+
+function afterChange(k){
+  saveFX();
+  applyFX();
+  fxPresetName = '';
+  document.querySelectorAll('.fx__presets button').forEach(b => b.classList.remove('on'));
+}
+
+function applyPreset(id){
+  const p = FX_PRESETS[id];
+  if (!p) return;
+  Object.assign(FX, FX_DEFAULTS, p);
+  fxPresetName = id;
+  saveFX();
+  syncPanel();
+  applyFX();
+  showToast('已应用预设：' + ({calm:'沉稳',groove:'律动',burst:'爆裂',minimal:'极简'}[id] || id));
+}
+
+/* 面板开关 */
+function togglePanel(open){
+  const panel = document.getElementById('fxPanel'), mask = document.getElementById('fxMask');
+  const on = open === undefined ? !panel.classList.contains('on') : open;
+  panel.classList.toggle('on', on);
+  mask.classList.toggle('on', on);
+  if (on){
+    const tabs = document.getElementById('fxTabs');
+    if (tabs && tabs.children.length && !tabs.querySelector('.on')) tabs.children[0].classList.add('on');
+  }
+}
+document.getElementById('fxBtn').addEventListener('click', e => { e.stopPropagation(); togglePanel(); });
+document.getElementById('fxClose').addEventListener('click', () => togglePanel(false));
+document.getElementById('fxMask').addEventListener('click', () => togglePanel(false));
+document.getElementById('fxReset').addEventListener('click', () => {
+  Object.assign(FX, FX_DEFAULTS);
+  fxPresetName = 'groove';
+  saveFX(); syncPanel(); applyFX();
+  showToast('已恢复默认');
+});
+
+buildPanel();
+
+/* 地面波纹：Kick 触发的同心圆 */
+const ripples = [];
+(function buildRipples(){
+  const geo = new THREE.RingGeometry(0.86, 1.0, 72, 1);
+  for (let i = 0; i < 5; i++){
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x3fe7d4, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.y = 0.6;
+    m.visible = false;
+    scene.add(m);
+    ripples.push({ mesh: m, mat, age: 99 });
+  }
+})();
+let rippleIdx = 0;
+function spawnRipple(){
+  const r = ripples[rippleIdx = (rippleIdx + 1) % ripples.length];
+  r.age = 0;
+  r.mesh.visible = true;
+  r.mesh.position.x = (Math.random() - 0.5) * 60;
+  r.mesh.position.z = (Math.random() - 0.5) * 60;
+}
+function updateRipples(dt){
+  for (const r of ripples){
+    if (r.age > 2.2) continue;
+    r.age += dt;
+    const k = Math.min(1, r.age / 1.8);
+    const rad = 6 + k * 300;
+    r.mesh.scale.setScalar(rad);
+    r.mat.opacity = (1 - k) * 0.5;
+    if (k >= 1){ r.mesh.visible = false; r.age = 99; }
+  }
+}
+
+/* =========================================================
+   9. 交互 / UI
+   ========================================================= */
+const el = {
+  play: document.getElementById('playBtn'),
+  name: document.getElementById('trackName'),
+  sub: document.getElementById('trackSub'),
+  fill: document.getElementById('trackFill'),
+  dot: document.getElementById('trackDot'),
+  line: document.getElementById('trackline'),
+  cur: document.getElementById('tCur'),
+  dur: document.getElementById('tDur'),
+  file: document.getElementById('fileInput'),
+  drop: document.getElementById('drop'),
+  boot: document.getElementById('boot'),
+  mute: document.getElementById('muteBtn'),
+  vol: document.getElementById('volRange'),
+  mLow: document.getElementById('mLow'), mMid: document.getElementById('mMid'), mHigh: document.getElementById('mHigh'),
+  vLow: document.getElementById('vLow'), vMid: document.getElementById('vMid'), vHigh: document.getElementById('vHigh'),
+  bDots: [document.getElementById('bDot0'), document.getElementById('bDot1'), document.getElementById('bDot2')],
+  bpm: document.getElementById('bpmVal'),
+  recBtn: document.getElementById('recBtn'),
+  recPop: document.getElementById('recPop'),
+  recBar: document.getElementById('recBar'),
+  recTime: document.getElementById('recTime'),
+  recStop: document.getElementById('recStop'),
+  recRes: document.getElementById('recRes'),
+  recInfo: document.getElementById('recInfo'),
+  recLink: document.getElementById('recLink'),
+  recClose: document.getElementById('recClose')
+};
+
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1"/><rect x="13.4" y="5" width="3.6" height="14" rx="1"/></svg>';
+const ICON_VOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>';
+const ICON_MUTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>';
+
+const audio = new Audio();
+audio.loop = true;
+audio.setAttribute('playsinline', '');
+audio.setAttribute('webkit-playsinline', '');
+audio.preload = 'auto';
+
+let currentFile = null;
+let demoStartAt = 0;
+
+function fmt(sec){
+  if (!isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function syncPlayIcon(){
+  el.play.innerHTML = AudioEngine.playing ? ICON_PAUSE : ICON_PLAY;
+}
+
+function setTrackInfo(){
+  if (AudioEngine.mode === 'file' && currentFile){
+    el.name.textContent = currentFile.name.replace(/\.[^.]+$/, '');
+    el.sub.textContent = 'LOCAL AUDIO · 实时频谱分析';
+  } else if (AudioEngine.mode === 'demo'){
+    el.name.textContent = '演示音轨 · 合成节拍';
+    el.sub.textContent = 'DEMO SEQUENCE · 96 BPM · 可拖入自己的 BGM';
+  } else {
+    el.name.textContent = '尚未载入音频';
+    el.sub.textContent = '点击播放示例节拍，或拖入 BGM 文件';
+  }
+}
+
+function startDemo(){
+  AudioEngine.mode = 'demo';
+  AudioEngine.init();
+  AudioEngine.resume();
+  BeatClock.setTempo(96, AudioEngine.ctx ? AudioEngine.ctx.currentTime : 0);
+  Demo.start();
+  AudioEngine.playing = true;
+  demoStartAt = performance.now();
+  setTrackInfo();
+  syncPlayIcon();
+}
+
+function stopDemo(){
+  Demo.stop();
+  if (AudioEngine.mode === 'demo'){
+    AudioEngine.mode = 'idle';
+    AudioEngine.playing = false;
+    setTrackInfo();
+    syncPlayIcon();
+  }
+}
+
+function togglePlay(){
+  if (AudioEngine.mode === 'file'){
+    if (audio.paused){
+      if (audio.ended || (isFinite(audio.duration) && audio.currentTime >= audio.duration - 0.05)) audio.currentTime = 0;
+      AudioEngine.init();
+      AudioEngine.resume();
+      audio.play().catch(()=>{});
+      AudioEngine.playing = true;
+    } else {
+      audio.pause();
+      AudioEngine.playing = false;
+    }
+    syncPlayIcon();
+  } else if (AudioEngine.mode === 'demo' && Demo.running){
+    AudioEngine.playing = !AudioEngine.playing;
+    if (AudioEngine.playing){
+      Demo.start();
+    } else {
+      Demo.stop();
+    }
+    syncPlayIcon();
+  } else {
+    startDemo();
+  }
+}
+
+el.play.addEventListener('click', () => { AudioEngine.init(); togglePlay(); });
+
+el.mute.addEventListener('click', () => {
+  AudioEngine.setMuted(!AudioEngine.muted);
+  el.mute.innerHTML = AudioEngine.muted ? ICON_MUTE : ICON_VOL;
+  el.mute.style.color = AudioEngine.muted ? 'rgba(255,180,90,.9)' : '';
+});
+
+el.vol.addEventListener('input', e => {
+  AudioEngine.setVolume(parseFloat(e.target.value));
+  if (AudioEngine.muted && AudioEngine.volume > 0){
+    AudioEngine.setMuted(false);
+    el.mute.innerHTML = ICON_VOL;
+  }
+});
+
+function loadFile(file){
+  if (!file) return;
+  currentFile = file;
+  Demo.stop();
+  BeatClock.reset();
+  AudioEngine.mode = 'file';
+  AudioEngine.init();
+  AudioEngine.resume();
+  AudioEngine.attachElement(audio);
+
+  if (audio.src) URL.revokeObjectURL(audio.src);
+  audio.src = URL.createObjectURL(file);
+  audio.load();
+  audio.play().then(() => {
+    AudioEngine.playing = true;
+    syncPlayIcon();
+  }).catch(() => {
+    AudioEngine.playing = false;
+    syncPlayIcon();
+  });
+  setTrackInfo();
+  el.dur.textContent = '--:--';
+}
+
+el.file.addEventListener('change', e => {
+  loadFile(e.target.files && e.target.files[0]);
+  e.target.value = '';
+});
+
+audio.addEventListener('loadedmetadata', () => { el.dur.textContent = fmt(audio.duration); });
+audio.addEventListener('play', () => { AudioEngine.playing = true; syncPlayIcon(); });
+audio.addEventListener('pause', () => { if (AudioEngine.mode === 'file'){ AudioEngine.playing = false; syncPlayIcon(); } });
+audio.addEventListener('ended', () => { AudioEngine.playing = false; syncPlayIcon(); });
+
+/* 拖放 */
+let dragDepth = 0;
+window.addEventListener('dragenter', e => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') > -1){
+    dragDepth++;
+    el.drop.classList.add('on');
+  }
+});
+window.addEventListener('dragover', e => { e.preventDefault(); });
+window.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) el.drop.classList.remove('on');
+});
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0;
+  el.drop.classList.remove('on');
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f && /audio|\.mp3|\.wav|\.flac|\.m4a|\.ogg|\.aac$/i.test(f.type + f.name)) loadFile(f);
+});
+
+/* 进度条 */
+let scrub = false;
+el.line.addEventListener('pointerdown', e => {
+  if (AudioEngine.mode !== 'file' || !isFinite(audio.duration)) return;
+  scrub = true;
+  seekTo(e);
+});
+window.addEventListener('pointermove', e => { if (scrub) seekTo(e); });
+window.addEventListener('pointerup', () => { scrub = false; });
+
+function seekTo(e){
+  const r = el.line.getBoundingClientRect();
+  const p = clamp((e.clientX - r.left) / r.width, 0, 1);
+  audio.currentTime = p * audio.duration;
+}
+
+/* 键盘 */
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !e.target.matches('input, textarea')){
+    e.preventDefault();
+    AudioEngine.init();
+    togglePlay();
+  }
+  if (e.code === 'ArrowRight' && AudioEngine.mode === 'file'){
+    audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 5);
+  }
+  if (e.code === 'ArrowLeft' && AudioEngine.mode === 'file'){
+    audio.currentTime = Math.max(0, audio.currentTime - 5);
+  }
+});
+
+/* =========================================================
+   9.5 视频导出（Canvas + WebAudio 录制）
+   ========================================================= */
+let toastTimer = null;
+function showToast(msg){
+  let t = document.getElementById('toast');
+  if (!t){
+    t = document.createElement('div');
+    t.id = 'toast'; t.className = 'toast';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 2400);
+}
+
+function stamp(){
+  const d = new Date();
+  const p2 = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+}
+
+/* MediaRecorder 产出的 WebM 缺少 Duration，写入后播放器才能显示时长、拖动进度 */
+async function fixWebmDuration(blob, durationMs){
+  if (!blob || blob.type.indexOf('webm') < 0) return blob;
+  try {
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const view = new DataView(buf.buffer);
+
+    const readId = p => {
+      const b = buf[p];
+      let len = 1, mask = 0x80;
+      while (len <= 4 && !(b & mask)){ mask >>= 1; len++; }
+      if (len > 4) return null;
+      let v = 0;
+      for (let i = 0; i < len; i++) v = v * 256 + buf[p + i];
+      return { v, len };
+    };
+    const readSize = p => {
+      const b = buf[p];
+      let len = 1, mask = 0x80;
+      while (len <= 8 && !(b & mask)){ mask >>= 1; len++; }
+      if (len > 8) return null;
+      let val = b & (mask - 1);
+      let unknown = val === (mask - 1);
+      for (let i = 1; i < len; i++){
+        val = val * 256 + buf[p + i];
+        if (buf[p + i] !== 0xff) unknown = false;
+      }
+      return { v: val, len, unknown };
+    };
+
+    let p = 0, segStart = -1, segKnown = false;
+    while (p < buf.length){
+      const id = readId(p); if (!id) return blob;
+      const sz = readSize(p + id.len); if (!sz) return blob;
+      if (id.v === 0x18538067){
+        segStart = p + id.len + sz.len;
+        segKnown = !sz.unknown;
+        break;
+      }
+      p += id.len + sz.len + sz.v;
+    }
+    if (segStart < 0 || segKnown) return blob;   // 已知 Segment 长度的文件不走这条修补
+
+    let q = segStart, infoSizePos = -1, infoSize = null;
+    while (q < buf.length){
+      const id = readId(q); if (!id) return blob;
+      const sz = readSize(q + id.len); if (!sz) return blob;
+      if (id.v === 0x1549A966){ infoSizePos = q + id.len; infoSize = sz; break; }
+      if (sz.unknown) return blob;
+      q += id.len + sz.len + sz.v;
+    }
+    if (infoSizePos < 0) return blob;
+
+    const dataStart = infoSizePos + infoSize.len;
+    const dataEnd = dataStart + infoSize.v;
+
+    let dq = dataStart;
+    while (dq < dataEnd){
+      const id = readId(dq); if (!id) break;
+      const sz = readSize(dq + id.len); if (!sz) break;
+      if (id.v === 0x4489){
+        if (sz.v === 8) view.setFloat64(dq + id.len + sz.len, durationMs, false);
+        else if (sz.v === 4) view.setFloat32(dq + id.len + sz.len, durationMs, false);
+        return new Blob([buf], { type: blob.type });
+      }
+      dq += id.len + sz.len + sz.v;
+    }
+
+    const dur = new Uint8Array(11);
+    dur[0] = 0x44; dur[1] = 0x89; dur[2] = 0x88;
+    new DataView(dur.buffer).setFloat64(3, durationMs, false);
+
+    const sizeBytes = new Uint8Array(8);
+    sizeBytes[0] = 0x01;
+    let rest = infoSize.v + dur.length;
+    for (let i = 7; i >= 1; i--){ sizeBytes[i] = rest & 0xff; rest = Math.floor(rest / 256); }
+
+    const out = new Uint8Array(buf.length - infoSize.len + 8 + dur.length);
+    let o = 0;
+    out.set(buf.subarray(0, infoSizePos), o); o += infoSizePos;
+    out.set(sizeBytes, o); o += 8;
+    out.set(buf.subarray(dataStart, dataEnd), o); o += infoSize.v;
+    out.set(dur, o); o += dur.length;
+    out.set(buf.subarray(dataEnd), o);
+    return new Blob([out], { type: blob.type });
+  } catch (err){
+    return blob;
+  }
+}
+
+const Rec = {
+  rec: null, chunks: [], stream: null, dest: null, tapped: false,
+  stopTimer: null, tickTimer: null, t0: 0, url: null, mime: '', ext: 'webm',
+
+  supported(){
+    return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
+  },
+
+  pickMime(){
+    const list = [
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4'
+    ];
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+    for (const m of list) if (MediaRecorder.isTypeSupported(m)) return m;
+    return '';
+  },
+
+  begin(seconds){
+    if (!this.supported()){ showToast('当前浏览器不支持录制，请用 Chrome / Edge 打开'); return; }
+    if (this.rec) return;
+
+    AudioEngine.init();
+    AudioEngine.resume();
+    if (AudioEngine.mode === 'idle') startDemo();
+    else if (AudioEngine.mode === 'file' && audio.paused) audio.play().catch(() => {});
+
+    try {
+      this.stream = canvas.captureStream(60);
+    } catch (err){
+      showToast('无法捕获画布');
+      return;
+    }
+
+    const ctx = AudioEngine.ctx;
+    if (ctx && AudioEngine.analyser){
+      if (!this.dest) this.dest = ctx.createMediaStreamDestination();
+      if (!this.tapped){
+        AudioEngine.analyser.connect(this.dest);
+        this.tapped = true;
+      }
+      this.dest.stream.getAudioTracks().forEach(tr => this.stream.addTrack(tr));
+    }
+
+    this.mime = this.pickMime();
+    this.ext = this.mime.indexOf('mp4') > -1 ? 'mp4' : 'webm';
+    const opts = { videoBitsPerSecond: 7000000, audioBitsPerSecond: 192000 };
+    if (this.mime) opts.mimeType = this.mime;
+
+    try {
+      this.rec = new MediaRecorder(this.stream, opts);
+    } catch (err){
+      try { this.rec = new MediaRecorder(this.stream); }
+      catch (err2){ showToast('录制初始化失败'); return; }
+    }
+
+    this.chunks = [];
+    this.rec.ondataavailable = ev => { if (ev.data && ev.data.size) this.chunks.push(ev.data); };
+    this.rec.onstop = () => this.finish();
+    this.rec.start(1000);
+
+    this.t0 = performance.now();
+    el.recPop.classList.remove('on');
+    el.recBar.classList.add('on');
+    document.body.classList.add('recording');
+    el.recTime.textContent = '00:00';
+    this.tickTimer = setInterval(() => {
+      el.recTime.textContent = fmt((performance.now() - this.t0) / 1000);
+    }, 200);
+    this.stopTimer = setTimeout(() => this.stop(), seconds > 0 ? seconds * 1000 : 300000);
+  },
+
+  stop(){
+    clearTimeout(this.stopTimer);
+    this.stopTimer = null;
+    if (!this.rec) return;
+    if (this.rec.state !== 'inactive') this.rec.stop();
+  },
+
+  async finish(){
+    clearInterval(this.tickTimer);
+    el.recBar.classList.remove('on');
+    document.body.classList.remove('recording');
+
+    const elapsed = Math.max(0.1, (performance.now() - this.t0) / 1000);
+    const type = this.mime || 'video/webm';
+    let blob = new Blob(this.chunks, { type });
+    blob = await fixWebmDuration(blob, elapsed * 1000);
+    this.chunks = [];
+    this.rec = null;
+
+    if (this.tapped && this.dest && AudioEngine.analyser){
+      try { AudioEngine.analyser.disconnect(this.dest); } catch (err){}
+      this.tapped = false;
+    }
+    if (this.stream){
+      this.stream.getTracks().forEach(t => t.stop());
+      this.stream = null;
+    }
+
+    if (!blob.size){ showToast('录制失败，请重试'); return; }
+
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = URL.createObjectURL(blob);
+    el.recLink.href = this.url;
+    el.recLink.download = 'frequency-city-' + stamp() + '.' + this.ext;
+    el.recInfo.textContent = '视频已生成 · ' + (blob.size / 1048576).toFixed(1) + ' MB';
+    el.recRes.classList.add('on');
+  }
+};
+
+function placeRecPop(){
+  if (window.innerWidth <= 760){
+    el.recPop.style.left = el.recPop.style.right = el.recPop.style.bottom = '';
+    return;
+  }
+  const r = el.recBtn.getBoundingClientRect();
+  const w = el.recPop.offsetWidth || 216;
+  const left = Math.min(window.innerWidth - w - 12, Math.max(12, r.right - w));
+  el.recPop.style.left = left + 'px';
+  el.recPop.style.right = 'auto';
+  el.recPop.style.bottom = (window.innerHeight - r.top + 10) + 'px';
+}
+
+el.recBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  if (Rec.rec) return;
+  el.recRes.classList.remove('on');
+  if (!el.recPop.classList.contains('on')) placeRecPop();
+  el.recPop.classList.toggle('on');
+});
+el.recPop.querySelectorAll('.recpop__opt').forEach(btn => {
+  btn.addEventListener('click', () => Rec.begin(parseInt(btn.dataset.sec, 10)));
+});
+el.recStop.addEventListener('click', () => Rec.stop());
+el.recClose.addEventListener('click', () => el.recRes.classList.remove('on'));
+document.addEventListener('click', e => {
+  if (!el.recPop.classList.contains('on')) return;
+  if (el.recPop.contains(e.target) || el.recBtn.contains(e.target)) return;
+  el.recPop.classList.remove('on');
+});
+
+/* =========================================================
+   10. 循环
+   ========================================================= */
+const clock = new THREE.Clock();
+let t = 0;
+let prevCityEnv = 0, prevAccEnv = 0, prevKickEnv = 0;
+let flashEnv = 0, lastFlashAt = -9;
+let fpsAcc = 0, fpsCount = 0;
+
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  t += dt;
+
+  shared.uTime.value = t;
+  grade.uniforms.uTime.value = t;
+
+  AudioEngine.update(t, dt);
+  spectrumTex.needsUpdate = true;
+  shared.uHead.value = Hist.head;
+
+  for (let i = 0; i < AudioEngine.tracks.length; i++){
+    const tr = AudioEngine.tracks[i];
+    trackUniforms[tr.id].env.value = tr.env;
+    trackUniforms[tr.id].amp.value = tr.amp;
+  }
+
+  const pulse = AudioEngine.pulse;
+  const tr0 = AudioEngine.tracks[0], tr1 = AudioEngine.tracks[1], tr2 = AudioEngine.tracks[2];
+  const accentEnv = BeatClock.accentEnv;
+  const cityEnv = BeatClock.cityEnv;
+
+  let accentOut = accentEnv;
+  if (FX.poly) accentOut *= 0.70 + 0.30 * Math.sin(t * 0.62);
+
+  shared.uPulse.value = pulse;
+  shared.uAccent.value = accentOut;
+  shared.uCity.value = cityEnv;
+  shared.uOff.value = FX.offbeatEnv ? BeatClock.offEnv : 0;
+  shared.uSlow.value = 0.5 + 0.5 * Math.sin(t * 0.31);
+
+  // 侧链：Kick 时整体下沉
+  const duck = FX.duck ? 1 - (FX.duckAmt / 100) * accentEnv : 1;
+  shared.uDuck.value = duck;
+  shared.uMirrorWave.value = FX.mirrorFx ? accentEnv : 0;
+  shared.uFogDensity.value = CFG.fogDensity * (FX.fogBreath ? 1 + Math.sin(t * 0.33) * 0.16 + pulse * 0.05 : 1);
+
+  const topShake = (FX.tops ? accentEnv : 0) * 0.022;
+
+  // 频谱漂移 + 逐栋余晖 + 顶部余震
+  for (let i = 0; i < buildingData.length; i++){
+    const b = buildingData[i];
+    const envB = b.row === 0 ? tr0.env : (b.row === 1 ? tr1.env : (b.row === 2 ? tr2.env : Math.max(accentEnv, cityEnv)));
+    b.ghost = Math.max(b.ghost * Math.exp(-dt / 0.50), FX.ghost ? envB : 0);
+    const ghostOut = FX.ghost ? b.ghost * 0.85 : 0;
+    const v = b.baseOffset + Math.sin(t * 0.22 + b.phase) * 0.012;
+    for (let k = 0; k < b.items.length; k++){
+      const mA = b.items[k].mesh.material.uniforms;
+      const mB = b.items[k].rmesh.material.uniforms;
+      mA.uOffset.value = v; mB.uOffset.value = v;
+      mA.uGhost.value = ghostOut; mB.uGhost.value = ghostOut;
+      mA.uTopShake.value = topShake; mB.uTopShake.value = topShake;
+    }
+  }
+
+  // 呼吸感：整城随低频轻微起伏
+  const breathe = 1 + (FX.breath ? pulse * 0.012 + accentEnv * 0.004 : 0);
+  cityGroup.scale.y = breathe;
+  reflectGroup.scale.y = breathe;
+
+  // 相机击打
+  const beat = AudioEngine.beat;
+  const baseFov = 42;
+  const fovK = FX.push ? 1 : 0;
+  const targetFov = baseFov - (beat * 2.4 + pulse * 0.8) * fovK;
+  camera.fov += (targetFov - camera.fov) * 0.14;
+  camera.updateProjectionMatrix();
+
+  // 先撤销上一帧的临时位移，避免逐帧累积把镜头一路推进建筑
+  camera.position.sub(camOffset);
+
+  controls.autoRotate = FX.orbit && (performance.now() - lastInteraction > 6000);
+  controls.autoRotateSpeed = 0.24 + cityEnv * 0.55;
+  controls.update();
+
+  camOffset.set(0, 0, 0);
+  if (FX.push && (pulse > 0.02 || accentEnv > 0.02)){
+    const dir = camera.position.clone().sub(controls.target);
+    const d = dir.length();
+    if (d > 1){
+      const k = Math.min(0.030, pulse * 0.010 + accentEnv * 0.010);
+      camOffset.addScaledVector(dir.multiplyScalar(1 / d), -d * k);
+    }
+  }
+  if (FX.shake && accentEnv > 0.25){
+    const amp = accentEnv * 1.6;
+    camOffset.x += Math.sin(t * 61.0) * amp;
+    camOffset.y += Math.cos(t * 47.0) * amp * 0.7;
+  }
+  camera.position.add(camOffset);
+
+  // 全城闪光（安全模式限速 3Hz）
+  let trig = 0;
+  if (cityEnv > 0.75 && prevCityEnv <= 0.75) trig = 0.10;
+  else if (accentEnv > 0.85 && prevAccEnv <= 0.85) trig = 0.028;
+  if (trig && (!FX.safe || t - lastFlashAt > 0.34)){
+    flashEnv = trig;
+    lastFlashAt = t;
+  }
+  flashEnv *= Math.exp(-dt / 0.20);
+  prevCityEnv = cityEnv; prevAccEnv = accentEnv;
+
+  grade.uniforms.uAberr.value = FX.chroma ? 0.06 + accentOut * 1.1 + cityEnv * 0.8 : 0;
+  grade.uniforms.uGrain.value = FX.grain ? 1 : 0;
+  grade.uniforms.uVignette.value = FX.vignette ? 1 : 0;
+  grade.uniforms.uFlash.value = flashEnv;
+
+  bloom.strength = 0.44 + (FX.bloomPulse ? pulse * 0.34 : 0.08) + accentOut * 0.20 + cityEnv * 0.16;
+  if (afterimage.enabled) afterimage.uniforms.damp.value = 0.55 + cityEnv * 0.25;
+
+  // 地面波纹
+  if (FX.ripple && tr0.env > 0.9 && prevKickEnv < 0.9) spawnRipple();
+  prevKickEnv = tr0.env;
+  updateRipples(dt);
+
+  // 天空球始终跟随相机
+  sky.position.copy(camera.position);
+
+  composer.render(dt);
+
+  // HUD
+  const e = AudioEngine.energies;
+  if (el.mLow){
+    el.mLow.style.width = (clamp(e.low * 118, 0, 100)).toFixed(1) + '%';
+    el.mMid.style.width = (clamp(e.mid * 150, 0, 100)).toFixed(1) + '%';
+    el.mHigh.style.width = (clamp(e.high * 190, 0, 100)).toFixed(1) + '%';
+    el.vLow.textContent = String(Math.round(clamp(e.low * 118, 0, 100))).padStart(2, '0');
+    el.vMid.textContent = String(Math.round(clamp(e.mid * 150, 0, 100))).padStart(2, '0');
+    el.vHigh.textContent = String(Math.round(clamp(e.high * 190, 0, 100))).padStart(2, '0');
+
+    if (el.bpm) el.bpm.textContent = BeatClock.bpm ? Math.round(BeatClock.bpm) + ' BPM' : '-- BPM';
+
+    for (let i = 0; i < 3; i++){
+      const tr = AudioEngine.tracks[i], dot = el.bDots[i];
+      if (!tr || !dot) continue;
+      dot.style.opacity = (0.22 + Math.min(1, tr.env * 1.15) * 0.78).toFixed(2);
+      dot.style.transform = 'scale(' + (1 + tr.env * 0.85).toFixed(2) + ')';
+    }
+  }
+
+  // 进度
+  if (AudioEngine.mode === 'file'){
+    const d = audio.duration || 0;
+    const c = audio.currentTime || 0;
+    const p = d > 0 ? (c / d) * 100 : 0;
+    el.fill.style.width = p + '%';
+    el.dot.style.left = p + '%';
+    el.cur.textContent = fmt(c);
+    el.dur.textContent = fmt(d);
+  } else if (AudioEngine.mode === 'demo' && Demo.running && AudioEngine.playing){
+    const p = ((performance.now() - demoStartAt) / 1000 % 8) / 8 * 100;
+    el.fill.style.width = p + '%';
+    el.dot.style.left = p + '%';
+    el.cur.textContent = fmt((performance.now() - demoStartAt) / 1000);
+    el.dur.textContent = '∞';
+  } else {
+    el.fill.style.width = '0%';
+    el.dot.style.left = '0%';
+    el.cur.textContent = '00:00';
+    if (AudioEngine.mode !== 'file') el.dur.textContent = '--:--';
+  }
+}
+
+/* =========================================================
+   11. 启动
+   ========================================================= */
+function onResize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  if (typeof fitView === 'function') fitView(false);
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  bloom.setSize(Math.round(w * 0.5), Math.round(h * 0.5));
+}
+window.addEventListener('resize', onResize);
+
+el.play.innerHTML = ICON_PLAY;
+el.mute.innerHTML = ICON_VOL;
+
+setTrackInfo();
+onResize();
+fitView(true);
+applyFX();
+animate();
+
+// 相机入场
+const camStart = camera.position.clone().multiplyScalar(1.55);
+const camEnd = camera.position.clone();
+camera.position.copy(camStart);
+const enterAt = performance.now();
+function intro(){
+  const k = clamp((performance.now() - enterAt) / 2600, 0, 1);
+  const e = 1 - Math.pow(1 - k, 3);
+  camera.position.lerpVectors(camStart, camEnd, e);
+  if (k < 1) requestAnimationFrame(intro);
+}
+intro();
+
+setTimeout(() => {
+  el.boot.classList.add('off');
+  setTimeout(() => el.boot.remove(), 1000);
+}, 700);
+
+window.__app = { AudioEngine, Demo, Rec, scene, camera, renderer, composer, loadFile, audio, trackUniforms, FX, BeatClock, Hist, applyFX, applyStyle, onGroupChange, buildingData };
+</script>
+</body>
+</html>
