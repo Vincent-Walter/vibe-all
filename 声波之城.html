@@ -539,7 +539,7 @@
   <div class="plpop__list" id="plList"></div>
   <div class="plpop__f">
     <label class="plpop__btn primary" for="folderInput">选择 mp3 文件夹</label>
-    <button class="plpop__btn" id="plRescan" type="button">重新扫描 mp3/</button>
+    <button class="plpop__btn" id="plRescan" type="button">重新扫描曲库</button>
   </div>
 </div>
 
@@ -2340,8 +2340,8 @@ function syncPlayIcon(){
 
 function setTrackInfo(){
   if (AudioEngine.mode === 'file' && currentFile){
-    el.name.textContent = currentFile.name.replace(/\.[^.]+$/, '');
-    const bits = ['LOCAL AUDIO'];
+    el.name.textContent = songTitle(currentFile.name);
+    const bits = [Playlist.source === 'github' ? 'GITHUB' : 'LOCAL AUDIO'];
     if (Playlist.songs.length > 1 && Playlist.index >= 0) bits.push((Playlist.index + 1) + '/' + Playlist.songs.length);
     if (Lyrics.lines.length) bits.push('LRC 歌词');
     else bits.push('实时频谱分析');
@@ -2428,8 +2428,14 @@ const LRC_RE = /\.lrc$/i;
 const Playlist = {
   songs: [],      // { name, src?, file?, lrcText, lines:[{t,text}] }
   index: -1,
-  source: '',     // '' | 'auto' | 'folder'
+  source: '',     // '' | 'auto'（同级 mp3/） | 'folder'（手动选文件夹） | 'github'（GitHub 在线曲库）
+  busy: false,    // 正在扫描 / 拉取
 };
+
+/* 曲名显示：去掉扩展名与 “-音频 / 音频” 这类尾缀 */
+function songTitle(name){
+  return String(name || '').replace(/\.[^.]+$/, '').replace(/[\s\-_—]+音频$/, '');
+}
 
 function decodeTextBuffer(buf){
   try {
@@ -2580,6 +2586,14 @@ function setAudioSrc(src, name, autoplay, loop){
 
   const prev = audio.src;
   audio.loop = !!loop;
+  // 跨域音频（GitHub / jsDelivr 在线曲库）必须带上 crossOrigin='anonymous'：
+  // 否则 MediaElementSource 被静音，频谱和导出视频都会没有声音
+  try {
+    const abs = new URL(src, location.href);
+    const same = abs.origin === location.origin || location.origin === 'null' && abs.protocol === 'file:';
+    if (/^https?:$/.test(abs.protocol) && !same) audio.crossOrigin = 'anonymous';
+    else audio.removeAttribute('crossorigin');
+  } catch (e){ audio.removeAttribute('crossorigin'); }
   audio.src = src;
   audio.load();
   if (prev && prev.indexOf('blob:') === 0 && prev !== src) URL.revokeObjectURL(prev);
@@ -2659,14 +2673,18 @@ function renderPlaylist(){
   if (!list) return;
   list.innerHTML = '';
   if (!Playlist.songs.length){
-    const local = location.protocol === 'file:';
     const d = document.createElement('div');
     d.className = 'plpop__empty';
-    d.textContent = local
-      ? '还没有曲目。点击下方「选择 mp3 文件夹」，选中存放歌曲和同名 .lrc 的 mp3 文件夹即可载入（浏览器安全限制：本地双击打开时无法自动读取目录）。'
-      : '还没有曲目。把「mp3」文件夹（歌曲 + 同名 .lrc）放在本页同级目录后，点「重新扫描」即可自动载入；也可以直接选择 mp3 文件夹。';
+    if (Playlist.busy){
+      d.textContent = '正在从 GitHub 在线曲库载入歌曲与歌词…';
+      el.plMeta.textContent = '连接中…';
+    } else {
+      d.textContent = location.protocol === 'file:'
+        ? '还没有曲目。点击下方「选择 mp3 文件夹」可载入本地歌曲；连网时会自动同步 GitHub 在线曲库（github.com/Vincent-Walter/vibe-all 的 mp3/）。'
+        : '还没有曲目。把「mp3」文件夹放在本页同级目录，或点「重新扫描」从 GitHub 在线曲库（Vincent-Walter/vibe-all）拉取。';
+      el.plMeta.textContent = '0 首';
+    }
     list.appendChild(d);
-    el.plMeta.textContent = (local ? '未扫描' : 'mp3/') + ' · 0 首';
     return;
   }
   Playlist.songs.forEach((sg, i) => {
@@ -2676,7 +2694,7 @@ function renderPlaylist(){
     const num = document.createElement('span');
     num.className = 'plrow__i'; num.textContent = String(i + 1).padStart(2, '0');
     const tt = document.createElement('span');
-    tt.className = 'plrow__t'; tt.textContent = sg.name.replace(/\.[^.]+$/, '');
+    tt.className = 'plrow__t'; tt.textContent = songTitle(sg.name);
     b.appendChild(num); b.appendChild(tt);
     if (sg.lines && sg.lines.length){
       const tg = document.createElement('span');
@@ -2690,7 +2708,8 @@ function renderPlaylist(){
     });
     list.appendChild(b);
   });
-  el.plMeta.textContent = (Playlist.source === 'auto' ? 'mp3/ · ' : '本地文件夹 · ') + Playlist.songs.length + ' 首';
+  const srcLabel = { auto: 'mp3/', folder: '本地文件夹', github: 'GitHub 在线' }[Playlist.source] || '曲库';
+  el.plMeta.textContent = srcLabel + ' · ' + Playlist.songs.length + ' 首';
 }
 
 /* ---------- 文件夹导入（webkitdirectory / 拖入文件夹） ---------- */
@@ -2740,7 +2759,7 @@ if (el.folderInput){
   });
 }
 
-/* ---------- 自动扫描同级 mp3/ 文件夹 ---------- */
+/* ---------- 自动加载曲库：同级 mp3/ 优先，其次 GitHub 在线曲库 ---------- */
 function buildAutoSongs(entries){
   const base = 'mp3/';
   const enc = p => p.split('/').map(encodeURIComponent).join('/');
@@ -2758,67 +2777,259 @@ function buildAutoSongs(entries){
   }));
 }
 
-async function autoScanMp3(manual){
-  if (location.protocol === 'file:'){
-    if (manual) showToast('本地双击打开时无法自动扫描，请点「选择 mp3 文件夹」');
-    return false;
-  }
-  let entries = [];
-  // 1) 目录列表（本地服务器 / 允许列目录的静态托管）
+/* =========================================================
+   9.3 在线曲库：GitHub 仓库的 mp3/ 与 lrc/ 文件夹
+   https://github.com/Vincent-Walter/vibe-all/tree/main/mp3
+   - 文件清单：jsDelivr 数据接口 + GitHub Contents API 并行取并集，
+     都失败（限流 / 网络）时用内置清单兜底；
+   - 直链：同源（页面就在仓库根 / GitHub Pages）→ jsDelivr CDN → raw.githubusercontent；
+   - 歌词：优先同目录同标题，其次仓库 lrc/ 目录里同名 / 同标题的 .lrc
+     （如 “xxx-音频.m4a” ↔ “lrc/xxx-歌词.lrc”）。
+   ========================================================= */
+const GH_LIB = (function(){
+  const slug = 'Vincent-Walter/vibe-all', branch = 'main';
+  return {
+    mp3Dir: 'mp3',
+    lrcDir: 'lrc',
+    jsdelivrApi: 'https://data.jsdelivr.com/v1/packages/gh/' + slug + '@' + branch + '?structure=flat',
+    githubApi: 'https://api.github.com/repos/' + slug + '/contents/{dir}?ref=' + branch,
+    // 直链基址：同源（页面部署在仓库根 / GitHub Pages）→ jsDelivr(gcore，直出) → jsDelivr(cdn) → raw
+    bases: [
+      './',
+      'https://gcore.jsdelivr.net/gh/' + slug + '@' + branch + '/',
+      'https://cdn.jsdelivr.net/gh/' + slug + '@' + branch + '/',
+      'https://raw.githubusercontent.com/' + slug + '/' + branch + '/'
+    ],
+    fallback: [
+      { mp3: 'mp3/40分钟华语伤感音乐合集-音频.m4a', lrc: 'lrc/40分钟华语伤感音乐合集-歌词.lrc' },
+      { mp3: 'mp3/All I Want for Christmas Is You 黑胶-音频.mp3', lrc: '' }
+    ]
+  };
+})();
+
+function ghEnc(p){
+  return String(p).replace(/^\.?\/+/, '').split('/').map(encodeURIComponent).join('/');
+}
+
+/* 归一化歌词标题：去扩展名，去 “-音频 / -歌词 / -伴奏 / -纯音乐” 等尾缀 */
+function lrcTitleKey(name){
+  return String(name || '').replace(/\.[^.]+$/, '')
+    .replace(/(?:[\s\-_—–]*(?:音频|歌词|纯音乐|伴奏|原声|完整版|翻唱|live))+$/i, '')
+    .replace(/[\s\-_—–]+/g, ' ').trim().toLowerCase();
+}
+
+function matchLrcPath(audioPath, lrcPaths){
+  if (!lrcPaths || !lrcPaths.length) return '';
+  const dir = audioPath.replace(/[^/]*$/, '').toLowerCase();
+  const key = lrcTitleKey(audioPath.split('/').pop());
+  if (!key) return '';
+  // 1) 同目录、同标题
+  let hit = lrcPaths.find(p => p.replace(/[^/]*$/, '').toLowerCase() === dir && lrcTitleKey(p.split('/').pop()) === key);
+  if (hit) return hit;
+  // 2) lrc/ 目录里同标题，最后全仓库同标题
+  const lrcDir = (GH_LIB.lrcDir + '/').toLowerCase();
+  const pool = lrcPaths.filter(p => p.toLowerCase().startsWith(lrcDir)).concat(lrcPaths);
+  hit = pool.find(p => lrcTitleKey(p.split('/').pop()) === key);
+  if (hit) return hit;
+  // 3) 宽松兜底：一方标题是另一方的前缀
+  hit = pool.find(p => {
+    const k = lrcTitleKey(p.split('/').pop());
+    if (!k || k.length < 3) return false;
+    return key.indexOf(k) === 0 || k.indexOf(key) === 0;
+  });
+  return hit || '';
+}
+
+async function fetchTimeout(url, opts, ms){
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms || 6000);
   try {
-    const r = await fetch('mp3/', { cache: 'no-store' });
-    if (r.ok){
-      const ct = r.headers.get('content-type') || '';
-      const html = await r.text();
-      if (ct.indexOf('html') !== -1 || /<a\s/i.test(html.slice(0, 400))){
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        const names = [...doc.querySelectorAll('a[href]')].map(a => {
-          const h = (a.getAttribute('href') || '').split('?')[0].split('#')[0];
-          const b = h.split('/').pop();
-          try { return decodeURIComponent(b); } catch (e){ return b; }
-        }).filter(Boolean);
-        const uniq = [...new Set(names.filter(n => AUDIO_RE.test(n)))];
-        entries = uniq.map(n => ({ mp3: n }));
-      }
-    }
-  } catch (e){}
-  // 2) 清单文件 mp3/playlist.json
-  if (!entries.length){
-    for (const p of ['mp3/playlist.json', 'mp3/list.json']){
+    return await fetch(url, Object.assign({ cache: 'no-store', signal: ctl.signal }, opts || {}));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function listGhFiles(){
+  const out = { audios: new Set(), lrcs: new Set() };
+  const add = (audios, lrcs) => {
+    (audios || []).forEach(a => out.audios.add(a));
+    (lrcs || []).forEach(l => out.lrcs.add(l));
+  };
+  const mp3Dir = GH_LIB.mp3Dir.toLowerCase() + '/';
+  const tasks = [
+    // jsDelivr 数据接口：一次拿到仓库全部文件（CDN，通常比 api.github.com 更易访问）
+    (async () => {
+      const r = await fetchTimeout(GH_LIB.jsdelivrApi, null, 6500);
+      if (!r.ok) throw new Error('jsdelivr ' + r.status);
+      const j = await r.json();
+      const files = ((j && j.files) || []).map(f => String(f.name || '').replace(/^\/+/, ''));
+      add(files.filter(p => p.toLowerCase().startsWith(mp3Dir) && AUDIO_RE.test(p)), files.filter(p => LRC_RE.test(p)));
+    })(),
+    // GitHub Contents API：实时（匿名 60 次/小时/IP，失败不影响）
+    (async () => {
+      const api = dir => GH_LIB.githubApi.replace('{dir}', dir);
+      const hdr = { headers: { Accept: 'application/vnd.github+json' } };
+      const [ra, rl] = await Promise.all([
+        fetchTimeout(api(GH_LIB.mp3Dir), hdr, 6500),
+        fetchTimeout(api(GH_LIB.lrcDir), hdr, 6500).catch(() => null)
+      ]);
+      if (!ra.ok) throw new Error('github ' + ra.status);
+      const ja = await ra.json();
+      const jl = (rl && rl.ok) ? await rl.json() : [];
+      const audios = (Array.isArray(ja) ? ja : []).filter(x => x && x.type === 'file' && AUDIO_RE.test(x.name)).map(x => GH_LIB.mp3Dir + '/' + x.name);
+      const lrcs = (Array.isArray(jl) ? jl : []).filter(x => x && x.type === 'file' && LRC_RE.test(x.name)).map(x => GH_LIB.lrcDir + '/' + x.name);
+      add(audios, lrcs);
+    })()
+  ];
+  await Promise.allSettled(tasks);
+  return out;
+}
+
+/* 用仓库里的 README.md 当探针，选出第一个可用的直链基址（只 1 次 HEAD，不再逐个文件探测） */
+let _ghBase = '';
+let _ghBaseTask = null;
+function pickGhBase(){
+  if (_ghBaseTask) return _ghBaseTask;
+  _ghBaseTask = (async () => {
+    for (const base of GH_LIB.bases){
+      if (base === './' && location.protocol === 'file:') continue;
       try {
-        const r = await fetch(p, { cache: 'no-store' });
-        if (!r.ok) continue;
-        const j = await r.json();
-        let arr = Array.isArray(j) ? j : (j && (j.songs || j.files || j.tracks));
-        if (!arr && j && typeof j === 'object'){
-          arr = Object.entries(j).map(([k, v]) => ({ mp3: k, lrc: typeof v === 'string' ? v : (v && v.lrc) }));
-        }
-        if (Array.isArray(arr) && arr.length){
-          entries = arr.map(x => typeof x === 'string' ? { mp3: x }
-            : { mp3: x.mp3 || x.file || x.src || x.name, lrc: x.lrc || x.lyric })
-            .filter(x => x.mp3 && AUDIO_RE.test(x.mp3));
-          if (entries.length) break;
-        }
+        const r = await fetchTimeout(base + 'README.md', { method: 'HEAD' }, 4000);
+        const ct = (r.headers.get('content-type') || '').toLowerCase();
+        if (r.ok && ct.indexOf('text/html') === -1){ _ghBase = base; return base; }
       } catch (e){}
     }
+    _ghBase = GH_LIB.bases[1];   // 探测全失败时默认走 jsDelivr(gcore)
+    return _ghBase;
+  })();
+  return _ghBaseTask;
+}
+
+function ghAssetUrl(path){
+  return (_ghBase || GH_LIB.bases[1]) + ghEnc(path);
+}
+
+/* 拉取歌词文本：先选中的基址，失败依次换其它基址 */
+async function ghFetchLrc(lrcPath){
+  const startIdx = Math.max(0, GH_LIB.bases.indexOf(_ghBase));
+  const order = GH_LIB.bases.slice(startIdx).concat(GH_LIB.bases.slice(0, startIdx));
+  for (const base of order){
+    if (base === './' && location.protocol === 'file:') continue;
+    try {
+      const r = await fetchTimeout(base + ghEnc(lrcPath), null, 9000);
+      if (!r.ok) continue;
+      const ct = (r.headers.get('content-type') || '').toLowerCase();
+      if (ct.indexOf('text/html') !== -1) continue;
+      return decodeTextBuffer(await r.arrayBuffer());
+    } catch (e){}
   }
-  if (!entries.length){
-    if (manual) showToast('没有找到 mp3/ 文件夹，请确认它与本页在同一级目录');
+  return '';
+}
+
+async function scanGhLibrary(){
+  const [res] = await Promise.all([listGhFiles(), pickGhBase()]);
+  let items;
+  if (res.audios.size){
+    const audios = [...res.audios].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN', { numeric: true }));
+    const lrcs = [...res.lrcs];
+    items = audios.map(p => ({ mp3: p, lrc: matchLrcPath(p, lrcs) }));
+  } else {
+    items = GH_LIB.fallback.map(x => ({ mp3: x.mp3, lrc: x.lrc || '' }));
+  }
+  return Promise.all(items.map(async it => {
+    const src = ghAssetUrl(it.mp3);
+    const lrcText = it.lrc ? await ghFetchLrc(it.lrc) : '';
+    return { name: it.mp3.split('/').pop(), src, lrcText, lines: parseLRC(lrcText), remote: true };
+  }));
+}
+
+async function autoScanMp3(manual){
+  if (Playlist.busy){
+    if (manual) showToast('正在扫描曲库，请稍候…');
     return false;
   }
-  const songs = await buildAutoSongs(entries);
-  if (!songs.length) return false;
-  if (Playlist.source === 'folder') return true;   // 用户已手动选过，不覆盖
-  Playlist.songs = songs;
-  Playlist.source = 'auto';
-  Playlist.index = -1;
-  renderPlaylist();
-  if (!(AudioEngine.mode === 'demo' && Demo.running) && !currentFile){
-    loadSong(0, { autoplay: false });
+  Playlist.busy = true;
+  try {
+    // 1) 同级 mp3/：目录列表（本地服务器 / 允许列目录的静态托管）+ 清单文件 mp3/playlist.json
+    let entries = [];
+    if (location.protocol !== 'file:'){
+      try {
+        const r = await fetch('mp3/', { cache: 'no-store' });
+        if (r.ok){
+          const ct = r.headers.get('content-type') || '';
+          const html = await r.text();
+          if (ct.indexOf('html') !== -1 || /<a\s/i.test(html.slice(0, 400))){
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const names = [...doc.querySelectorAll('a[href]')].map(a => {
+              const h = (a.getAttribute('href') || '').split('?')[0].split('#')[0];
+              const b = h.split('/').pop();
+              try { return decodeURIComponent(b); } catch (e){ return b; }
+            }).filter(Boolean);
+            const uniq = [...new Set(names.filter(n => AUDIO_RE.test(n)))];
+            entries = uniq.map(n => ({ mp3: n }));
+          }
+        }
+      } catch (e){}
+      if (!entries.length){
+        for (const p of ['mp3/playlist.json', 'mp3/list.json']){
+          try {
+            const r = await fetch(p, { cache: 'no-store' });
+            if (!r.ok) continue;
+            const j = await r.json();
+            let arr = Array.isArray(j) ? j : (j && (j.songs || j.files || j.tracks));
+            if (!arr && j && typeof j === 'object'){
+              arr = Object.entries(j).map(([k, v]) => ({ mp3: k, lrc: typeof v === 'string' ? v : (v && v.lrc) }));
+            }
+            if (Array.isArray(arr) && arr.length){
+              entries = arr.map(x => typeof x === 'string' ? { mp3: x }
+                : { mp3: x.mp3 || x.file || x.src || x.name, lrc: x.lrc || x.lyric })
+                .filter(x => x.mp3 && AUDIO_RE.test(x.mp3));
+              if (entries.length) break;
+            }
+          } catch (e){}
+        }
+      }
+    }
+    if (entries.length){
+      const songs = await buildAutoSongs(entries);
+      if (songs.length){
+        if (Playlist.source === 'folder' || (!manual && currentFile)) return true;
+        Playlist.songs = songs;
+        Playlist.source = 'auto';
+        Playlist.index = -1;
+        renderPlaylist();
+        if (!(AudioEngine.mode === 'demo' && Demo.running) && !currentFile) loadSong(0, { autoplay: false });
+        const withLrc = songs.filter(x => x.lines.length).length;
+        showToast('已自动载入 mp3 文件夹：' + songs.length + ' 首' + (withLrc ? ' · ' + withLrc + ' 首含歌词' : ''));
+        return true;
+      }
+    }
+
+    // 2) 同级 mp3/ 没有内容 → GitHub 在线曲库（Vincent-Walter/vibe-all）
+    if (Playlist.source === 'folder' || (!manual && currentFile)) return false;
+    renderPlaylist();
+    let songs = [];
+    try { songs = await scanGhLibrary(); } catch (e){ songs = []; }
+    if (!songs.length){
+      if (manual) showToast('没有找到 mp3/ 文件夹，GitHub 在线曲库也暂时连不上');
+      return false;
+    }
+    if (Playlist.source === 'folder' || (!manual && currentFile)){
+      return false;
+    }
+    Playlist.songs = songs;
+    Playlist.source = 'github';
+    Playlist.index = -1;
+    renderPlaylist();
+    if (!(AudioEngine.mode === 'demo' && Demo.running) && !currentFile) loadSong(0, { autoplay: false });
+    const withLrc = songs.filter(x => x.lines.length).length;
+    showToast('已从 GitHub 在线曲库载入：' + songs.length + ' 首' + (withLrc ? ' · ' + withLrc + ' 首含歌词' : ''));
+    return true;
+  } finally {
+    Playlist.busy = false;
+    renderPlaylist();
   }
-  const withLrc = songs.filter(x => x.lines.length).length;
-  showToast('已自动载入 mp3 文件夹：' + songs.length + ' 首' + (withLrc ? ' · ' + withLrc + ' 首含歌词' : ''));
-  return true;
 }
 
 if (el.plRescan) el.plRescan.addEventListener('click', () => autoScanMp3(true));
@@ -3374,12 +3585,13 @@ onResize();
 fitView(true);
 applyFX();
 animate();
-autoScanMp3(false);
-setTimeout(() => {
-  if (location.protocol === 'file:' && !Playlist.songs.length){
-    showToast('把 mp3 文件夹放到本页同级，或点底部「曲目」→「选择 mp3 文件夹」');
+autoScanMp3(false).then(ok => {
+  if (!ok && !Playlist.songs.length && !Playlist.busy){
+    showToast(location.protocol === 'file:'
+      ? '在线曲库暂时连不上：点底部「曲目」→「选择 mp3 文件夹」载入本地歌曲'
+      : '没有找到可用的曲目：检查同级 mp3/ 文件夹，或点「重新扫描」');
   }
-}, 1900);
+});
 
 // 相机入场
 const camStart = camera.position.clone().multiplyScalar(1.55);
@@ -3399,7 +3611,7 @@ setTimeout(() => {
   setTimeout(() => el.boot.remove(), 1000);
 }, 700);
 
-window.__app = { AudioEngine, Demo, Rec, scene, camera, renderer, composer, loadFile, audio, trackUniforms, FX, BeatClock, Hist, applyFX, applyStyle, onGroupChange, buildingData, Playlist, Lyrics, loadSong, parseLRC, autoScanMp3 };
+window.__app = { AudioEngine, Demo, Rec, scene, camera, renderer, composer, loadFile, audio, trackUniforms, FX, BeatClock, Hist, applyFX, applyStyle, onGroupChange, buildingData, Playlist, Lyrics, loadSong, parseLRC, autoScanMp3, GH_LIB, scanGhLibrary, matchLrcPath };
 </script>
 </body>
 </html>
