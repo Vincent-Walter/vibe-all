@@ -108,7 +108,7 @@ async function boot() {
   bindUI(); bindBg();
   await loadStore();
   sfx.on = store.sound; updateSoundBtn(); renderDex(); updateHud();
-  loadBg(store.bg); setPackHidden(store.packHidden, true);
+  loadBg(store.bg); setPackHidden(store.packHidden, true); setTopHidden(!!store.topHidden, true);
   try {
     const autoP = loadAutoWorks().catch(e => console.warn('[vibe-pack] 自动加载同级网页失败', e));
     await Promise.all([loadThree(), Promise.race([loadFonts(), new Promise(r => setTimeout(r, 4000))]), Promise.race([autoP, new Promise(r => setTimeout(r, 2800))])]);
@@ -122,4 +122,4 @@ async function boot() {
 boot();
 
 /* 调试入口：控制台里用 __vibe 查看状态 */
-window.__vibe = { S, G, store, BG, openWork, autoTear, nextPack, burst, dealPack, closeViewer, buildSite, tick, setPackHidden, showBg, exportManifest, importManifest, parseLink, loadAutoWorks, ghTarget };
+window.__vibe = { S, G, store, BG, openWork, autoTear, nextPack, burst, dealPack, closeViewer, buildSite, tick, setPackHidden, setTopHidden, showBg, exportManifest, importManifest, parseLink, loadAutoWorks, ghTarget, recStart, recStop, recPaint, get REC() { return REC; } };

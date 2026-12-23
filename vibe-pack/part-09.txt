@@ -18,6 +18,7 @@ function render(dt) {
   G.camera.position.y += (S.ptr.ny * 0.18 - G.camera.position.y) * k;
   G.camera.lookAt(0, 0, 0);
   G.renderer.render(G.scene, G.camera);
+  recFrame();                                                            // 录屏中：顺手把这一帧合进录制画布
 }
 function tick(dt) {
   S.clock += dt;
@@ -28,7 +29,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000 || 0.016)) * (S.timeScale ?? 1); lastT = now;
   if (S.paused || document.hidden || !G.renderer || dt <= 0) return;
-  if (S.hidden && S.hideK.x > 0.995 && now - lastQuiet < 500) return;     // 卡包已收起：低频刷新，省电
+  if (S.hidden && S.hideK.x > 0.995 && now - lastQuiet < 500 && !REC.busy) return;     // 卡包已收起：低频刷新，省电（录屏时除外）
   lastQuiet = now;
   tick(dt);
 }
