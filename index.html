@@ -14,6 +14,9 @@
         （浏览器拦截弹窗时退回页内运行器）
   顶栏「背景」：上传图片、上传一个 .html 网页程序、填一个网页地址，或直接选作品集里的一个程序，替换等高线地形背景（存在 IndexedDB）。
   顶栏「隐藏卡包」：把卡包和卡片收起来；这时背景程序可以直接操作。
+  顶栏「录屏」：调起内联的 canvas-recorder.js（v1.0.1，原样，放在脚本末尾），把 3D 画面 + 自绘的顶栏/提示/状态合成为一张 2D 画布来录
+        （WebM：VP8 + WebAudio 音效轨）；可选「整个页面 / 不含顶部（只录舞台）」与 10 秒 / 20 秒 / 手动，录完点「下载视频」。
+  顶栏「隐藏顶部」：隐藏整条顶栏让舞台铺满（状态记在 IndexedDB）；右上角留一个淡色的「显示顶部」小按钮恢复。
   编辑作品时可以改「跳转的程序」：填程序文件名（如 compass.html，和本页 index.html 放在同一目录）或 http(s) 网址，点卡就在新窗口打开它；
         网页链接作品必填；示例和上传的文件包可留空（留空就运行程序本身）。
   部署在 GitHub Pages（*.github.io/<仓库>/）时，自动用 GitHub 公开 Contents 接口列出同目录（和 index.html 同级）的
@@ -263,6 +266,89 @@ body.has-bg .status{padding:8px 12px;border-radius:12px;background:rgba(251,249,
 @media (prefers-reduced-motion:reduce){
   *{transition-duration:.01ms!important;animation-duration:.01ms!important}
 }
+
+/* ===== 录屏开关 & 隐藏顶部 ===== */
+body.top-off .topbar{display:none}
+body.top-off .app{grid-template-rows:minmax(0,1fr)}
+.topshow{position:fixed;top:10px;right:12px;z-index:30;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border-radius:999px;border:1px solid var(--line-2);background:rgba(251,249,244,.74);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--ink-2);font-size:12px;font-weight:500;opacity:.5;transition:opacity .25s,background .2s,border-color .2s,color .2s}
+.topshow svg{width:15px;height:15px}
+.topshow:hover,.topshow:focus-visible{opacity:1;background:#fff;color:var(--ink);border-color:var(--ink)}
+body:not(.top-off) .topshow{display:none}
+#btnRec .recDot{transition:fill .2s}
+#btnRec.on{background:var(--ink);border-color:var(--ink);color:#fff}
+#btnRec.on:hover{background:var(--accent);border-color:var(--accent)}
+#btnRec.on .recDot{fill:#FF6A5A}
+#btnRec.on svg{animation:recPulse 1.2s ease-in-out infinite}
+@keyframes recPulse{50%{opacity:.5}}
+
+.rec-pop{position:fixed;left:0;top:0;z-index:75;width:min(318px,calc(100vw - 24px));padding:14px 14px 13px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 54px rgba(28,42,35,.24),0 2px 6px rgba(28,42,35,.06);animation:recIn .18s var(--ease)}
+.rec-pop[hidden]{display:none}
+@keyframes recIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.rec-pop h3{margin:0 0 10px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;letter-spacing:.02em}
+.rec-pop h3 i{width:8px;height:8px;border-radius:50%;background:var(--danger);box-shadow:0 0 0 3px rgba(200,68,43,.16)}
+.rec-lab{font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.08em;margin:11px 0 6px}
+.rec-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rec-seg button{display:grid;gap:3px;text-align:left;padding:9px 10px;border-radius:12px;border:1px solid var(--line-2);background:#fff;transition:border-color .2s,background .2s,box-shadow .2s}
+.rec-seg button b{font-size:13px;font-weight:700;color:var(--ink)}
+.rec-seg button span{font-size:11px;color:var(--ink-3);line-height:1.4}
+.rec-seg button:hover{border-color:var(--ink)}
+.rec-seg button[aria-checked="true"]{border-color:var(--ink);background:rgba(28,42,35,.045);box-shadow:inset 0 0 0 1px var(--ink)}
+.rec-durs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rec-durs button{height:30px;border-radius:999px;border:1px solid var(--line-2);background:#fff;font-size:12px;font-weight:500;color:var(--ink-2);transition:background .2s,border-color .2s,color .2s}
+.rec-durs button:hover{border-color:var(--ink);color:var(--ink)}
+.rec-durs button[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.rec-tip{margin:11px 0 0;font-size:11px;line-height:1.65;color:var(--ink-3)}
+.rec-err{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:rgba(200,68,43,.08);color:var(--danger);font-size:12px;line-height:1.5}
+.rec-foot{display:flex;align-items:center;gap:10px;margin-top:12px}
+.rec-foot .rec-note{margin-right:auto;font-size:11px;color:var(--ink-3)}
+.rec-foot .btn{flex:none;height:34px}
+
+.rec-bar{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:10px;height:40px;padding:0 8px 0 14px;border-radius:999px;background:rgba(20,28,24,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;box-shadow:0 14px 38px rgba(0,0,0,.3);white-space:nowrap;animation:recDrop .28s var(--ease)}
+.rec-bar[hidden]{display:none}
+@keyframes recDrop{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
+.rec-bar .rb-dot{width:9px;height:9px;border-radius:50%;background:#FF5A5A;flex:none;animation:recDot 1.3s ease-out infinite}
+@keyframes recDot{0%{box-shadow:0 0 0 0 rgba(255,90,90,.55)}100%{box-shadow:0 0 0 9px rgba(255,90,90,0)}}
+.rec-bar .rb-time{font:600 15px/1 var(--font-en);letter-spacing:.1em;font-variant-numeric:tabular-nums;min-width:42px}
+.rec-bar .rb-scope{font-size:12px;color:rgba(255,255,255,.62)}
+.rec-bar .rb-stop{height:28px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-size:12px;font-weight:500;transition:background .2s}
+.rec-bar .rb-stop:hover{background:#FF5A5A;color:#fff}
+
+.rec-res{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:8px 10px 8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:0 16px 44px rgba(28,42,35,.22);white-space:nowrap;animation:recDrop .28s var(--ease)}
+.rec-res[hidden]{display:none}
+.rec-res .ok{width:20px;height:20px;border-radius:50%;background:#2E8B57;color:#fff;display:grid;place-items:center;flex:none}
+.rec-res .ok svg{width:12px;height:12px}
+.rec-res .info{font-size:13px;color:var(--ink-2);margin-right:2px;overflow:hidden;text-overflow:ellipsis}
+.rec-res .info b{color:var(--ink);font-weight:700}
+.rec-res .btn{height:30px;padding:0 13px;font-size:12px;flex:none}
+a.btn{text-decoration:none}
+
+/* 顶栏加了「录屏 / 隐藏顶部」后，窄屏继续收紧（375 宽也要放得下 7 个按钮） */
+@media (max-width:430px){
+  .topbar{gap:6px;padding:0 8px}
+  .actions{gap:4px}
+  .actions .btn{width:30px}
+  .actions .btn.wide{width:auto;padding:0 6px;gap:4px}
+  .actions .btn.wide b{padding:2px 4px}
+  .brand{gap:6px}
+  .brand-name{font-size:17px}
+  .mark{width:18px;height:18px}
+}
+@media (max-width:374px){
+  .topbar{gap:4px;padding:0 6px}
+  .actions{gap:3px}
+  .actions .btn{width:29px}
+  .brand-name{display:none}
+}
+.rec-bar{max-width:calc(100vw - 20px)}
+.rec-bar .rb-scope{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:430px){
+  .rec-bar{gap:8px;padding:0 6px 0 11px;height:38px}
+  .rec-bar .rb-scope{max-width:96px}
+  .rec-res{gap:8px;padding:7px 8px 7px 11px;bottom:18px}
+  .rec-res .info{max-width:38vw;font-size:12px}
+  .rec-res .btn{padding:0 10px}
+  .topshow{top:8px;right:8px;height:28px;padding:0 10px 0 8px}
+}
 </style>
 </head>
 <body>
@@ -294,6 +380,13 @@ body.has-bg .status{padding:8px 12px;border-radius:12px;background:rgba(251,249,
       <button class="btn icon" id="btnSound" type="button" aria-pressed="true" aria-label="音效开关" title="音效开关">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6v4h2.6L8 13V3L4.6 6H2Z" fill="currentColor"/><path id="sndOn" d="M10.4 5.6a3.4 3.4 0 0 1 0 4.8M12.3 3.8a6 6 0 0 1 0 8.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path id="sndOff" d="m10.6 6 3.4 4m0-4-3.4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" style="display:none"/></svg>
       </button>
+      <button class="btn" id="btnRec" type="button" title="录屏：把卡包动画录成视频（画面 + 音效）" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.7" fill="none" stroke="currentColor" stroke-width="1.4"/><circle class="recDot" cx="8" cy="8" r="2.7" fill="currentColor"/></svg>
+        <span class="t">录屏</span>
+      </button>
+      <button class="btn icon" id="btnTop" type="button" title="隐藏顶部（只留舞台）" aria-label="隐藏顶部">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 3.2h10.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M5.3 10.9 8 8.2l2.7 2.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </nav>
   </header>
 
@@ -310,6 +403,49 @@ body.has-bg .status{padding:8px 12px;border-radius:12px;background:rgba(251,249,
     <div class="toast" id="toast" role="status"></div>
     <div class="nogl" id="nogl" hidden><div><b>这台设备暂时跑不动 3D 卡包</b>浏览器没有开启 WebGL，或 3D 引擎没能加载。<br>点右上角「图鉴」，照样可以直接运行每个作品。</div></div>
   </main>
+</div>
+
+<!-- 隐藏顶部后：右上角的恢复按钮 -->
+<button class="topshow" id="btnTopShow" type="button" title="显示顶部" aria-label="显示顶部">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 3.4h10.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M5.3 7.2 8 9.9l2.7-2.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <span>显示顶部</span>
+</button>
+
+<!-- 录屏设置浮层 -->
+<div class="rec-pop" id="recPop" role="dialog" aria-label="录屏" hidden>
+  <h3><i></i>录屏</h3>
+  <div class="rec-lab">录制范围</div>
+  <div class="rec-seg" role="radiogroup" aria-label="录制范围">
+    <button type="button" role="radio" data-region="page" aria-checked="true"><b>整个页面</b><span>顶栏 + 舞台</span></button>
+    <button type="button" role="radio" data-region="stage" aria-checked="false"><b>不含顶部</b><span>只录舞台区域</span></button>
+  </div>
+  <div class="rec-lab">录制时长</div>
+  <div class="rec-durs" role="radiogroup" aria-label="录制时长">
+    <button type="button" role="radio" data-sec="10" aria-checked="true">10 秒</button>
+    <button type="button" role="radio" data-sec="20" aria-checked="false">20 秒</button>
+    <button type="button" role="radio" data-sec="0" aria-checked="false">手动</button>
+  </div>
+  <p class="rec-tip">录舞台画面 + 卡包音效。按钮、弹窗这类操作界面不会入镜；录屏时请让本页留在前台。</p>
+  <p class="rec-err" id="recErr" hidden></p>
+  <div class="rec-foot">
+    <span class="rec-note">WebM 视频 · 停录后可下载</span>
+    <button class="btn btn-primary" id="recGo" type="button">开始录制</button>
+  </div>
+</div>
+
+<!-- 录屏中：计时条 -->
+<div class="rec-bar" id="recBar" hidden role="status" aria-live="polite">
+  <i class="rb-dot"></i><span class="rb-time" id="recTime">00:00</span>
+  <span class="rb-scope" id="recScope">录制中 · 整个页面</span>
+  <button class="rb-stop" id="recStop" type="button">停止并保存</button>
+</div>
+
+<!-- 录好了：下载条 -->
+<div class="rec-res" id="recRes" hidden role="status">
+  <span class="ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.4 8.4 3 3 6.2-6.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  <span class="info" id="recInfo">视频已生成</span>
+  <a class="btn btn-primary" id="recDl" download>下载视频</a>
+  <button class="btn" id="recClose" type="button">关闭</button>
 </div>
 
 <!-- 图鉴抽屉 -->
@@ -431,9 +567,10 @@ body.has-bg .status{padding:8px 12px;border-radius:12px;background:rgba(251,249,
   </div>
 </div>
 <script type="module">
-/* 程序本体拆成同目录 vibe-pack/ 下的 13 个分段（按文件名顺序拼接后执行）：
-   页面要放进 GitHub，而 GitHub 的单次写入接口对体积有限制，所以把一大段脚本拆开存。修改程序时改分段文件即可。 */
-const PARTS = 13;
+/* 程序本体拆成同目录 vibe-pack/ 下的 16 个分段（按文件名顺序拼接后执行）：
+   页面要放进 GitHub，而 GitHub 的单次写入接口对体积有限制，所以把一大段脚本拆开存。修改程序时改分段文件即可。
+   part-14.txt 是内联的 canvas-recorder.js（用户提供的原文件，未改）；part-15 起是「录屏开关 / 隐藏顶部」模块。 */
+const PARTS = 16;
 const partUrl = k => 'vibe-pack/part-' + String(k).padStart(2, '0') + '.txt';
 try {
   const texts = await Promise.all(Array.from({ length: PARTS }, (_, k) => fetch(partUrl(k + 1), { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(partUrl(k + 1) + ' ' + r.status); return r.text(); })));
@@ -444,6 +581,7 @@ try {
   const box = document.getElementById('nogl');
   if (box) { box.hidden = false; box.innerHTML = '<div><b>程序分段没能加载</b>缺少 vibe-pack/part-*.txt 分段文件，或网络出错。<br>' + String((err && err.message) || err) + '</div>'; }
 }
+
 </script>
 </body>
 </html>
