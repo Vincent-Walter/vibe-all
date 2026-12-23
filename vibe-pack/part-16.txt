@@ -151,6 +151,7 @@ function recOnDone(blob, info) {
   recSetBusy(false); recHideBars(); recVideoStop(); document.body.classList.remove('rec-arm');
   REC.lastInfo = { mime: info.mime, size: info.size, durationMs: info.durationMs, filename: info.filename, url: info.url };
   const dl = $('#recDl'); dl.href = info.url; dl.download = info.filename || 'vibe-pack.webm';
+  $('#recInfo').innerHTML = '视频已生成 · <b>' + fmtSize(info.size) + '</b> · ' + recClock(info.durationMs / 1000);
   const res = $('#recRes'); res.hidden = false;
 }
 
