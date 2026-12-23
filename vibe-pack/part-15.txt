@@ -1,0 +1,217 @@
+/* =========================================================
+   85 · 录屏开关（内联 CanvasRecorder）+「隐藏顶部」
+   录屏：把 3D 画布 / 自定义图片背景 / 顶栏·提示·状态 合成到一张 2D 画布，
+        交给 CanvasRecorder（canvas.captureStream + Web Audio）录制；
+        录制范围：「整个页面」或「不含顶部（只录舞台）」。
+   ========================================================= */
+const REC = {
+  busy: false, region: 'page', dur: 10, lastInfo: null,
+  canvas: null, ctx: null, rec: null, startedAt: 0, tick: 0,
+  LS: 'vibe-pack.rec.v1', PAPER: '#F4F1EA',
+};
+
+const recClock = sec => { sec = Math.max(0, Math.round(sec || 0)); return pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60); };
+const recSupported = () => typeof CanvasRecorder !== 'undefined' && CanvasRecorder.supported();
+const recEmpty = c => !c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)';
+
+function recRR(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+function recRoundPath(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  const p = new Path2D();
+  p.moveTo(x + r, y);
+  p.lineTo(x + w - r, y); p.arcTo(x + w, y, x + w, y + r, r);
+  p.lineTo(x + w, y + h - r); p.arcTo(x + w, y + h, x + w - r, y + h, r);
+  p.lineTo(x + r, y + h); p.arcTo(x, y + h, x, y + h - r, r);
+  p.lineTo(x, y + r); p.arcTo(x, y, x + r, y, r);
+  p.closePath();
+  return p;
+}
+
+/* ---------- 文字 / 按钮 / 图标：按 DOM 实测样式重画 ---------- */
+function recSetFont(ctx, cs) {
+  ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  ctx.letterSpacing = cs.letterSpacing && cs.letterSpacing !== 'normal' ? cs.letterSpacing : '0px';
+}
+function recFontBox(ctx, cs) {
+  const px = parseFloat(cs.fontSize) || 13, m = ctx.measureText('张Ag');
+  return { asc: m.fontBoundingBoxAscent || px * 0.82, desc: m.fontBoundingBoxDescent || px * 0.22 };
+}
+function recBase(r, asc, desc) { return r.top + (r.height - (asc + desc)) / 2 + asc; }
+
+function recTextEl(ctx, el, text, cs, align) {
+  const r = el.getBoundingClientRect(); if (r.width < 0.5 || r.height < 0.5) return;
+  text = (text || '').replace(/\s+/g, ' ').trim(); if (!text) return;
+  recSetFont(ctx, cs);
+  const w = ctx.measureText(text).width, fb = recFontBox(ctx, cs);
+  let x = r.left + (parseFloat(cs.paddingLeft) || 0);
+  if (align === 'center') x = r.left + (r.width - w) / 2;
+  else if (align === 'right') x = r.right - (parseFloat(cs.paddingRight) || 0) - w;
+  ctx.fillStyle = cs.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(text, x, recBase(r, fb.asc, fb.desc));
+}
+function recTextInBox(ctx, el, align) {
+  const r = el.getBoundingClientRect(); if (r.width < 0.5 || r.height < 0.5) return;
+  const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.02) return;
+  recTextEl(ctx, el, el.textContent, cs, align);
+}
+
+/* 行内混排（如「轮到你了 · 跳过 54%」）：按片段各自的字体依次排下去，超出裁切 */
+function recInline(ctx, host) {
+  const r = host.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return;
+  const cs = getComputedStyle(host); if (cs.display === 'none' || cs.visibility === 'hidden') return;
+  ctx.save(); ctx.beginPath(); ctx.rect(r.left, r.top, r.width, r.height); ctx.clip();
+  recSetFont(ctx, cs);
+  const fb = recFontBox(ctx, cs), base = recBase(r, fb.asc, fb.desc);
+  let x = r.left;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  for (const n of host.childNodes) {
+    const tcs = n.nodeType === 1 ? getComputedStyle(n) : cs;
+    if (tcs.display === 'none' || tcs.visibility === 'hidden') continue;
+    const t = (n.nodeType === 3 ? n.nodeValue : n.textContent || '').replace(/\s+/g, ' ');
+    if (!t) continue;
+    recSetFont(ctx, tcs); ctx.fillStyle = tcs.color;
+    ctx.fillText(t, x, base); x += ctx.measureText(t).width;
+  }
+  ctx.restore();
+}
+
+function recSvgNode(ctx, node) {
+  for (const el of node.children) {
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'defs' || tag === 'title') continue;
+    if (tag === 'g') { recSvgNode(ctx, el); continue; }
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+    let p = null;
+    if (tag === 'path') { const d = el.getAttribute('d'); if (d) p = new Path2D(d); }
+    else if (tag === 'circle') { p = new Path2D(); p.arc(+el.getAttribute('cx') || 0, +el.getAttribute('cy') || 0, +el.getAttribute('r') || 0, 0, Math.PI * 2); }
+    else if (tag === 'rect') { p = recRoundPath(+el.getAttribute('x') || 0, +el.getAttribute('y') || 0, +el.getAttribute('width') || 0, +el.getAttribute('height') || 0, +el.getAttribute('rx') || 0); }
+    if (!p) continue;
+    ctx.save();
+    ctx.globalAlpha *= parseFloat(cs.opacity) || 1;
+    const fill = cs.fill, stroke = cs.stroke, sw = parseFloat(cs.strokeWidth) || 0;
+    if (!recEmpty(fill) && fill !== 'none') { ctx.fillStyle = fill; ctx.fill(p); }
+    if (!recEmpty(stroke) && stroke !== 'none' && sw > 0) {
+      ctx.strokeStyle = stroke; ctx.lineWidth = sw;
+      ctx.lineCap = cs.strokeLinecap || 'butt'; ctx.lineJoin = cs.strokeLinejoin || 'miter';
+      ctx.stroke(p);
+    }
+    ctx.restore();
+  }
+}
+function recSvg(ctx, svg) {
+  const r = svg.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return;
+  const vb = (svg.getAttribute('viewBox') || '0 0 16 16').trim().split(/[\s,]+/).map(Number);
+  const vw = vb[2] || 16, vh = vb[3] || 16;
+  ctx.save(); ctx.translate(r.left, r.top); ctx.scale(r.width / vw, r.height / vh);
+  recSvgNode(ctx, svg);
+  ctx.restore();
+}
+
+/* 胶囊按钮：底 + 描边 + 子元素（图标 / 文字 / 计数徽标） */
+function recBtn(ctx, el) {
+  const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return;
+  const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') return;
+  const op = parseFloat(cs.opacity); if (op < 0.02) return;
+  ctx.save(); ctx.globalAlpha *= op;
+  const rad = r.height / 2;
+  const bg = cs.backgroundColor;
+  if (!recEmpty(bg)) { ctx.fillStyle = bg; recRR(ctx, r.left, r.top, r.width, r.height, rad); ctx.fill(); }
+  const bw = parseFloat(cs.borderTopWidth) || 0, bc = cs.borderTopColor;
+  if (bw > 0 && !recEmpty(bc)) { ctx.lineWidth = bw; ctx.strokeStyle = bc; recRR(ctx, r.left + bw / 2, r.top + bw / 2, r.width - bw, r.height - bw, rad - bw / 2); ctx.stroke(); }
+  let hasText = false;
+  for (const c of el.children) {
+    const tag = c.tagName;
+    if (tag === 'svg') recSvg(ctx, c);
+    else if (tag === 'B') {
+      const br = c.getBoundingClientRect(); if (br.width < 1) continue;
+      const bcs = getComputedStyle(c); if (bcs.display === 'none' || bcs.visibility === 'hidden') continue;
+      if (!recEmpty(bcs.backgroundColor)) { ctx.fillStyle = bcs.backgroundColor; recRR(ctx, br.left, br.top, br.width, br.height, br.height / 2); ctx.fill(); }
+      recTextInBox(ctx, c, 'center'); hasText = true;
+    } else if (c.classList.contains('t')) {
+      if (c.getBoundingClientRect().width > 0) { recTextInBox(ctx, c, 'left'); hasText = true; }
+    }
+  }
+  if (!hasText) {                                   // 文字直接写在按钮里（如「一键撕开」「再开一包」）
+    const direct = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join('');
+    if (direct.trim()) recTextEl(ctx, el, direct, cs, 'center');
+  }
+  ctx.restore();
+}
+
+/* ---------- 舞台上的浮层 ---------- */
+function recHint(ctx) {
+  const hint = $('#hint'), r = hint.getBoundingClientRect(); if (r.width < 1) return;
+  const cs = getComputedStyle(hint), op = parseFloat(cs.opacity); if (op < 0.02 || cs.display === 'none') return;
+  ctx.save(); ctx.globalAlpha *= op;
+  ctx.fillStyle = 'rgba(251,249,244,.9)'; recRR(ctx, r.left, r.top, r.width, r.height, r.height / 2); ctx.fill();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(28,42,35,.12)'; recRR(ctx, r.left + .5, r.top + .5, r.width - 1, r.height - 1, (r.height - 1) / 2); ctx.stroke();
+  const txt = $('#hintText'), a = $('#btnAuto'), n = $('#btnNext');
+  if (txt && txt.getBoundingClientRect().width > 0) recInline(ctx, txt);
+  if (a && a.getBoundingClientRect().width > 0) recBtn(ctx, a);
+  if (n && n.getBoundingClientRect().width > 0) recBtn(ctx, n);
+  ctx.restore();
+}
+
+function recStatus(ctx) {
+  const el = $('#status'), r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return;
+  const cs = getComputedStyle(el); if (cs.display === 'none' || parseFloat(cs.opacity) < 0.02) return;
+  ctx.save(); ctx.globalAlpha *= parseFloat(cs.opacity) || 1;
+  if (document.body.classList.contains('has-bg')) { ctx.fillStyle = 'rgba(251,249,244,.82)'; recRR(ctx, r.left, r.top, r.width, r.height, 12); ctx.fill(); }
+  const padR = parseFloat(cs.paddingRight) || 0, padT = parseFloat(cs.paddingTop) || 0;
+  const lineH = parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) || 12) * 1.7;
+  const lines = [[]];
+  for (const n of el.childNodes) {
+    if (n.nodeType === 1 && n.tagName === 'BR') { lines.push([]); continue; }
+    const t = (n.nodeType === 3 ? n.nodeValue : n.textContent || '').replace(/\s+/g, ' ');
+    if (!t) continue;
+    lines[lines.length - 1].push({ text: t, cs: n.nodeType === 1 ? getComputedStyle(n) : cs });
+  }
+  let y = r.top + padT;
+  for (const line of lines) {
+    let total = 0; const items = [];
+    for (const tk of line) { recSetFont(ctx, tk.cs); const w = ctx.measureText(tk.text).width; items.push({ text: tk.text, cs: tk.cs, w }); total += w; }
+    const fcs = line[0] ? line[0].cs : cs; recSetFont(ctx, fcs);
+    const fb = recFontBox(ctx, fcs), base = y + (lineH - (fb.asc + fb.desc)) / 2 + fb.asc;
+    let x = r.right - padR - total;
+    for (const it of items) { recSetFont(ctx, it.cs); ctx.fillStyle = it.cs.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(it.text, x, base); x += it.w; }
+    y += lineH;
+  }
+  ctx.restore();
+}
+
+function recToast(ctx) {
+  const t = $('#toast'); if (!t.classList.contains('on')) return;
+  const r = t.getBoundingClientRect(); if (r.width < 1) return;
+  const cs = getComputedStyle(t), op = parseFloat(cs.opacity); if (op < 0.02) return;
+  ctx.save(); ctx.globalAlpha *= op;
+  ctx.fillStyle = cs.backgroundColor; recRR(ctx, r.left, r.top, r.width, r.height, r.height / 2); ctx.fill();
+  recSetFont(ctx, cs);
+  const text = (t.textContent || '').replace(/\s+/g, ' ').trim(), w = ctx.measureText(text).width, fb = recFontBox(ctx, cs);
+  ctx.fillStyle = cs.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(text, r.left + (r.width - w) / 2, recBase(r, fb.asc, fb.desc));
+  ctx.restore();
+}
+
+/* ---------- 顶栏（整页录制时把顶栏画进画面） ---------- */
+function recTopbar(ctx) {
+  if (document.body.classList.contains('top-off')) return;
+  const bar = $('.topbar'), r = bar.getBoundingClientRect(); if (r.height < 1) return;
+  ctx.save();
+  ctx.fillStyle = REC.PAPER; ctx.fillRect(r.left, r.top, r.width, r.height);
+  ctx.fillStyle = 'rgba(28,42,35,.12)'; ctx.fillRect(r.left, r.bottom - 1, r.width, 1);
+  const mark = bar.querySelector('.mark'); if (mark) recSvg(ctx, mark);
+  const name = bar.querySelector('.brand-name'); if (name) recTextInBox(ctx, name, 'left');
+  const sub = bar.querySelector('.brand-sub');
+  if (sub) {
+    const scs = getComputedStyle(sub), sr = sub.getBoundingClientRect();
+    if (scs.display !== 'none' && sr.width > 0) {

@@ -1,0 +1,223 @@
+      const bw = parseFloat(scs.borderLeftWidth) || 1;
+      ctx.fillStyle = scs.borderLeftColor; ctx.fillRect(sr.left - (parseFloat(scs.paddingLeft) || 0) - bw, sr.top, bw, sr.height);
+      recTextInBox(ctx, sub, 'left');
+    }
+  }
+  const crumb = $('#crumb');
+  if (crumb) {
+    const ccs = getComputedStyle(crumb);
+    if (ccs.display !== 'none' && ccs.visibility !== 'hidden' && parseFloat(ccs.opacity) >= 0.02 && crumb.getBoundingClientRect().width > 0) {
+      const no = crumb.querySelector('.no'), nm = crumb.querySelector('.name');
+      if (no) recTextInBox(ctx, no, 'left');
+      if (nm && nm.getBoundingClientRect().width > 0) recTextInBox(ctx, nm, 'left');
+      crumb.querySelectorAll('.dots i').forEach(d => {
+        const dr = d.getBoundingClientRect(); if (dr.width < 1) return;
+        ctx.beginPath(); ctx.arc(dr.left + dr.width / 2, dr.top + dr.height / 2, dr.width / 2, 0, Math.PI * 2);
+        ctx.fillStyle = getComputedStyle(d).backgroundColor; ctx.fill();
+      });
+    }
+  }
+  bar.querySelectorAll('.actions .btn').forEach(b => recBtn(ctx, b));
+  ctx.restore();
+}
+
+/* ---------- 合成一帧 ---------- */
+function recStage(ctx, stage, sr) {
+  ctx.fillStyle = REC.PAPER; ctx.fillRect(sr.left, sr.top, sr.width, sr.height);
+  const img = $('#bgImg');
+  if (img && !img.hidden && img.complete && img.naturalWidth) {
+    const iw = img.naturalWidth, ih = img.naturalHeight, s = Math.max(sr.width / iw, sr.height / ih), dw = iw * s, dh = ih * s;
+    ctx.save(); ctx.beginPath(); ctx.rect(sr.left, sr.top, sr.width, sr.height); ctx.clip();
+    ctx.drawImage(img, sr.left + (sr.width - dw) / 2, sr.top + (sr.height - dh) / 2, dw, dh);
+    ctx.restore();
+  }
+  const gl = $('#gl');
+  if (gl && G.renderer && gl.width > 0 && !gl.hidden) {
+    try { ctx.drawImage(gl, sr.left, sr.top, sr.width, sr.height); } catch (e) { /* 画布还没准备好就跳过这一帧 */ }
+  }
+}
+
+function recPaint() {
+  const cv = REC.canvas, ctx = REC.ctx; if (!cv || !ctx) return false;
+  const stage = $('#stage'), sr = stage.getBoundingClientRect();
+  if (sr.width < 2 || sr.height < 2) return false;
+  const pageMode = REC.region === 'page';
+  const cw = pageMode ? window.innerWidth : sr.width, ch = pageMode ? window.innerHeight : sr.height;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const k = Math.max(0.5, Math.min(dpr, 2, 1920 / Math.max(cw, ch)));
+  const W = Math.max(2, Math.round(cw * k)), H = Math.max(2, Math.round(ch * k));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  ctx.setTransform(k, 0, 0, k, pageMode ? 0 : -sr.left * k, pageMode ? 0 : -sr.top * k);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = REC.PAPER; ctx.fillRect(pageMode ? 0 : sr.left, pageMode ? 0 : sr.top, cw, ch);
+  ctx.save(); ctx.beginPath(); ctx.rect(sr.left, sr.top, sr.width, sr.height); ctx.clip();
+  recStage(ctx, stage, sr);
+  ctx.restore();
+  recHint(ctx); recStatus(ctx); recToast(ctx);
+  if (pageMode) recTopbar(ctx);
+  return true;
+}
+
+/* 每帧渲染结束后由 render(dt) 调用：此刻 WebGL 画面还在，立刻画进合成画布 */
+function recFrame() { if (REC.busy) recPaint(); }
+
+/* ---------- CanvasRecorder 控制器 ---------- */
+function recEnsure() {
+  if (REC.rec) return;
+  const cv = document.createElement('canvas');
+  cv.width = 1280; cv.height = 720;
+  cv.setAttribute('aria-hidden', 'true'); cv.tabIndex = -1;
+  cv.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;';
+  document.body.appendChild(cv);
+  REC.canvas = cv; REC.ctx = cv.getContext('2d', { alpha: false });
+  REC.rec = CanvasRecorder.attach({
+    ui: false,
+    canvas: cv,
+    audio: () => (sfx.ctx && sfx.master) ? { ctx: sfx.ctx, node: sfx.master } : null,
+    beforeStart: () => { if (sfx.on) sfxResume(); },
+    filename: 'vibe-pack',
+    fps: 30,                                   // 30 帧足够顺滑，弱显卡上编码也更跟得上
+    /* 优先 VP8：软件编码也能实时跟上，起录/停录更稳；不支持再退回组件默认的 VP9 → WebM → MP4 */
+    mimeCandidates: ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'],
+    durations: [10, 20, 0],
+    onStart: recOnStart,
+    onDone: recOnDone,
+    onError: recOnError,
+  });
+}
+
+function recSetBusy(on) {
+  REC.busy = !!on;
+  const b = $('#btnRec');
+  if (b) b.classList.toggle('on', !!on);
+}
+
+function recOnStart(limit) {
+  REC.startedAt = performance.now();
+  $('#recTime').textContent = '00:00';
+  $('#recScope').textContent = '录制中 · ' + (REC.region === 'page' ? '整个页面' : '不含顶部');
+  clearInterval(REC.tick);
+  REC.tick = setInterval(() => { $('#recTime').textContent = recClock((performance.now() - REC.startedAt) / 1000); }, 200);
+  wake();
+}
+
+function recHideBars() {
+  clearInterval(REC.tick); REC.tick = 0;
+  const bar = $('#recBar'); if (bar) bar.hidden = true;
+}
+
+function recOnDone(blob, info) {
+  recSetBusy(false); recHideBars();
+  REC.lastInfo = { mime: info.mime, size: info.size, durationMs: info.durationMs, filename: info.filename, url: info.url };
+  const dl = $('#recDl'); dl.href = info.url; dl.download = info.filename || 'vibe-pack.webm';
+  $('#recInfo').innerHTML = '视频已生成 · <b>' + fmtSize(info.size) + '</b> · ' + recClock(info.durationMs / 1000);
+  const res = $('#recRes'); res.hidden = false;
+}
+
+function recOnError(msg) {
+  recSetBusy(false); recHideBars();
+  toast('录屏失败：' + msg, 3600);
+}
+
+/* ---------- 开始 / 停止 / 设置浮层 ---------- */
+function recStart(sec) {
+  if (REC.busy) return;
+  if (!recSupported()) { toast('当前浏览器不支持录屏，请换 Chrome / Edge 试试'); return; }
+  recEnsure();
+  recPopClose(); $('#recRes').hidden = true;
+  recSetBusy(true);
+  REC.startedAt = performance.now();
+  recPaint();
+  const s = (sec == null ? REC.dur : sec) || 0;
+  const ok = REC.rec.begin(s);
+  if (!ok) { recSetBusy(false); return; }
+  $('#recTime').textContent = '00:00';
+  $('#recScope').textContent = '录制中 · ' + (REC.region === 'page' ? '整个页面' : '不含顶部');
+  $('#recBar').hidden = false;
+  clearInterval(REC.tick);
+  REC.tick = setInterval(() => { $('#recTime').textContent = recClock((performance.now() - REC.startedAt) / 1000); }, 200);
+  wake();
+}
+function recStop() {
+  if (!REC.busy || !REC.rec) return;
+  REC.rec.stop();
+  if (REC.rec.state === 'idle') { recSetBusy(false); recHideBars(); }   // 已经结束了却没回调（极端情况）就复位
+}
+
+function recSyncChoices() {
+  $$('#recPop [data-region]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.region === REC.region)));
+  $$('#recPop [data-sec]').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.sec === REC.dur)));
+}
+function recLoadPrefs() {
+  try {
+    const d = JSON.parse(localStorage.getItem(REC.LS) || 'null') || {};
+    if (d.region === 'page' || d.region === 'stage') REC.region = d.region;
+    if (d.dur === 10 || d.dur === 20 || d.dur === 0) REC.dur = d.dur;
+  } catch (e) { /* 读不到就用默认 */ }
+}
+function recSavePrefs() { try { localStorage.setItem(REC.LS, JSON.stringify({ region: REC.region, dur: REC.dur })); } catch (e) { /* 隐私模式忽略 */ } }
+
+function recPopClose() { const p = $('#recPop'); if (p) p.hidden = true; const b = $('#btnRec'); if (b) b.setAttribute('aria-expanded', 'false'); }
+function recPopOpen() {
+  const pop = $('#recPop'), btn = $('#btnRec');
+  const err = $('#recErr'), go = $('#recGo'), ok = recSupported();
+  err.hidden = ok; go.disabled = !ok;
+  if (!ok) err.textContent = '当前浏览器不支持录屏（需要 CanvasRecorder / MediaRecorder），请换 Chrome 或 Edge 试试。';
+  recSyncChoices();
+  pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const left = Math.min(vw - pr.width - 12, Math.max(12, r.right - pr.width));
+  let top = r.bottom + 10; if (top + pr.height > vh - 12) top = Math.max(12, r.top - 10 - pr.height);
+  pop.style.left = Math.round(left) + 'px'; pop.style.top = Math.round(top) + 'px';
+}
+
+function recBind() {
+  recLoadPrefs();
+  const btn = $('#btnRec'); if (!btn) return;
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (REC.busy) { recStop(); return; }
+    if ($('#recPop').hidden) recPopOpen(); else recPopClose();
+  });
+  $('#recPop').addEventListener('click', e => {
+    e.stopPropagation();
+    const b = e.target.closest('[data-region],[data-sec]'); if (!b) return;
+    if (b.dataset.region) REC.region = b.dataset.region === 'stage' ? 'stage' : 'page';
+    if (b.dataset.sec != null) REC.dur = +b.dataset.sec;
+    recSavePrefs(); recSyncChoices();
+  });
+  $('#recGo').addEventListener('click', () => recStart(REC.dur));
+  $('#recStop').addEventListener('click', recStop);
+  $('#recClose').addEventListener('click', () => { $('#recRes').hidden = true; });
+  document.addEventListener('pointerdown', e => {
+    const pop = $('#recPop'); if (pop.hidden) return;
+    if (pop.contains(e.target) || btn.contains(e.target)) return;
+    recPopClose();
+  }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#recPop').hidden) recPopClose(); });
+  window.addEventListener('resize', () => { if (!$('#recPop').hidden) recPopOpen(); });
+  window.addEventListener('pagehide', () => { if (REC.busy && REC.rec) REC.rec.stop(); });
+
+  /* 隐藏顶部 / 恢复顶部 */
+  $('#btnTop').addEventListener('click', () => setTopHidden(true));
+  $('#btnTopShow').addEventListener('click', () => setTopHidden(false));
+}
+
+/* ---------- 隐藏顶部 ---------- */
+function setTopHidden(h, silent) {
+  h = !!h;
+  if (document.body.classList.contains('top-off') === h) { if (!silent) saveMeta('topHidden', h); return; }
+  document.body.classList.toggle('top-off', h);
+  if (!silent) saveMeta('topHidden', h);
+  requestAnimationFrame(() => { layoutScene(); wake(); });
+}
+
+/* 启动：脚本在 DOM 之后执行，直接绑定 */
+recBind();
+if (window.__vibe) {
+  try {
+    Object.defineProperty(window.__vibe, 'REC', { value: REC, writable: true, configurable: true, enumerable: true });
+    Object.assign(window.__vibe, { recStart, recStop, recPaint, recEnsure, setTopHidden });
+  } catch (e) { /* 调试入口挂不上不影响页面功能 */ }
+}
