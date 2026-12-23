@@ -16,6 +16,8 @@
   顶栏「隐藏卡包」：把卡包和卡片收起来；这时背景程序可以直接操作。
   顶栏「录屏」：调起内联的 canvas-recorder.js（v1.0.1，原样，放在脚本末尾），把 3D 画面 + 自绘的顶栏/提示/状态合成为一张 2D 画布来录
         （WebM：VP8 + WebAudio 音效轨）；可选「整个页面 / 不含顶部（只录舞台）」与 10 秒 / 20 秒 / 手动，录完点「下载视频」。
+        背景换成了网页程序（iframe）时，合成分不出来 iframe 的像素：改为请用户共享「当前标签页」（getDisplayMedia），按范围裁一帧画进录制画布，
+        标签页的声音也一起录；计时/停止条放在 Document PiP 小窗里（不支持 PiP 的浏览器退回页内计时条）。
   顶栏「隐藏顶部」：隐藏整条顶栏让舞台铺满（状态记在 IndexedDB）；右上角留一个淡色的「显示顶部」小按钮恢复。
   编辑作品时可以改「跳转的程序」：填程序文件名（如 compass.html，和本页 index.html 放在同一目录）或 http(s) 网址，点卡就在新窗口打开它；
         网页链接作品必填；示例和上传的文件包可留空（留空就运行程序本身）。
@@ -274,6 +276,7 @@ body.top-off .app{grid-template-rows:minmax(0,1fr)}
 .topshow svg{width:15px;height:15px}
 .topshow:hover,.topshow:focus-visible{opacity:1;background:#fff;color:var(--ink);border-color:var(--ink)}
 body:not(.top-off) .topshow{display:none}
+body.rec-arm .topshow{display:none}                           /* 一进录屏流程（准备共享 / 录制中）就藏起「显示顶部」，免得被录进画面 */
 #btnRec .recDot{transition:fill .2s}
 #btnRec.on{background:var(--ink);border-color:var(--ink);color:#fff}
 #btnRec.on:hover{background:var(--accent);border-color:var(--accent)}
@@ -425,7 +428,7 @@ a.btn{text-decoration:none}
     <button type="button" role="radio" data-sec="20" aria-checked="false">20 秒</button>
     <button type="button" role="radio" data-sec="0" aria-checked="false">手动</button>
   </div>
-  <p class="rec-tip">录舞台画面 + 卡包音效。按钮、弹窗这类操作界面不会入镜；录屏时请让本页留在前台。</p>
+  <p class="rec-tip">录舞台画面 + 声音。背景是图片 / 地形直接录；背景是网页程序时会先请你共享「当前标签页」（选当前标签页），把背景程序连同它的音乐一起录进去。录屏时请让本页留在前台。</p>
   <p class="rec-err" id="recErr" hidden></p>
   <div class="rec-foot">
     <span class="rec-note">WebM 视频 · 停录后可下载</span>
