@@ -1,55 +1,13 @@
-      const bw = parseFloat(scs.borderLeftWidth) || 1;
-      ctx.fillStyle = scs.borderLeftColor; ctx.fillRect(sr.left - (parseFloat(scs.paddingLeft) || 0) - bw, sr.top, bw, sr.height);
-      recTextInBox(ctx, sub, 'left');
+  /* 背景是网页程序（iframe）：直接用共享标签页的视频帧，按范围裁切后铺满录制画布 */
+  if (REC.mode === 'video') {
+    const v = REC.video;
+    if (v && v.readyState >= 2 && v.videoWidth > 0) {
+      const sx = v.videoWidth / Math.max(1, window.innerWidth), sy = v.videoHeight / Math.max(1, window.innerHeight);
+      const dx = pageMode ? 0 : sr.left, dy = pageMode ? 0 : sr.top;
+      try { ctx.drawImage(v, dx * sx, dy * sy, cw * sx, ch * sy, dx, dy, cw, ch); } catch (e) { /* 这一帧还没解出来就先用纸色 */ }
     }
+    return true;
   }
-  const crumb = $('#crumb');
-  if (crumb) {
-    const ccs = getComputedStyle(crumb);
-    if (ccs.display !== 'none' && ccs.visibility !== 'hidden' && parseFloat(ccs.opacity) >= 0.02 && crumb.getBoundingClientRect().width > 0) {
-      const no = crumb.querySelector('.no'), nm = crumb.querySelector('.name');
-      if (no) recTextInBox(ctx, no, 'left');
-      if (nm && nm.getBoundingClientRect().width > 0) recTextInBox(ctx, nm, 'left');
-      crumb.querySelectorAll('.dots i').forEach(d => {
-        const dr = d.getBoundingClientRect(); if (dr.width < 1) return;
-        ctx.beginPath(); ctx.arc(dr.left + dr.width / 2, dr.top + dr.height / 2, dr.width / 2, 0, Math.PI * 2);
-        ctx.fillStyle = getComputedStyle(d).backgroundColor; ctx.fill();
-      });
-    }
-  }
-  bar.querySelectorAll('.actions .btn').forEach(b => recBtn(ctx, b));
-  ctx.restore();
-}
-
-/* ---------- 合成一帧 ---------- */
-function recStage(ctx, stage, sr) {
-  ctx.fillStyle = REC.PAPER; ctx.fillRect(sr.left, sr.top, sr.width, sr.height);
-  const img = $('#bgImg');
-  if (img && !img.hidden && img.complete && img.naturalWidth) {
-    const iw = img.naturalWidth, ih = img.naturalHeight, s = Math.max(sr.width / iw, sr.height / ih), dw = iw * s, dh = ih * s;
-    ctx.save(); ctx.beginPath(); ctx.rect(sr.left, sr.top, sr.width, sr.height); ctx.clip();
-    ctx.drawImage(img, sr.left + (sr.width - dw) / 2, sr.top + (sr.height - dh) / 2, dw, dh);
-    ctx.restore();
-  }
-  const gl = $('#gl');
-  if (gl && G.renderer && gl.width > 0 && !gl.hidden) {
-    try { ctx.drawImage(gl, sr.left, sr.top, sr.width, sr.height); } catch (e) { /* 画布还没准备好就跳过这一帧 */ }
-  }
-}
-
-function recPaint() {
-  const cv = REC.canvas, ctx = REC.ctx; if (!cv || !ctx) return false;
-  const stage = $('#stage'), sr = stage.getBoundingClientRect();
-  if (sr.width < 2 || sr.height < 2) return false;
-  const pageMode = REC.region === 'page';
-  const cw = pageMode ? window.innerWidth : sr.width, ch = pageMode ? window.innerHeight : sr.height;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const k = Math.max(0.5, Math.min(dpr, 2, 1920 / Math.max(cw, ch)));
-  const W = Math.max(2, Math.round(cw * k)), H = Math.max(2, Math.round(ch * k));
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  ctx.setTransform(k, 0, 0, k, pageMode ? 0 : -sr.left * k, pageMode ? 0 : -sr.top * k);
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = REC.PAPER; ctx.fillRect(pageMode ? 0 : sr.left, pageMode ? 0 : sr.top, cw, ch);
   ctx.save(); ctx.beginPath(); ctx.rect(sr.left, sr.top, sr.width, sr.height); ctx.clip();
   recStage(ctx, stage, sr);
   ctx.restore();
@@ -58,8 +16,8 @@ function recPaint() {
   return true;
 }
 
-/* 每帧渲染结束后由 render(dt) 调用：此刻 WebGL 画面还在，立刻画进合成画布 */
-function recFrame() { if (REC.busy) recPaint(); }
+/* 每帧渲染结束后由 render(dt) 调用：此刻 WebGL 画面还在，立刻画进合成画布（video 模式由 recPump 定时画） */
+function recFrame() { if (REC.busy && REC.mode !== 'video') recPaint(); }
 
 /* ---------- CanvasRecorder 控制器 ---------- */
 function recEnsure() {
@@ -73,8 +31,8 @@ function recEnsure() {
   REC.rec = CanvasRecorder.attach({
     ui: false,
     canvas: cv,
-    audio: () => (sfx.ctx && sfx.master) ? { ctx: sfx.ctx, node: sfx.master } : null,
-    beforeStart: () => { if (sfx.on) sfxResume(); },
+    audio: () => REC.videoAudio ? REC.videoAudio : ((sfx.ctx && sfx.master) ? { ctx: sfx.ctx, node: sfx.master } : null),
+    beforeStart: () => { if (sfx.on) sfxResume(); if (REC.videoAudio && REC.videoAudio.ctx.state === 'suspended') { try { REC.videoAudio.ctx.resume(); } catch (e) {} } },
     filename: 'vibe-pack',
     fps: 30,                                   // 30 帧足够顺滑，弱显卡上编码也更跟得上
     /* 优先 VP8：软件编码也能实时跟上，起录/停录更稳；不支持再退回组件默认的 VP9 → WebM → MP4 */
@@ -90,24 +48,96 @@ function recSetBusy(on) {
   REC.busy = !!on;
   const b = $('#btnRec');
   if (b) b.classList.toggle('on', !!on);
+  document.body.classList.toggle('rec-busy', !!on);      // 录屏中连「显示顶部」小按钮也藏起来，免得被录进去
+}
+
+/* ---------- 录制计时：页内计时条 + PiP 小窗 ---------- */
+function recHudTime(t) { const a = $('#recTime'); if (a) a.textContent = t; if (REC.pipTime) REC.pipTime.textContent = t; }
+function recHudScope(t) { const a = $('#recScope'); if (a) a.textContent = t; if (REC.pipScope) REC.pipScope.textContent = t; }
+
+/* Document PiP：把计时条 + 停止按钮放进页面之外的系统小窗，录屏画面里就不会出现操作条 */
+function recPipOpen() {
+  if (typeof documentPictureInPicture === 'undefined' || !documentPictureInPicture || typeof documentPictureInPicture.requestWindow !== 'function') return Promise.resolve(null);
+  let p;
+  try { p = documentPictureInPicture.requestWindow({ width: 316, height: 84 }); } catch (e) { return Promise.resolve(null); }
+  return Promise.resolve(p).then(win => {
+    REC.pipWin = win; REC.pipTime = null; REC.pipScope = null;
+    try {
+      const d = win.document;
+      d.title = '录屏中 · VIBE PACK';
+      d.body.style.cssText = 'margin:0;height:100vh;width:100vw;display:flex;align-items:center;gap:10px;padding:0 14px;box-sizing:border-box;background:#141C18;color:#fff;font:13px/1.3 system-ui,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden';
+      d.body.innerHTML = '<i style="width:9px;height:9px;border-radius:50%;background:#FF5A5A;flex:none"></i>'
+        + '<span id="pipTime" style="font:700 18px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;min-width:50px">00:00</span>'
+        + '<span id="pipScope" style="flex:1;min-width:0;font-size:12px;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span>'
+        + '<button id="pipStop" type="button" style="flex:none;height:28px;padding:0 12px;border:0;border-radius:999px;background:#fff;color:#141C18;font:600 12px/1 system-ui,sans-serif;cursor:pointer">停止并保存</button>';
+      REC.pipTime = d.getElementById('pipTime'); REC.pipScope = d.getElementById('pipScope');
+      d.getElementById('pipStop').addEventListener('click', () => recStop());
+      win.addEventListener('pagehide', () => { REC.pipWin = null; REC.pipTime = REC.pipScope = null; if (REC.busy) recStop(); });
+    } catch (e) { /* 样式写不进去也不影响计时与停止 */ }
+    if (REC.busy) recHudTime(recClock((performance.now() - REC.startedAt) / 1000));
+    return win;
+  }).catch(() => null);
+}
+function recPipClose() {
+  const w = REC.pipWin; REC.pipWin = null; REC.pipTime = REC.pipScope = null;
+  if (w) { try { w.close(); } catch (e) {} }
+}
+
+/* ---------- video 模式：共享标签页的真实画面 ---------- */
+function recBgFrameOn() { const f = $('#bgFrame'); return !!(f && !f.hidden && f.getAttribute('src')); }
+function recVideoStop() {
+  clearInterval(REC.pump); REC.pump = 0;
+  REC.mode = 'canvas';
+  const v = REC.video;
+  if (v) { try { v.pause(); } catch (e) {} try { v.srcObject = null; } catch (e) {} }
+  REC.video = null;
+  if (REC.videoStream) { try { REC.videoStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); } catch (e) {} REC.videoStream = null; }
+  if (REC.videoAudio) { try { REC.videoAudio.ctx.close(); } catch (e) {} REC.videoAudio = null; }
+}
+function recVideoBegin(stream) {
+  REC.videoStream = stream;
+  let v = REC.video;
+  if (!v) {
+    v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.setAttribute('aria-hidden', 'true');
+    v.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;';
+    document.body.appendChild(v); REC.video = v;
+  }
+  v.srcObject = stream;
+  try { const pl = v.play(); if (pl && typeof pl.catch === 'function') pl.catch(() => {}); } catch (e) {}
+  /* 标签页的声音（卡包音效 + 背景程序自己放的音乐）都在这条音轨里；转成 WebAudio 节点交给 CanvasRecorder */
+  try {
+    const at = stream.getAudioTracks()[0];
+    if (at) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const actx = new AC();
+      const src = actx.createMediaStreamSource(new MediaStream([at]));
+      REC.videoAudio = { ctx: actx, node: src };
+    }
+  } catch (e) { REC.videoAudio = null; }
+  /* 用户从浏览器的「停止共享」结束时跟着收尾 */
+  stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (REC.busy && REC.mode === 'video') recStop(); }));
+  REC.mode = 'video';
 }
 
 function recOnStart(limit) {
   REC.startedAt = performance.now();
-  $('#recTime').textContent = '00:00';
-  $('#recScope').textContent = '录制中 · ' + (REC.region === 'page' ? '整个页面' : '不含顶部');
+  recHudTime('00:00');
+  recHudScope('录制中 · ' + (REC.region === 'page' ? '整个页面' : '不含顶部'));
   clearInterval(REC.tick);
-  REC.tick = setInterval(() => { $('#recTime').textContent = recClock((performance.now() - REC.startedAt) / 1000); }, 200);
+  REC.tick = setInterval(() => { recHudTime(recClock((performance.now() - REC.startedAt) / 1000)); }, 200);
+  if (!REC.pipWin) { const bar = $('#recBar'); if (bar) bar.hidden = false; }   // 有 PiP 小窗就不再显示页内计时条（它会入镜）
   wake();
 }
 
 function recHideBars() {
   clearInterval(REC.tick); REC.tick = 0;
   const bar = $('#recBar'); if (bar) bar.hidden = true;
+  recPipClose();
 }
 
 function recOnDone(blob, info) {
-  recSetBusy(false); recHideBars();
+  recSetBusy(false); recHideBars(); recVideoStop(); document.body.classList.remove('rec-arm');
   REC.lastInfo = { mime: info.mime, size: info.size, durationMs: info.durationMs, filename: info.filename, url: info.url };
   const dl = $('#recDl'); dl.href = info.url; dl.download = info.filename || 'vibe-pack.webm';
   $('#recInfo').innerHTML = '视频已生成 · <b>' + fmtSize(info.size) + '</b> · ' + recClock(info.durationMs / 1000);
@@ -115,33 +145,74 @@ function recOnDone(blob, info) {
 }
 
 function recOnError(msg) {
-  recSetBusy(false); recHideBars();
+  recSetBusy(false); recHideBars(); recVideoStop(); document.body.classList.remove('rec-arm');
   toast('录屏失败：' + msg, 3600);
 }
 
 /* ---------- 开始 / 停止 / 设置浮层 ---------- */
-function recStart(sec) {
-  if (REC.busy) return;
+async function recStart(sec) {
+  if (REC.busy || REC.preparing) return;
   if (!recSupported()) { toast('当前浏览器不支持录屏，请换 Chrome / Edge 试试'); return; }
   recEnsure();
-  recPopClose(); $('#recRes').hidden = true;
+  recPopClose(); $('#recRes').hidden = true; $('#recBar').hidden = true;
+  document.body.classList.add('rec-arm');                 // 从此刻起就不显示「显示顶部」等会入镜的浮钮
+  const s = (sec == null ? REC.dur : sec) || 0;
+  const useVideo = recBgFrameOn() && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  REC.mode = 'canvas'; REC.videoAudio = null;
+
+  if (useVideo) {
+    REC.preparing = true;
+    /* getDisplayMedia 与 requestWindow 都要求用户手势：必须在点击的同一拍里一起发出 */
+    let gdmP, pipP;
+    try {
+      gdmP = navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
+    } catch (e) { gdmP = Promise.reject(e); }
+    if (gdmP && typeof gdmP.catch === 'function') gdmP.catch(() => {});
+    pipP = recPipOpen();
+    let stream = null;
+    try { stream = await gdmP; }
+    catch (err) {
+      REC.preparing = false; await pipP; recPipClose(); document.body.classList.remove('rec-arm');
+      const denied = err && (err.name === 'NotAllowedError' || err.name === 'AbortError');
+      toast(denied ? '录屏要先允许共享「当前标签页」，背景程序才录得进去' : ('没能开始共享屏幕：' + ((err && err.message) || err)), 4200);
+      return;
+    }
+    await pipP;
+    recVideoBegin(stream);
+    try {
+      const t = stream.getVideoTracks()[0], ds = t && t.getSettings ? t.getSettings().displaySurface : '';
+      if (ds && ds !== 'browser') toast('提示：要共享「当前标签页」，背景程序才在画面里', 3600);
+    } catch (e) {}
+    recSetBusy(true);
+    /* 等视频流出第一帧（不然开头几帧是纸色）、并等页面把「录屏中」的状态画上去（藏起会入镜的按钮），再起录 */
+    try { await new Promise(res => { const v = REC.video; if (!v || v.readyState >= 2) { res(); return; } v.addEventListener('loadeddata', res, { once: true }); setTimeout(res, 1200); }); } catch (e) {}
+    try { await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res))); } catch (e) {}
+    recPaint();
+    const ok = REC.rec.begin(s);
+    REC.preparing = false;
+    if (!ok) { recSetBusy(false); recHideBars(); recVideoStop(); document.body.classList.remove('rec-arm'); return; }
+    clearInterval(REC.pump);
+    REC.pump = setInterval(() => { if (REC.busy && REC.mode === 'video') recPaint(); }, 1000 / 30);
+    wake();
+    return;
+  }
+
   recSetBusy(true);
   REC.startedAt = performance.now();
   recPaint();
-  const s = (sec == null ? REC.dur : sec) || 0;
   const ok = REC.rec.begin(s);
-  if (!ok) { recSetBusy(false); return; }
-  $('#recTime').textContent = '00:00';
-  $('#recScope').textContent = '录制中 · ' + (REC.region === 'page' ? '整个页面' : '不含顶部');
-  $('#recBar').hidden = false;
+  if (!ok) { recSetBusy(false); document.body.classList.remove('rec-arm'); return; }
+  recHudTime('00:00');
+  recHudScope('录制中 · ' + (REC.region === 'page' ? '整个页面' : '不含顶部'));
+  if (!REC.pipWin) $('#recBar').hidden = false;
   clearInterval(REC.tick);
-  REC.tick = setInterval(() => { $('#recTime').textContent = recClock((performance.now() - REC.startedAt) / 1000); }, 200);
+  REC.tick = setInterval(() => { recHudTime(recClock((performance.now() - REC.startedAt) / 1000)); }, 200);
   wake();
 }
 function recStop() {
-  if (!REC.busy || !REC.rec) return;
+  if (!REC.busy || !REC.rec || REC.preparing) return;
   REC.rec.stop();
-  if (REC.rec.state === 'idle') { recSetBusy(false); recHideBars(); }   // 已经结束了却没回调（极端情况）就复位
+  if (REC.rec.state === 'idle') { recSetBusy(false); recHideBars(); recVideoStop(); document.body.classList.remove('rec-arm'); }   // 已经结束了却没回调（极端情况）就复位
 }
 
 function recSyncChoices() {
