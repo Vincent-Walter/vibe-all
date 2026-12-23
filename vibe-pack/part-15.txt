@@ -6,7 +6,9 @@
             改成请用户共享「当前标签页」（getDisplayMedia），把标签页的真实画面按范围（整页 / 只舞台）裁一帧
             画进录制画布，标签页的声音（卡包音效 + 背景程序自己放的音乐）也一起录进去；
             计时 / 停止按钮放进 Document PiP 小窗里，免得录进画面（不支持 PiP 的浏览器退回页内计时条）。
-   录制范围：「整个页面」或「不含顶部（只录舞台）」。
+   录制范围：「整个页面」或「不含顶部（只录舞台）」；鼠标光标可选「显示光标 / 不显示光标」（画布模式自绘光标，video 模式用 cursor 约束）。
+   video 模式的声音：标签页音频默认会被 Chrome 当人声处理（单声道 + 降噪 + 自动增益，录音乐发闷、忽大忽小），
+            所以取流时要求双声道并关掉降噪 / 自动增益；不支持时逐级退回默认参数。AudioContext 固定 48 kHz 与标签页音轨一致。
    ========================================================= */
 const REC = {
   busy: false, preparing: false, region: 'page', dur: 10, lastInfo: null,
@@ -15,6 +17,7 @@ const REC = {
   video: null, videoStream: null, videoAudio: null, pump: 0,
   pipWin: null, pipTime: null, pipScope: null,
   LS: 'vibe-pack.rec.v1', PAPER: '#F4F1EA',
+  cursor: true, runCursor: true, pt: null,          // 是否录鼠标光标（runCursor 是本次录制开始时定下的值）；pt 是最近一次指针位置
 };
 
 const recClock = sec => { sec = Math.max(0, Math.round(sec || 0)); return pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60); };
@@ -207,6 +210,32 @@ function recToast(ctx) {
   ctx.fillStyle = cs.color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillText(text, r.left + (r.width - w) / 2, recBase(r, fb.asc, fb.desc));
   ctx.restore();
+}
+
+/* ---------- 鼠标光标 ----------
+   画布模式（地形 / 图片背景）是自己重画每一帧交给 canvas.captureStream 的，系统鼠标不会被录进去：
+   打开「显示光标」时按最近一次 pointermove 的位置把光标箭头画进合成画布。video 模式的光标由共享画面自带，这里不重复画。 */
+const REC_CURSOR_PATH = 'M0 0 L0 16.6 L4.1 12.9 L6.9 19.4 L9.7 18.1 L6.9 11.8 L12.5 11.8 Z';
+function recCursor(ctx, sr, pageMode) {
+  if (!REC.runCursor || !REC.pt) return;
+  const x = REC.pt.x, y = REC.pt.y;
+  if (pageMode) { if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return; }
+  else if (x < sr.left || x > sr.right || y < sr.top || y > sr.bottom) return;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(1.12, 1.12);
+  const p = new Path2D(REC_CURSOR_PATH);
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1.2;
+  ctx.fillStyle = '#FFFFFF'; ctx.fill(p);
+  ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.lineJoin = 'round'; ctx.lineWidth = 1.35; ctx.strokeStyle = '#1C2A23'; ctx.stroke(p);
+  ctx.restore();
+}
+function recTrackPointer() {
+  const set = e => { if (e.pointerType === 'touch') return; REC.pt = { x: e.clientX, y: e.clientY }; };
+  window.addEventListener('pointermove', set, { capture: true, passive: true });
+  window.addEventListener('pointerdown', set, { capture: true, passive: true });
+  document.addEventListener('mouseout', e => { if (!e.relatedTarget) REC.pt = null; });
+  window.addEventListener('blur', () => { REC.pt = null; });
 }
 
 /* ---------- 顶栏（整页录制时把顶栏画进画面） ---------- */
