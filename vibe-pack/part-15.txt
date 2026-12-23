@@ -1,12 +1,19 @@
 /* =========================================================
    85 · 录屏开关（内联 CanvasRecorder）+「隐藏顶部」
-   录屏：把 3D 画布 / 自定义图片背景 / 顶栏·提示·状态 合成到一张 2D 画布，
-        交给 CanvasRecorder（canvas.captureStream + Web Audio）录制；
-        录制范围：「整个页面」或「不含顶部（只录舞台）」。
+   录屏有两条路：
+     canvas 地形 / 图片背景：把 3D 画布 / 背景图 / 顶栏·提示·状态 合成到一张 2D 画布，交给 CanvasRecorder 录；
+     video  背景是网页程序（iframe）时，iframe 的像素不在 WebGL / 画布里，合成画布画不出来：
+            改成请用户共享「当前标签页」（getDisplayMedia），把标签页的真实画面按范围（整页 / 只舞台）裁一帧
+            画进录制画布，标签页的声音（卡包音效 + 背景程序自己放的音乐）也一起录进去；
+            计时 / 停止按钮放进 Document PiP 小窗里，免得录进画面（不支持 PiP 的浏览器退回页内计时条）。
+   录制范围：「整个页面」或「不含顶部（只录舞台）」。
    ========================================================= */
 const REC = {
-  busy: false, region: 'page', dur: 10, lastInfo: null,
+  busy: false, preparing: false, region: 'page', dur: 10, lastInfo: null,
+  mode: 'canvas',                                  // 'canvas' 合成画布 | 'video' 共享标签页的真实画面
   canvas: null, ctx: null, rec: null, startedAt: 0, tick: 0,
+  video: null, videoStream: null, videoAudio: null, pump: 0,
+  pipWin: null, pipTime: null, pipScope: null,
   LS: 'vibe-pack.rec.v1', PAPER: '#F4F1EA',
 };
 
@@ -215,3 +222,55 @@ function recTopbar(ctx) {
   if (sub) {
     const scs = getComputedStyle(sub), sr = sub.getBoundingClientRect();
     if (scs.display !== 'none' && sr.width > 0) {
+      const bw = parseFloat(scs.borderLeftWidth) || 1;
+      ctx.fillStyle = scs.borderLeftColor; ctx.fillRect(sr.left - (parseFloat(scs.paddingLeft) || 0) - bw, sr.top, bw, sr.height);
+      recTextInBox(ctx, sub, 'left');
+    }
+  }
+  const crumb = $('#crumb');
+  if (crumb) {
+    const ccs = getComputedStyle(crumb);
+    if (ccs.display !== 'none' && ccs.visibility !== 'hidden' && parseFloat(ccs.opacity) >= 0.02 && crumb.getBoundingClientRect().width > 0) {
+      const no = crumb.querySelector('.no'), nm = crumb.querySelector('.name');
+      if (no) recTextInBox(ctx, no, 'left');
+      if (nm && nm.getBoundingClientRect().width > 0) recTextInBox(ctx, nm, 'left');
+      crumb.querySelectorAll('.dots i').forEach(d => {
+        const dr = d.getBoundingClientRect(); if (dr.width < 1) return;
+        ctx.beginPath(); ctx.arc(dr.left + dr.width / 2, dr.top + dr.height / 2, dr.width / 2, 0, Math.PI * 2);
+        ctx.fillStyle = getComputedStyle(d).backgroundColor; ctx.fill();
+      });
+    }
+  }
+  bar.querySelectorAll('.actions .btn').forEach(b => recBtn(ctx, b));
+  ctx.restore();
+}
+
+/* ---------- 合成一帧 ---------- */
+function recStage(ctx, stage, sr) {
+  ctx.fillStyle = REC.PAPER; ctx.fillRect(sr.left, sr.top, sr.width, sr.height);
+  const img = $('#bgImg');
+  if (img && !img.hidden && img.complete && img.naturalWidth) {
+    const iw = img.naturalWidth, ih = img.naturalHeight, s = Math.max(sr.width / iw, sr.height / ih), dw = iw * s, dh = ih * s;
+    ctx.save(); ctx.beginPath(); ctx.rect(sr.left, sr.top, sr.width, sr.height); ctx.clip();
+    ctx.drawImage(img, sr.left + (sr.width - dw) / 2, sr.top + (sr.height - dh) / 2, dw, dh);
+    ctx.restore();
+  }
+  const gl = $('#gl');
+  if (gl && G.renderer && gl.width > 0 && !gl.hidden) {
+    try { ctx.drawImage(gl, sr.left, sr.top, sr.width, sr.height); } catch (e) { /* 画布还没准备好就跳过这一帧 */ }
+  }
+}
+
+function recPaint() {
+  const cv = REC.canvas, ctx = REC.ctx; if (!cv || !ctx) return false;
+  const stage = $('#stage'), sr = stage.getBoundingClientRect();
+  if (sr.width < 2 || sr.height < 2) return false;
+  const pageMode = REC.region === 'page';
+  const cw = pageMode ? window.innerWidth : sr.width, ch = pageMode ? window.innerHeight : sr.height;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const k = Math.max(0.5, Math.min(dpr, 2, 1920 / Math.max(cw, ch)));
+  const W = Math.max(2, Math.round(cw * k)), H = Math.max(2, Math.round(ch * k));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  ctx.setTransform(k, 0, 0, k, pageMode ? 0 : -sr.left * k, pageMode ? 0 : -sr.top * k);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = REC.PAPER; ctx.fillRect(pageMode ? 0 : sr.left, pageMode ? 0 : sr.top, cw, ch);
