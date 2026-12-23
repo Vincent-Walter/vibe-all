@@ -669,3 +669,4 @@ ${opts.trigger ? '' : `<button class="fab pos-${esc(position)}" type="button" ar
     download
   };
 });
+//（注：内容由AI生成）
