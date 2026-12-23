@@ -13,6 +13,7 @@
   ctx.restore();
   recHint(ctx); recStatus(ctx); recToast(ctx);
   if (pageMode) recTopbar(ctx);
+  recCursor(ctx, sr, pageMode);
   return true;
 }
 
@@ -109,8 +110,18 @@ function recVideoBegin(stream) {
   try {
     const at = stream.getAudioTracks()[0];
     if (at) {
+      /* 兜底：若浏览器没按取流约束把音轨调成立体声、或还开着降噪 / 自动增益，再试一次事后调整（不支持会拒绝，忽略即可） */
+      try {
+        const st = at.getSettings ? at.getSettings() : null;
+        if (st && (st.channelCount === 1 || st.noiseSuppression || st.autoGainControl)) {
+          const pc = at.applyConstraints({ channelCount: 2, noiseSuppression: false, autoGainControl: false });
+          if (pc && typeof pc.catch === 'function') pc.catch(() => {});
+        }
+      } catch (e0) {}
       const AC = window.AudioContext || window.webkitAudioContext;
-      const actx = new AC();
+      /* 与标签页音轨同为 48 kHz，避免音频在 WebAudio 里二次重采样；playback 模式缓冲更大，跟画面一样稳 */
+      let actx = null;
+      try { actx = new AC({ sampleRate: 48000, latencyHint: 'playback' }); } catch (e1) { actx = new AC(); }
       const src = actx.createMediaStreamSource(new MediaStream([at]));
       REC.videoAudio = { ctx: actx, node: src };
     }
@@ -140,7 +151,6 @@ function recOnDone(blob, info) {
   recSetBusy(false); recHideBars(); recVideoStop(); document.body.classList.remove('rec-arm');
   REC.lastInfo = { mime: info.mime, size: info.size, durationMs: info.durationMs, filename: info.filename, url: info.url };
   const dl = $('#recDl'); dl.href = info.url; dl.download = info.filename || 'vibe-pack.webm';
-  $('#recInfo').innerHTML = '视频已生成 · <b>' + fmtSize(info.size) + '</b> · ' + recClock(info.durationMs / 1000);
   const res = $('#recRes'); res.hidden = false;
 }
 
@@ -150,11 +160,34 @@ function recOnError(msg) {
 }
 
 /* ---------- 开始 / 停止 / 设置浮层 ---------- */
+function recGdmAudio() {
+  /* 标签页音频默认被当成「人声」：单声道 + 降噪 + 自动增益 → 录音乐发闷、忽大忽小、没有立体声。
+     这里要求双声道并关掉降噪 / 自动增益；echoCancellation:false 在部分 Chrome 上会让请求直接报 NotReadableError，故不写进首选。 */
+  return { channelCount: 2, noiseSuppression: false, autoGainControl: false, voiceIsolation: false };
+}
+async function recAskDisplay() {
+  const md = navigator.mediaDevices;
+  const video = { displaySurface: 'browser', frameRate: 30, cursor: REC.runCursor ? 'always' : 'never' };
+  const base = { video, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' };
+  try {
+    return await md.getDisplayMedia(Object.assign({ audio: recGdmAudio() }, base));
+  } catch (err) {
+    if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) throw err;
+    /* 这套音频约束不被当前浏览器接受：退回默认声音设置再试一次 */
+    try { return await md.getDisplayMedia(Object.assign({ audio: true }, base)); }
+    catch (err2) {
+      if (err2 && (err2.name === 'NotAllowedError' || err2.name === 'AbortError')) throw err2;
+      /* 最后连 cursor 也不指定，兼容更老的浏览器 */
+      return await md.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
+    }
+  }
+}
 async function recStart(sec) {
   if (REC.busy || REC.preparing) return;
   if (!recSupported()) { toast('当前浏览器不支持录屏，请换 Chrome / Edge 试试'); return; }
   recEnsure();
   recPopClose(); $('#recRes').hidden = true; $('#recBar').hidden = true;
+  REC.runCursor = REC.cursor;
   document.body.classList.add('rec-arm');                 // 从此刻起就不显示「显示顶部」等会入镜的浮钮
   const s = (sec == null ? REC.dur : sec) || 0;
   const useVideo = recBgFrameOn() && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
@@ -165,7 +198,7 @@ async function recStart(sec) {
     /* getDisplayMedia 与 requestWindow 都要求用户手势：必须在点击的同一拍里一起发出 */
     let gdmP, pipP;
     try {
-      gdmP = navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
+      gdmP = recAskDisplay();
     } catch (e) { gdmP = Promise.reject(e); }
     if (gdmP && typeof gdmP.catch === 'function') gdmP.catch(() => {});
     pipP = recPipOpen();
@@ -218,15 +251,17 @@ function recStop() {
 function recSyncChoices() {
   $$('#recPop [data-region]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.region === REC.region)));
   $$('#recPop [data-sec]').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.sec === REC.dur)));
+  $$('#recPop [data-cursor]').forEach(b => b.setAttribute('aria-checked', String((b.dataset.cursor === '1') === REC.cursor)));
 }
 function recLoadPrefs() {
   try {
     const d = JSON.parse(localStorage.getItem(REC.LS) || 'null') || {};
     if (d.region === 'page' || d.region === 'stage') REC.region = d.region;
     if (d.dur === 10 || d.dur === 20 || d.dur === 0) REC.dur = d.dur;
+    if (d.cursor === true || d.cursor === false) REC.cursor = d.cursor;
   } catch (e) { /* 读不到就用默认 */ }
 }
-function recSavePrefs() { try { localStorage.setItem(REC.LS, JSON.stringify({ region: REC.region, dur: REC.dur })); } catch (e) { /* 隐私模式忽略 */ } }
+function recSavePrefs() { try { localStorage.setItem(REC.LS, JSON.stringify({ region: REC.region, dur: REC.dur, cursor: REC.cursor })); } catch (e) { /* 隐私模式忽略 */ } }
 
 function recPopClose() { const p = $('#recPop'); if (p) p.hidden = true; const b = $('#btnRec'); if (b) b.setAttribute('aria-expanded', 'false'); }
 function recPopOpen() {
@@ -253,9 +288,10 @@ function recBind() {
   });
   $('#recPop').addEventListener('click', e => {
     e.stopPropagation();
-    const b = e.target.closest('[data-region],[data-sec]'); if (!b) return;
+    const b = e.target.closest('[data-region],[data-sec],[data-cursor]'); if (!b) return;
     if (b.dataset.region) REC.region = b.dataset.region === 'stage' ? 'stage' : 'page';
     if (b.dataset.sec != null) REC.dur = +b.dataset.sec;
+    if (b.dataset.cursor != null) REC.cursor = b.dataset.cursor === '1';
     recSavePrefs(); recSyncChoices();
   });
   $('#recGo').addEventListener('click', () => recStart(REC.dur));
@@ -270,6 +306,7 @@ function recBind() {
   window.addEventListener('resize', () => { if (!$('#recPop').hidden) recPopOpen(); });
   window.addEventListener('pagehide', () => { if (REC.busy && REC.rec) REC.rec.stop(); });
 
+  recTrackPointer();
   /* 隐藏顶部 / 恢复顶部 */
   $('#btnTop').addEventListener('click', () => setTopHidden(true));
   $('#btnTopShow').addEventListener('click', () => setTopHidden(false));
