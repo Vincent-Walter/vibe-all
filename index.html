@@ -15,7 +15,8 @@
   顶栏「背景」：上传图片、上传一个 .html 网页程序、填一个网页地址，或直接选作品集里的一个程序，替换等高线地形背景（存在 IndexedDB）。
   顶栏「隐藏卡包」：把卡包和卡片收起来；这时背景程序可以直接操作。
   顶栏「录屏」：调起内联的 canvas-recorder.js（v1.0.1，原样，放在脚本末尾），把 3D 画面 + 自绘的顶栏/提示/状态合成为一张 2D 画布来录
-        （WebM：VP8 + WebAudio 音效轨）；可选「整个页面 / 不含顶部（只录舞台）」与 10 秒 / 20 秒 / 手动，录完点「下载视频」。
+        （WebM：VP8 + WebAudio 音效轨）；可选「整个页面 / 不含顶部（只录舞台）」与 10 秒 / 20 秒 / 手动，录完点「下载视频」；
+        鼠标光标可选「显示光标 / 不显示光标」；共享标签页录网页程序背景时，声音要求 48 kHz 双声道并关闭降噪 / 自动增益（不支持时逐级退回默认）。
         背景换成了网页程序（iframe）时，合成分不出来 iframe 的像素：改为请用户共享「当前标签页」（getDisplayMedia），按范围裁一帧画进录制画布，
         标签页的声音也一起录；计时/停止条放在 Document PiP 小窗里（不支持 PiP 的浏览器退回页内计时条）。
   顶栏「隐藏顶部」：隐藏整条顶栏让舞台铺满（状态记在 IndexedDB）；右上角留一个淡色的「显示顶部」小按钮恢复。
@@ -297,6 +298,7 @@ body.rec-arm .topshow{display:none}                           /* 一进录屏流
 .rec-seg button:hover{border-color:var(--ink)}
 .rec-seg button[aria-checked="true"]{border-color:var(--ink);background:rgba(28,42,35,.045);box-shadow:inset 0 0 0 1px var(--ink)}
 .rec-durs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rec-durs.two{grid-template-columns:1fr 1fr}
 .rec-durs button{height:30px;border-radius:999px;border:1px solid var(--line-2);background:#fff;font-size:12px;font-weight:500;color:var(--ink-2);transition:background .2s,border-color .2s,color .2s}
 .rec-durs button:hover{border-color:var(--ink);color:var(--ink)}
 .rec-durs button[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -427,6 +429,11 @@ a.btn{text-decoration:none}
     <button type="button" role="radio" data-sec="10" aria-checked="true">10 秒</button>
     <button type="button" role="radio" data-sec="20" aria-checked="false">20 秒</button>
     <button type="button" role="radio" data-sec="0" aria-checked="false">手动</button>
+  </div>
+  <div class="rec-lab">鼠标光标</div>
+  <div class="rec-durs two" role="radiogroup" aria-label="鼠标光标">
+    <button type="button" role="radio" data-cursor="1" aria-checked="true">显示光标</button>
+    <button type="button" role="radio" data-cursor="0" aria-checked="false">不显示光标</button>
   </div>
   <p class="rec-tip">录舞台画面 + 声音。背景是图片 / 地形直接录；背景是网页程序时会先请你共享「当前标签页」（选当前标签页），把背景程序连同它的音乐一起录进去。录屏时请让本页留在前台。</p>
   <p class="rec-err" id="recErr" hidden></p>
