@@ -1,0 +1,29 @@
+name: Import ROLLY game
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-rolly.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and commit ROLLY game
+        run: |
+          curl -fsSL --retry 3 "https://aka.doubaocdn.com/s/bXK9Sv7vJh" -o "ROLLY-云上羊年.html"
+          SIZE=$(wc -c < "ROLLY-云上羊年.html")
+          echo "downloaded size: $SIZE"
+          test "$SIZE" -gt 320000
+          test "$SIZE" -lt 340000
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "ROLLY-云上羊年.html"
+          git rm ".github/workflows/import-rolly.yml"
+          git commit -m "Update ROLLY game: quick tutorials & respawn, sheep scream, tumble"
+          git push origin HEAD:main
