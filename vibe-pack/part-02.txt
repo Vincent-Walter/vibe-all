@@ -170,27 +170,3 @@ async function buildSite(blob, entryName) {
     page: entry, pages: [...pages.keys()], resolve: ref => resolveRef(dirOf(entry), ref),
   };
 }
-
-/* =========================================================
-   30 · 内置示例程序（每个都是一份完整的单文件网页，点卡即运行）
-   ========================================================= */
-const DEMO_FONTS = '<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">';
-const DEMO_CSS = `
-:root{--paper:#F4F1EA;--ink:#1C2A23;--ink2:#55625A;--line:rgba(28,42,35,.14);--acc:#2F6BFF}
-*{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:var(--paper);color:var(--ink);font:14px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-header{display:flex;align-items:baseline;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
-header b{font:700 22px/1 "Barlow Condensed","Noto Sans SC",sans-serif;letter-spacing:.06em}
-header span{color:var(--ink2);font-size:12px}
-main{flex:1;min-height:0;position:relative}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.panel{position:absolute;left:14px;right:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 14px;background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px}
-label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2)}
-input[type=range]{accent-color:var(--acc);width:130px}
-button{font:inherit;border:1px solid var(--ink);background:var(--ink);color:#fff;border-radius:999px;padding:6px 14px;cursor:pointer}
-button.ghost{background:transparent;color:var(--ink)}
-output{font:700 18px/1 "Barlow Condensed",sans-serif;min-width:2.2em}
-.read{margin-left:auto;font-size:12px;color:var(--ink2)}
-.read b{font:700 18px/1 "Barlow Condensed",sans-serif;color:var(--ink);margin:0 3px}
-`;
-const demoDoc = (title, accent, body, js, css = '') =>

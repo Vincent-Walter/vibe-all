@@ -31,8 +31,8 @@ const PACKS = [
   { name: '极光线', en: 'AURORA', color: '#6B47E0' },
 ];
 const ACCENTS = ['#2F6BFF', '#EE4B7C', '#2E8B57', '#0E8FA3', '#EF6A2B', '#6B47E0', '#C08A1E', '#1C2A23'];
-const KIND_LABEL = { demo: '示例程序', url: '网页程序', html: 'HTML 单文件', zip: 'ZIP 文件包' };
-/* 示例和上传的文件包若填了跳转地址，点卡就打开那个地址，按网页程序算 */
+const KIND_LABEL = { url: '网页程序', html: 'HTML 单文件', zip: 'ZIP 文件包' };
+/* 上传的文件包若填了跳转地址，点卡就打开那个地址，按网页程序算 */
 const kindLabel = w => (w.url && w.kind !== 'url') ? '网页程序' : (KIND_LABEL[w.kind] || '网页程序');
 /* 跳转地址：可以是 http(s) 网址，也可以是相对本页的程序文件名（如 compass.html、sub/page.html）。
    程序和本页（index.html）放在同一目录时，填文件名即可；相对地址按本页地址解析。 */
@@ -54,14 +54,7 @@ function parseLink(raw) {
 const PER_PACK = 5;
 const MAX_FILE = 80 * 1024 * 1024;
 
-/* 内置示例作品：演示「点卡即运行」，可在图鉴里删掉或改掉 */
-const DEMO_WORKS = [
-  { id: 'demo-contour', kind: 'demo', demo: 'contour', name: '等高线', tagline: '噪声地形 · 实时等高线', rarity: 3, tags: ['Canvas', '生成艺术'], accent: '#2F6BFF' },
-  { id: 'demo-compass', kind: 'demo', demo: 'compass', name: '罗盘', tagline: '拖动指针 · 弹簧阻尼寻北', rarity: 1, tags: ['物理', '交互'], accent: '#EF6A2B' },
-  { id: 'demo-cadence', kind: 'demo', demo: 'cadence', name: '步频', tagline: '徒步节拍器 · 轻点测速', rarity: 2, tags: ['WebAudio', '工具'], accent: '#2E8B57' },
-  { id: 'demo-track', kind: 'demo', demo: 'track', name: '轨迹', tagline: '环线回放 · 海拔剖面', rarity: 2, tags: ['数据可视化'], accent: '#6B47E0' },
-  { id: 'demo-sunrise', kind: 'demo', demo: 'sunrise', name: '日出', tagline: '拖动时间 · 看天空换色', rarity: 0, tags: ['色彩', '小工具'], accent: '#EE4B7C' },
-];
+/* 内置示例程序已移除（deletedDemos / overrides 字段保留用于兼容旧版本导出的清单） */
 
 const store = {
   db: null,
@@ -117,12 +110,11 @@ async function loadStore() {
   refreshWorks();
 }
 
-/* 把自动加载的同级网页、示例作品、用户作品切成若干包（每包最多 5 张，尽量均分） */
+/* 把自动加载的同级网页和用户作品切成若干包（每包最多 5 张，尽量均分） */
 function refreshWorks() {
   const auto = store.auto.filter(w => !store.autoHidden.includes(w.id)).map(w => ({ ...w, ...(store.autoMeta[w.id] || {}) }));
-  const demos = DEMO_WORKS.filter(d => !store.deletedDemos.has(d.id)).map(d => ({ ...d, ...(store.overrides[d.id] || {}) }));
   const mine = store.userWorks.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-  store.works = [...auto, ...demos, ...mine];
+  store.works = [...auto, ...mine];
   const n = store.works.length, np = Math.max(1, Math.ceil(n / PER_PACK)), base = Math.floor(n / np), extra = n % np;
   store.packs = [];
   let k = 0;
@@ -148,7 +140,7 @@ async function importManifest(json) {
     else skipped++;
   }
   if (json.overrides && typeof json.overrides === 'object') { store.overrides = { ...store.overrides, ...json.overrides }; await saveMeta('overrides', store.overrides); }
-  if (Array.isArray(json.deletedDemos)) { store.deletedDemos = new Set(json.deletedDemos); await saveMeta('deletedDemos', [...store.deletedDemos]); }   // 以清单为准：导出时还在的示例会回来
+  if (Array.isArray(json.deletedDemos)) { store.deletedDemos = new Set(json.deletedDemos); await saveMeta('deletedDemos', [...store.deletedDemos]); }   // 兼容旧版本清单（示例程序已移除，仅保留字段）
   store.userWorks = await dbAll('works');
   refreshWorks();
   return { added, skipped };
@@ -170,3 +162,15 @@ const MIME = {
   txt: 'text/plain;charset=utf-8', md: 'text/markdown;charset=utf-8', csv: 'text/csv;charset=utf-8', xml: 'application/xml', pdf: 'application/pdf',
 };
 const mimeOf = p => MIME[(p.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+
+/* 示例程序移除后覆盖 index.html 里的旧「恢复默认」提示与行为 */
+setTimeout(() => {
+  const rb = document.getElementById('btnRestore');
+  if (!rb) return;
+  rb.title = '恢复隐藏的自动加载作品和本地改过的信息';
+  rb.onclick = async () => {
+    store.deletedDemos.clear(); store.overrides = {}; store.autoMeta = {}; store.autoHidden = [];
+    await saveMeta('deletedDemos', []); await saveMeta('overrides', {}); await saveMeta('autoMeta', {}); await saveMeta('autoHidden', []);
+    onWorksChanged(); toast('已恢复自动加载的作品和默认信息');
+  };
+}, 0);
