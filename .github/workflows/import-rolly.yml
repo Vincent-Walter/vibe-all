@@ -1,0 +1,34 @@
+name: Import ROLLY game
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-rolly.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download single-file game
+        run: |
+          set -e
+          curl -fsSL --retry 3 "https://aka.doubaocdn.com/s/4qVaO1aLLu" -o "ROLLY-云上羊年.html"
+          sha256sum "ROLLY-云上羊年.html"
+          test "$(stat -c%s "ROLLY-云上羊年.html")" -gt 300000
+
+      - name: Commit game and remove this workflow
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "ROLLY-云上羊年.html"
+          git rm -q ".github/workflows/import-rolly.yml"
+          git commit -q -m "feat: 添加 ROLLY · 云上羊年（左手单手版）3D 网页游戏"
+          git push -q origin HEAD:main
