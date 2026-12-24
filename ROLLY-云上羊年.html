@@ -365,17 +365,20 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
 .coach-keys:empty{display:none}
 .coach-keys span{font-size:10.5px;font-weight:700;color:var(--ink-3);margin-left:2px}
 
-/* 区域横幅 */
+/* 区域横幅：缩成顶部一条小胶囊，短暂出现，不再遮住赛道中心 */
 .stage-banner{
-  position:absolute;left:50%;top:21%;z-index:24;transform:translate(-50%,-12px);text-align:center;pointer-events:none;
-  width:max-content;max-width:calc(100vw - 16px);
-  opacity:0;visibility:hidden;transition:opacity .5s ease,transform .7s var(--ease-out),visibility .5s;
-  text-shadow:0 3px 18px rgba(54,29,14,.35);
+  position:absolute;left:50%;top:20px;z-index:28;transform:translate(-50%,-6px);pointer-events:none;
+  display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 20px);
+  padding:5px 14px 5px 6px;border-radius:99px;
+  background:rgba(255,248,234,.95);border:1px solid rgba(255,255,255,.9);
+  box-shadow:0 8px 22px rgba(50,28,15,.18),0 1px 0 #fff inset;
+  opacity:0;visibility:hidden;transition:opacity .16s ease,transform .2s var(--ease-out),visibility .16s;
+  white-space:nowrap;overflow:hidden;
 }
 .stage-banner.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
-.stage-banner span{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:900;letter-spacing:.3em;color:#3c2114;background:rgba(255,246,228,.9);padding:5px 13px 5px 16px;border-radius:99px;text-shadow:none;box-shadow:0 6px 16px rgba(50,28,15,.18)}
-.stage-banner h2{margin:11px 0 5px;font-family:var(--font-brush);font-weight:400;font-size:clamp(52px,7vw,92px);line-height:1;color:#fff8e8;letter-spacing:.06em;text-shadow:0 5px 0 rgba(86,45,22,.28),0 14px 34px rgba(45,24,12,.42);white-space:nowrap}
-.stage-banner p{margin:0;font-family:var(--font-serif);font-size:15px;font-weight:700;letter-spacing:.18em;color:#fff3da;text-shadow:0 2px 10px rgba(46,24,12,.55)}
+.stage-banner span{display:inline-flex;align-items:center;flex:none;font-size:9.5px;font-weight:900;letter-spacing:.12em;color:#fff8e8;background:linear-gradient(135deg,var(--red),var(--red-deep));padding:3px 9px;border-radius:99px;box-shadow:none}
+.stage-banner h2{margin:0;flex:none;font-family:var(--font-brush);font-weight:400;font-size:20px;line-height:1;color:var(--ink);letter-spacing:.04em;text-shadow:none;white-space:nowrap}
+.stage-banner p{margin:0;font-family:var(--font-sans);font-size:10.5px;font-weight:700;letter-spacing:.02em;color:var(--ink-3);text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* 提示消息 */
 .toast-layer{position:absolute;left:50%;top:148px;z-index:26;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:max-content;max-width:88vw}
@@ -897,16 +900,16 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
   .bal-dot{width:16px;height:16px}
   .toast-layer{top:auto;bottom:calc(178px + env(safe-area-inset-bottom,0px));gap:5px}
   .toast{font-size:11px;padding:6px 12px 6px 8px}
-  .stage-banner{top:41%}
-  .stage-banner span{font-size:9px;padding:4px 11px 4px 13px}
-  .stage-banner h2{font-size:50px;margin:8px 0 4px}
-  .stage-banner p{font-size:11px;letter-spacing:.1em}
+  .stage-banner{top:62px;gap:6px;padding:4px 12px 4px 5px}
+  .stage-banner span{font-size:8px;letter-spacing:.08em;padding:2px 6px}
+  .stage-banner h2{font-size:17px;margin:0}
+  .stage-banner p{display:none}
   .coach{
     left:12px;right:12px;bottom:auto;top:164px;width:auto;padding:9px 12px 8px;border-radius:15px;
   }
   .coach h3{font-size:14px;margin-bottom:2px}
   .coach p{font-size:10.5px;line-height:1.55}
-  .coach-keys{margin-top:4px}
+  .coach-keys{display:none}
   .charge-hud{
     bottom:calc(158px + env(safe-area-inset-bottom,0px));width:min(320px,calc(100vw - 30px));padding:9px 13px 8px;border-radius:16px;
   }
@@ -1167,10 +1170,10 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
   .coach h3{font-size:13px;margin-bottom:1px}
   .coach p{font-size:10px;line-height:1.5}
   .coach-keys{display:none}
-  .stage-banner{top:27%}
-  .stage-banner span{font-size:8px;padding:3px 9px 3px 11px}
-  .stage-banner h2{font-size:34px;margin:5px 0 3px}
-  .stage-banner p{font-size:10px}
+  .stage-banner{top:10px;gap:5px;padding:3px 10px 3px 4px}
+  .stage-banner span{font-size:7.5px;padding:2px 5px}
+  .stage-banner h2{font-size:15px;margin:0}
+  .stage-banner p{display:none}
   .toast-layer{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   body.is-charging .toast-layer{bottom:calc(168px + env(safe-area-inset-bottom,0px))}
   .charge-hud{bottom:calc(100px + env(safe-area-inset-bottom,0px));width:min(236px,36vw);padding:7px 11px 6px}
@@ -4824,17 +4827,17 @@ let testFrozen = false;
 let testRender = true;
 
 const COACH_STEPS = [
-  { tag: '入门 · 01', title: '踩轮出发', body: '按住 <kbd>W</kbd> 让小羊连续踩踏奶轮。踩得越久，奶轮滚得越快；松开后只会慢慢滑行。', keys: ['W'], hint: '按住前进', duration: 6500 },
-  { tag: '入门 · 02', title: '转身倒踩，把速度收回来', body: '按 <kbd>S</kbd> 让小羊掉头，再按住 <kbd>W</kbd> 就是反向踩踏：先减速，再慢慢后退。再按一次 <kbd>S</kbd> 转回正向。', keys: ['S', 'W'], hint: '必须转身才能减速', duration: 7000 },
-  { tag: '入门 · 03', title: '对准木栈，抱轮蓄力起跳', body: '用 <kbd>A</kbd> / <kbd>D</kbd> 左右变线对准木栈，转向会带动顶部的平衡条，按 <kbd>Q</kbd> / <kbd>E</kbd> 把重心拉回中间。按住 <kbd>空格</kbd> 趴下抱紧奶轮蓄力，蓄得越久跳得越高，松开立刻带着奶轮起跳。', keys: ['A', 'D', 'SPACE'], hint: '跳过路障与缺口', duration: 5500 },
-  { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '点亮 3 枚羊铃存档点，顺路收集 5 枚金铃，最后冲过金羊祭台的「羊年大吉」拱门。按 <kbd>1</kbd>–<kbd>5</kbd> 可随时换轮子；金铃越多、用时越短，评级越高。', keys: ['W', 'A', 'D', 'SPACE'], hint: '掉队了按 R 回到上一枚羊铃', duration: 4800 },
+  { tag: '入门 · 01', title: '踩轮出发', body: '按住 <kbd>W</kbd> 让小羊连续踩轮，踩得越久滚得越快；松开后慢慢滑行。', keys: ['W'], hint: '按住前进', duration: 3200 },
+  { tag: '入门 · 02', title: '转身倒踩，把速度收回来', body: '按 <kbd>S</kbd> 掉头，再按住 <kbd>W</kbd> 就是倒踩减速；再按一次 <kbd>S</kbd> 转回正向。', keys: ['S', 'W'], hint: '必须转身才能减速', duration: 3000 },
+  { tag: '入门 · 03', title: '对准木栈，抱轮蓄力起跳', body: '用 <kbd>A</kbd> / <kbd>D</kbd> 对准木栈，按 <kbd>Q</kbd> / <kbd>E</kbd> 稳住平衡；按住 <kbd>空格</kbd> 抱轮蓄力，松开起跳。', keys: ['A', 'D', 'SPACE'], hint: '跳过路障与缺口', duration: 2300 },
+  { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '点亮 3 枚羊铃、顺路收 5 枚金铃，冲过「羊年大吉」拱门。按 <kbd>1</kbd>–<kbd>5</kbd> 可随时换轮子。', keys: ['W', 'A', 'D', 'SPACE'], hint: '掉队了按 R 回到上一枚羊铃', duration: 2000 },
 ];
 /* 左手单手（触屏 / 窄屏）教学：自动踩轮，拇指只负责摇杆、掉头与蓄力跳 */
 const COACH_STEPS_TOUCH = [
-  { tag: '入门 · 01', title: '自动踩轮，出发！', body: '左手单手就能玩：小羊会自动踩轮前进，不用一直按。拇指按住左下摇杆 <kbd>◀</kbd> <kbd>▶</kbd> 左右滑动变线，顶部圆点偏了就反打方向把它拉回中间。', keys: ['◀', '▶'], hint: '自动踩轮 · 滑动变线', duration: 6000 },
-  { tag: '入门 · 02', title: '点「掉头」，自动倒踩减速', body: '想减速或退回时，点一下左下的 <kbd>掉头</kbd>；小羊转身后会自动倒踩，先减速再慢慢后退。再点一次「掉头」就会转回正向继续前进。', keys: ['掉头'], hint: '再点一次转回正向', duration: 6500 },
-  { tag: '入门 · 03', title: '按住「跳」蓄力，松开起跳', body: '对准木栈后，拇指按住左下的大圆钮 <kbd>跳</kbd> 抱轮蓄力，蓄得越久跳得越高；松开立刻带着奶轮起跳。腾空时也能滑动摇杆修正落点。', keys: ['跳'], hint: '按住蓄力 · 松开起跳', duration: 4200 },
-  { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '自动踩轮一路向前：点亮 3 枚羊铃存档点，顺路收集 5 枚金铃，最后冲过金羊祭台的「羊年大吉」拱门。暂停时还能点选换轮子；金铃越多、用时越短，评级越高。', keys: ['跳', '◀', '▶'], hint: '左手单手也能稳稳到家', duration: 4200 },
+  { tag: '入门 · 01', title: '自动踩轮，出发！', body: '小羊自动踩轮前进，不用一直按。拇指按住左下摇杆 <kbd>◀</kbd> <kbd>▶</kbd> 左右滑动变线，圆点偏了就反打方向。', keys: ['◀', '▶'], hint: '自动踩轮 · 滑动变线', duration: 2500 },
+  { tag: '入门 · 02', title: '点「掉头」，自动倒踩减速', body: '想减速或退回，点一下左下 <kbd>掉头</kbd> 自动倒踩；再点一次转回正向继续前进。', keys: ['掉头'], hint: '再点一次转回正向', duration: 2500 },
+  { tag: '入门 · 03', title: '按住「跳」蓄力，松开起跳', body: '对准木栈，按住左下大圆钮 <kbd>跳</kbd> 抱轮蓄力，松开起跳；腾空也能滑动摇杆修正落点。', keys: ['跳'], hint: '按住蓄力 · 松开起跳', duration: 1500 },
+  { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '点亮 3 枚羊铃、顺路收 5 枚金铃，冲过「羊年大吉」拱门。暂停时可换轮子，金铃越多、用时越短评级越高。', keys: ['跳', '◀', '▶'], hint: '左手单手也能稳稳到家', duration: 1700 },
 ];
 function coachSteps() { return IS_TOUCH_UI() ? COACH_STEPS_TOUCH : COACH_STEPS; }
 
@@ -4880,7 +4883,7 @@ function showToast(text, tone = 'gold', icon = '铃', duration = 2400) {
   }, duration);
 }
 
-function showBanner(eyebrow, title, sub, duration = 2300, sound = true) {
+function showBanner(eyebrow, title, sub, duration = 1100, sound = true) {
   dom.stageIndex.textContent = eyebrow;
   dom.stageTitle.textContent = title;
   dom.stageSub.textContent = sub;
@@ -5153,7 +5156,7 @@ function updateZone(force = false, silent = false) {
     dom.zoneName.textContent = ZONES[zi].name;
     dom.progressStage.textContent = `${ZONES[zi].idx} / 共 3 程`;
     if (!silent && (changed || force) && STATE.mode === 'playing') {
-      showBanner(`${ZONES[zi].idx} · ${ZONES[zi].en}`, ZONES[zi].name, ZONES[zi].sub, 2300, true);
+      showBanner(`${ZONES[zi].idx} · ${ZONES[zi].en}`, ZONES[zi].name, ZONES[zi].sub, 1050, true);
     }
   }
 }
@@ -5783,7 +5786,7 @@ function startGame() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   resetRun();
   refreshMuteUI();
-  showBanner(`${ZONES[0].idx} · ${ZONES[0].en}`, ZONES[0].name, ZONES[0].sub, 2300, true);
+  showBanner(`${ZONES[0].idx} · ${ZONES[0].en}`, ZONES[0].name, ZONES[0].sub, 950, true);
   setCoach(0, true);
 }
 function restartRun() {
@@ -5795,7 +5798,7 @@ function restartRun() {
   dom.landing.classList.add('is-hidden');
   resetRun();
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  showBanner(`${ZONES[0].idx} · ${ZONES[0].en}`, ZONES[0].name, ZONES[0].sub, 2300, true);
+  showBanner(`${ZONES[0].idx} · ${ZONES[0].en}`, ZONES[0].name, ZONES[0].sub, 950, true);
   setCoach(0, true);
 }
 function syncAppState() {
@@ -5877,7 +5880,7 @@ function triggerFinish() {
   fxSparkBurst(P.x, P.y + 0.6, FINISH_Z + 2.4, { count: 40, speed: 3.6, up: 3.2, spread: 1.8, life: 1.2, colors: [FX.colors.gold, FX.colors.cream] });
   fxDustBurst(P.x, P.y - R + 0.1, P.z, 16, 1.3, 1.9);
   launchConfetti(130);
-  showBanner('冲线成功 · FINISH', '羊年大吉', '奶轮滚滚，福气到家', 1900, false);
+  showBanner('冲线成功 · FINISH', '羊年大吉', '奶轮滚滚，福气到家', 1500, false);
   setTimeout(() => { if (STATE.mode === 'finish' && !STATE.resultShown) hideBanner(); }, 1950);
 }
 
