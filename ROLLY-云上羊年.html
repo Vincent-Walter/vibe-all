@@ -106,14 +106,11 @@ svg{display:block}
   position:absolute;inset:0;z-index:30;pointer-events:none;
   display:flex;align-items:center;justify-content:center;flex-direction:column;
   background:
-    radial-gradient(80% 60% at 50% 50%,rgba(255,250,240,.98),rgba(248,232,210,.98) 58%,rgba(234,210,182,.99));
-  opacity:0;visibility:hidden;transition:opacity .24s ease,visibility .24s;
+    radial-gradient(80% 60% at 50% 50%,rgba(255,250,240,.92),rgba(248,232,210,.88) 58%,rgba(234,210,182,.82));
+  opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s;
 }
 .fade-overlay.show{opacity:1;visibility:visible}
 .fade-cloud{position:absolute;inset:0;opacity:.55;background:radial-gradient(40% 30% at 20% 70%,#fff 0,transparent 70%),radial-gradient(36% 28% at 82% 62%,#fff 0,transparent 70%),radial-gradient(32% 25% at 54% 84%,#fff 0,transparent 70%)}
-.fade-copy{position:relative;text-align:center;transform:translateY(8px)}
-.fade-copy span{display:block;font-family:var(--font-brush);font-size:48px;color:var(--red);line-height:1.1}
-.fade-copy strong{display:block;margin-top:8px;font-size:14px;font-weight:700;letter-spacing:.22em;color:var(--ink-2)}
 
 /* 彩纸 */
 #confetti{position:absolute;inset:0;z-index:55;pointer-events:none;overflow:hidden}
@@ -1094,7 +1091,6 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
   .result-actions .btn{height:46px;font-size:13px;flex:1;padding:0 12px}
   .result-actions .btn-primary kbd{display:none}
   .result-foot{display:none}
-  .fade-copy span{font-size:38px}
   .confetti-bit{width:7px;height:11px}
 }
 @media (max-width:380px){
@@ -1277,7 +1273,6 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
 
   <div class="fade-overlay" id="fadeOverlay" aria-hidden="true">
     <div class="fade-cloud"></div>
-    <div class="fade-copy"><span>云海接住了你</span><strong>回到最近的羊铃</strong></div>
   </div>
 
   <!-- ===== 游戏 HUD ===== -->
@@ -1551,7 +1546,7 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
         <div><span class="extra-dot gold"></span><b>5 枚金铃</b> 散布在主路与侧边，收齐可冲击 S 评级。</div>
         <div><span class="extra-dot red"></span><b>3 枚羊铃存档</b> 经过即点亮，掉进云海会回到最近一枚。</div>
         <div><span class="extra-dot teal"></span><b>黄栏 / 路桩</b> 会挡住奶轮并让你弹回，跳过去或绕开它们。</div>
-        <div><span class="extra-dot red"></span><b>平衡重心</b> 顶部「BALANCE」随转向、落地与撞击晃动：<span class="only-desk">按 <kbd>Q</kbd> / <kbd>E</kbd> 或反打方向</span><span class="only-touch">用 ◀ ▶ 反打方向</span>把圆点拉回中间；晃过头会打滑掉速。</div>
+        <div><span class="extra-dot red"></span><b>平衡重心</b> 顶部「BALANCE」随转向、落地与撞击晃动：<span class="only-desk">按 <kbd>Q</kbd> / <kbd>E</kbd> 或反打方向</span><span class="only-touch">用 ◀ ▶ 反打方向</span>把圆点拉回中间；晃过头会打滑掉速，晃得特别猛还会从轮上摔下来翻个跟头，滚一圈再爬起来。</div>
         <div><span class="extra-dot teal"></span><b>轮子工坊</b> 五款轮子手感各异：奶酪均衡、红瓶盖灵敏、花生酱盖稳、甜甜圈弹跳高、曲奇罐沉稳；<span class="only-desk">按 <kbd>1</kbd>–<kbd>5</kbd> 随时切换。</span><span class="only-touch">开始前或暂停时都能点选切换。</span></div>
       </div>
       <div class="how-foot">
@@ -3941,6 +3936,13 @@ function updateAvatar(dt, time, p, input) {
   const stumbling = p.stumbleT > 0;
   const wobOsc = Math.sin(time * 24 + p.z * 0.4) * 0.085 * wob + Math.sin(time * 41) * 0.045 * (stumbling ? 1 : 0);
   const land = p.landT > 0 ? Math.exp(-p.landT * 12) : 0;
+  // 摔倒跟头 / 跌落云海时四肢乱舞
+  const tumbling = p.tumbleT > 0 && p.tumbleDur > 0;
+  const tumP = tumbling ? clamp(1 - p.tumbleT / p.tumbleDur, 0, 1) : 0;
+  const tumEnv = tumbling ? Math.sin(Math.PI * tumP) : 0;
+  const tumDir = p.tumbleDir || 1;
+  const fallingOff = !grounded && p.y < -0.35 && p.tumbleT <= 0;
+  const flail = Math.max(tumEnv, fallingOff ? 1 : 0);
 
   // 根节点：位置、行进朝向、转弯侧倾
   a.root.position.set(p.x, p.y, p.z);
@@ -3963,14 +3965,36 @@ function updateAvatar(dt, time, p, input) {
   const spinTarget = p.facing === 1 ? 0 : Math.PI;
   a.spin = dampAngle(a.spin, spinTarget, 13, dt);
   const spinDelta = Math.abs(angleDelta(a.spin, spinTarget));
-  a.riderPivot.rotation.y = a.spin + (p.spinWobble || 0);
   a.balTilt = damp(a.balTilt, -bal * 0.23 + wobOsc * 1.15, 13, dt);
-  a.riderPivot.rotation.z = a.balTilt;
-  a.riderPivot.position.set(
-    Math.sin(time * 17 + 0.3) * 0.03 * wob,
-    R + Math.sin(clamp(spinDelta / Math.PI, 0, 1) * Math.PI) * 0.11 + Math.abs(Math.sin(time * 18)) * 0.03 * wob,
-    0
-  );
+  let riderY = R + Math.sin(clamp(spinDelta / Math.PI, 0, 1) * Math.PI) * 0.11 + Math.abs(Math.sin(time * 18)) * 0.03 * wob;
+  let riderX = Math.sin(time * 17 + 0.3) * 0.03 * wob;
+  let riderZ = a.balTilt;
+  let riderTiltX = 0;
+  if (tumbling) {
+    // 侧翻下轮：身体被甩向一侧 + 腾空弧线 + 前/后空翻 2π，最后落回轮顶
+    const ep = tumP * tumP * (3 - 2 * tumP);
+    const arc = Math.sin(Math.PI * tumP);
+    riderTiltX = tumDir * Math.PI * 2 * ep;
+    riderZ += tumDir * 0.34 * arc;
+    riderX += tumDir * 0.46 * arc;
+    riderY += 0.34 * arc + 0.05 * Math.sin(Math.PI * clamp(tumP / 0.5, 0, 1));
+  } else if (fallingOff) {
+    riderTiltX = clamp((-p.y - 0.35) * 0.85, 0, 1.15);
+    riderZ += Math.sin(time * 27) * 0.22;
+  }
+  a.riderPivot.rotation.y = a.spin + (p.spinWobble || 0) + (tumbling ? tumDir * 0.22 * Math.sin(Math.PI * tumP) : 0);
+  a.riderPivot.rotation.x = riderTiltX;
+  a.riderPivot.rotation.z = riderZ;
+  a.riderPivot.position.set(riderX, riderY, 0);
+
+  // 跟头落地瞬间：第二次尘土 + 闷响短咩（由动画进度触发，保证和视觉同步）
+  if (tumbling && !a.wasTumble) a.tumbleDust = false;
+  if (tumbling && !a.tumbleDust && tumP > 0.52) {
+    a.tumbleDust = true;
+    fxDustBurst(p.x + tumDir * 0.26, p.y - R + 0.08, p.z, 12, 1.0, 1.35);
+    audio.tumbleLand();
+  }
+  a.wasTumble = tumbling;
 
   // 动画权重
   const running = grounded && !p.charging && throttle !== 0;
@@ -3996,21 +4020,21 @@ function updateAvatar(dt, time, p, input) {
     -hug * 0.24 + Math.abs(sw * 2) * 0.03 * run - land * 0.05 + air * 0.035 + breathe * 0.3,
     -hug * 0.55 + hug * 0.03
   );
-  sh.pose.rotation.x = hug * 1.02 + air * clamp(p.vy * 0.021, -0.16, 0.2) + chargeVib;
-  sh.pose.rotation.z = -steer * 0.055 * speedNorm * (1 - hug * 0.6) - bal * 0.075 * (1 - hug * 0.55) + wobOsc * 0.85;
+  sh.pose.rotation.x = hug * 1.02 + air * clamp(p.vy * 0.021, -0.16, 0.2) + chargeVib - flail * 0.12;
+  sh.pose.rotation.z = -steer * 0.055 * speedNorm * (1 - hug * 0.6) - bal * 0.075 * (1 - hug * 0.55) + wobOsc * 0.85 + flail * Math.sin(time * 26) * 0.14;
   const sqY = 1 + breathe - land * 0.17 - hug * (0.045 + 0.04 * p.charge) + air * 0.055 - (stumbling ? 0.07 : 0);
   const sqXZ = 1 + land * 0.1 + hug * 0.035 - air * 0.015 + (stumbling ? 0.05 : 0);
   sh.pose.scale.set(sqXZ, sqY, sqXZ + hug * 0.03);
 
   // 头部：蓄力时抬头看路，平时四处张望；失衡时跟着歪头盯平衡
-  sh.headPivot.rotation.x = -hug * 0.62 + Math.sin(time * 1.9) * 0.025 * (1 - run) - air * (0.1 + (p.vy < 0 ? clamp(-p.vy * 0.025, 0, 0.22) : 0)) - (stumbling ? 0.08 : 0);
-  sh.headPivot.rotation.z = -steer * 0.13 * speedNorm * (1 - hug) + Math.sin(time * 1.5) * 0.02 * (1 - run) - bal * 0.06 * (1 - hug) + wobOsc * 0.6;
-  sh.headPivot.rotation.y = Math.sin(time * 0.82) * 0.055 * (1 - run) * (1 - hug) + steer * 0.11 * speedNorm * (1 - hug) - bal * 0.05 * (1 - hug);
+  sh.headPivot.rotation.x = -hug * 0.62 + Math.sin(time * 1.9) * 0.025 * (1 - run) - air * (0.1 + (p.vy < 0 ? clamp(-p.vy * 0.025, 0, 0.22) : 0)) - (stumbling ? 0.08 : 0) - flail * 0.22;
+  sh.headPivot.rotation.z = -steer * 0.13 * speedNorm * (1 - hug) + Math.sin(time * 1.5) * 0.02 * (1 - run) - bal * 0.06 * (1 - hug) + wobOsc * 0.6 + flail * (tumDir * 0.16 + Math.sin(time * 29) * 0.12);
+  sh.headPivot.rotation.y = Math.sin(time * 0.82) * 0.055 * (1 - run) * (1 - hug) + steer * 0.11 * speedNorm * (1 - hug) - bal * 0.05 * (1 - hug) + flail * Math.sin(time * 22) * 0.2;
 
   // 耳朵：奔跑时轻弹，蓄力时向后压平，失衡时紧张压低
-  const earDroop = 0.34 + hug * 0.52 + air * 0.16 + Math.abs(sw) * 0.08 * run + wob * 0.16 + (stumbling ? 0.2 : 0);
-  sh.ears[0].rotation.z = earDroop + Math.sin(time * 2.9 + 0.4) * 0.045 * (1 - run);
-  sh.ears[1].rotation.z = -earDroop - Math.sin(time * 2.9) * 0.045 * (1 - run);
+  const earDroop = 0.34 + hug * 0.52 + air * 0.16 + Math.abs(sw) * 0.08 * run + wob * 0.16 + (stumbling ? 0.2 : 0) + flail * (0.38 + 0.24 * Math.sin(time * 33));
+  sh.ears[0].rotation.z = earDroop + Math.sin(time * 2.9 + 0.4) * 0.045 * (1 - run) + flail * Math.sin(time * 30 + 1) * 0.3;
+  sh.ears[1].rotation.z = -earDroop - Math.sin(time * 2.9) * 0.045 * (1 - run) + flail * Math.sin(time * 30 + 2.1) * 0.3;
 
   // 眨眼 / 蓄力眯眼 / 失衡瞪大眼
   const cyc = (time + 0.7) % 3.7;
@@ -4019,6 +4043,7 @@ function updateAvatar(dt, time, p, input) {
   if (p.charging) blinkTarget = 0.5 + 0.08 * Math.sin(time * 9);
   if (p.finished) blinkTarget = 0.2;
   if (wob > 0.35 && !p.finished) blinkTarget = 1.15;
+  if (flail > 0.2 && !p.finished) blinkTarget = fallingOff ? 1.32 : 1.22 + Math.sin(time * 25) * 0.08;
   for (const e of sh.eyes) e.scale.y = damp(e.scale.y, blinkTarget, 28, dt);
 
   // 手臂：奔跑摆臂 → 蓄力向外抱住奶轮 → 腾空张开 → 失衡张开双臂找平衡
@@ -4035,6 +4060,19 @@ function updateAvatar(dt, time, p, input) {
   sh.legR.rotation.x = sw * 0.98 * run + hug * -0.34 + legTuck;
   sh.legL.rotation.z = -hug * 0.5 - air * 0.28;
   sh.legR.rotation.z = hug * 0.5 + air * 0.28;
+
+  // 摔倒/跌落表演：双臂像风车一样乱抡、双腿乱蹬、身体扭动
+  if (flail > 0.001) {
+    const wA = Math.sin(time * 31 + 0.4), wB = Math.cos(time * 27.5), wC = Math.sin(time * 30 + 1.7);
+    sh.armL.rotation.x = lerp(sh.armL.rotation.x, -1.85 + wA * 1.15, flail);
+    sh.armR.rotation.x = lerp(sh.armR.rotation.x, -1.85 + wC * 1.15, flail);
+    sh.armL.rotation.z = lerp(sh.armL.rotation.z, -(1.3 + 0.42 * wB), flail);
+    sh.armR.rotation.z = lerp(sh.armR.rotation.z, 1.3 + 0.42 * wB, flail);
+    sh.legL.rotation.x = lerp(sh.legL.rotation.x, 0.75 + 1.25 * wA, flail);
+    sh.legR.rotation.x = lerp(sh.legR.rotation.x, 0.75 + 1.25 * wC, flail);
+    sh.legL.rotation.z = lerp(sh.legL.rotation.z, -0.95 - 0.3 * wB, flail);
+    sh.legR.rotation.z = lerp(sh.legR.rotation.z, 0.95 + 0.3 * wB, flail);
+  }
 
   // 围巾飘带
   const wind = clamp(speed / 7, 0, 1);
@@ -4390,6 +4428,78 @@ class AudioEngine {
     this._tone(540, 0.5, { type: 'sine', vol: 0.1, to: 86 });
     this._noise(0.5, { type: 'lowpass', freq: 1400, toFreq: 240, vol: 0.075 });
   }
+  // 小羊咩叫：锯齿波 + 颤音/颤幅 + 两道共振峰带通，音高下行，听起来像带着颤的「咩——」
+  _bleat(when = 0, opts = {}) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime + when;
+    const f0 = opts.f0 ?? 520, f1 = opts.f1 ?? 320, dur = opts.dur ?? 0.5;
+    const vol = opts.vol ?? 0.2, vr = opts.vibRate ?? 26, vd = opts.vibDepth ?? 42;
+    const dest = opts.dest || this.sfxGain;
+    const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f0, t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(60, f1), t0 + dur * 0.72);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(50, f1 * 0.66), t0 + dur);
+    const lfo = ctx.createOscillator(); lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(vr, t0);
+    lfo.frequency.linearRampToValueAtTime(vr * 0.78, t0 + dur);
+    const lfoAmt = ctx.createGain();
+    lfoAmt.gain.setValueAtTime(vd * 0.45, t0);
+    lfoAmt.gain.linearRampToValueAtTime(vd, t0 + Math.min(0.09, dur * 0.25));
+    lfoAmt.gain.linearRampToValueAtTime(vd * 0.35, t0 + dur);
+    lfo.connect(lfoAmt).connect(osc.frequency);
+    const trem = ctx.createOscillator(); trem.type = 'sine'; trem.frequency.value = vr * 1.02;
+    const tremAmt = ctx.createGain(); tremAmt.gain.value = 0.3;
+    const am = ctx.createGain(); am.gain.value = 0.7;
+    trem.connect(tremAmt).connect(am.gain);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.exponentialRampToValueAtTime(vol, t0 + 0.028);
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.82), t0 + dur * 0.66);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800; lp.Q.value = 0.6;
+    const fm1 = ctx.createBiquadFilter(); fm1.type = 'bandpass'; fm1.frequency.value = 920; fm1.Q.value = 1.8;
+    const fm2 = ctx.createBiquadFilter(); fm2.type = 'bandpass'; fm2.frequency.value = 2250; fm2.Q.value = 2.6;
+    const g1 = ctx.createGain(); g1.gain.value = 1.15;
+    const g2 = ctx.createGain(); g2.gain.value = 0.8;
+    osc.connect(am).connect(env).connect(lp);
+    lp.connect(fm1).connect(g1).connect(dest);
+    lp.connect(fm2).connect(g2).connect(dest);
+    const end = t0 + dur + 0.06;
+    osc.start(t0); lfo.start(t0); trem.start(t0);
+    osc.stop(end); lfo.stop(end); trem.stop(end);
+  }
+  // 掉进云海的惨叫：两声下行颤音咩叫 + 下坠哨音
+  scream() {
+    if (!this.ctx) return;
+    this._duckBgm(0.4, 1050);
+    this._bleat(0.0, { f0: 720, f1: 430, dur: 0.52, vol: 0.32, vibRate: 29, vibDepth: 62 });
+    this._bleat(0.4, { f0: 620, f1: 235, dur: 0.58, vol: 0.25, vibRate: 25, vibDepth: 50 });
+    this._tone(780, 0.7, { type: 'triangle', vol: 0.06, to: 120, when: 0.12 });
+    this._noise(0.85, { type: 'bandpass', freq: 1300, toFreq: 260, vol: 0.06, q: 0.85 });
+  }
+  // 重心彻底失控：车轮打滑摔倒的闷响 + 奶轮 boing + 惊慌短咩 + 轮圈哗啦
+  tumble(dir = 1) {
+    if (!this.ctx) return;
+    this._duckBgm(0.42, 1000);
+    this._tone(150, 0.24, { type: 'sine', vol: 0.25, to: 44 });
+    this._tone(84, 0.28, { type: 'triangle', vol: 0.13, to: 40, when: 0.015 });
+    this._noise(0.24, { type: 'lowpass', freq: 760, toFreq: 180, vol: 0.12 });
+    this._tone(260, 0.44, { type: 'sine', vol: 0.075, to: 590, when: 0.08 });
+    this._tone(200, 0.34, { type: 'triangle', vol: 0.045, to: 460, when: 0.12 });
+    this._bleat(0.07, { f0: 560, f1: 360, dur: 0.24, vol: 0.24, vibRate: 30, vibDepth: 45 });
+    this._noise(0.5, { type: 'bandpass', freq: 1650, toFreq: 480, vol: 0.05, q: 2.0, when: 0.1 });
+    this._noise(0.3, { type: 'highpass', freq: 2600, vol: 0.022, when: 0.22 });
+  }
+  // 翻完跟头屁股落地的小闷响 + 委屈短咩
+  tumbleLand() {
+    if (!this.ctx) return;
+    this._duckBgm(0.7, 260);
+    this._tone(110, 0.14, { type: 'sine', vol: 0.15, to: 56 });
+    this._noise(0.12, { type: 'lowpass', freq: 600, toFreq: 200, vol: 0.065 });
+    this._tone(310, 0.2, { type: 'sine', vol: 0.045, to: 220, when: 0.03 });
+    this._bleat(0.04, { f0: 430, f1: 300, dur: 0.16, vol: 0.14, vibRate: 24, vibDepth: 24 });
+  }
   respawn() {
     if (!this.ctx) return;
     this._duckBgm(0.68, 480);
@@ -4678,6 +4788,8 @@ const P = {
   lastJumpCharge: 0,
   // 平衡重心：balance ∈ [-1.25, 1.25]，正 = 重心偏右；balanceVel 为重心速度
   balance: 0, balanceVel: 0, wobble: 0, stumbleT: 0, stumbleCooldown: 0,
+  // 连续失衡 / 晃得太猛会摔跟头：tumbleT 为剩余跟头时长，期间不可蓄力跳
+  tumbleT: 0, tumbleDur: 1, tumbleDir: 1, tumbleCd: 0, stumbleChain: 0, lastStumbleAt: -99,
 };
 const IDLE_INPUT = { throttle: 0, steer: 0, lean: 0 };
 
@@ -4712,17 +4824,17 @@ let testFrozen = false;
 let testRender = true;
 
 const COACH_STEPS = [
-  { tag: '入门 · 01', title: '踩轮出发', body: '按住 <kbd>W</kbd> 让小羊连续踩踏奶轮。踩得越久，奶轮滚得越快；松开后只会慢慢滑行。', keys: ['W'], hint: '按住前进', duration: 9000 },
-  { tag: '入门 · 02', title: '转身倒踩，把速度收回来', body: '按 <kbd>S</kbd> 让小羊掉头，再按住 <kbd>W</kbd> 就是反向踩踏：先减速，再慢慢后退。再按一次 <kbd>S</kbd> 转回正向。', keys: ['S', 'W'], hint: '必须转身才能减速', duration: 11000 },
-  { tag: '入门 · 03', title: '对准木栈，抱轮蓄力起跳', body: '用 <kbd>A</kbd> / <kbd>D</kbd> 左右变线对准木栈，转向会带动顶部的平衡条，按 <kbd>Q</kbd> / <kbd>E</kbd> 把重心拉回中间。按住 <kbd>空格</kbd> 趴下抱紧奶轮蓄力，蓄得越久跳得越高，松开立刻带着奶轮起跳。', keys: ['A', 'D', 'SPACE'], hint: '跳过路障与缺口', duration: 12500 },
-  { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '点亮 3 枚羊铃存档点，顺路收集 5 枚金铃，最后冲过金羊祭台的「羊年大吉」拱门。按 <kbd>1</kbd>–<kbd>5</kbd> 可随时换轮子；金铃越多、用时越短，评级越高。', keys: ['W', 'A', 'D', 'SPACE'], hint: '掉队了按 R 回到上一枚羊铃', duration: 10000 },
+  { tag: '入门 · 01', title: '踩轮出发', body: '按住 <kbd>W</kbd> 让小羊连续踩踏奶轮。踩得越久，奶轮滚得越快；松开后只会慢慢滑行。', keys: ['W'], hint: '按住前进', duration: 6500 },
+  { tag: '入门 · 02', title: '转身倒踩，把速度收回来', body: '按 <kbd>S</kbd> 让小羊掉头，再按住 <kbd>W</kbd> 就是反向踩踏：先减速，再慢慢后退。再按一次 <kbd>S</kbd> 转回正向。', keys: ['S', 'W'], hint: '必须转身才能减速', duration: 7000 },
+  { tag: '入门 · 03', title: '对准木栈，抱轮蓄力起跳', body: '用 <kbd>A</kbd> / <kbd>D</kbd> 左右变线对准木栈，转向会带动顶部的平衡条，按 <kbd>Q</kbd> / <kbd>E</kbd> 把重心拉回中间。按住 <kbd>空格</kbd> 趴下抱紧奶轮蓄力，蓄得越久跳得越高，松开立刻带着奶轮起跳。', keys: ['A', 'D', 'SPACE'], hint: '跳过路障与缺口', duration: 5500 },
+  { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '点亮 3 枚羊铃存档点，顺路收集 5 枚金铃，最后冲过金羊祭台的「羊年大吉」拱门。按 <kbd>1</kbd>–<kbd>5</kbd> 可随时换轮子；金铃越多、用时越短，评级越高。', keys: ['W', 'A', 'D', 'SPACE'], hint: '掉队了按 R 回到上一枚羊铃', duration: 4800 },
 ];
 /* 左手单手（触屏 / 窄屏）教学：自动踩轮，拇指只负责摇杆、掉头与蓄力跳 */
 const COACH_STEPS_TOUCH = [
-  { tag: '入门 · 01', title: '自动踩轮，出发！', body: '左手单手就能玩：小羊会自动踩轮前进，不用一直按。拇指按住左下摇杆 <kbd>◀</kbd> <kbd>▶</kbd> 左右滑动变线，顶部圆点偏了就反打方向把它拉回中间。', keys: ['◀', '▶'], hint: '自动踩轮 · 滑动变线', duration: 9000 },
-  { tag: '入门 · 02', title: '点「掉头」，自动倒踩减速', body: '想减速或退回时，点一下左下的 <kbd>掉头</kbd>；小羊转身后会自动倒踩，先减速再慢慢后退。再点一次「掉头」就会转回正向继续前进。', keys: ['掉头'], hint: '再点一次转回正向', duration: 11000 },
-  { tag: '入门 · 03', title: '按住「跳」蓄力，松开起跳', body: '对准木栈后，拇指按住左下的大圆钮 <kbd>跳</kbd> 抱轮蓄力，蓄得越久跳得越高；松开立刻带着奶轮起跳。腾空时也能滑动摇杆修正落点。', keys: ['跳'], hint: '按住蓄力 · 松开起跳', duration: 12500 },
-  { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '自动踩轮一路向前：点亮 3 枚羊铃存档点，顺路收集 5 枚金铃，最后冲过金羊祭台的「羊年大吉」拱门。暂停时还能点选换轮子；金铃越多、用时越短，评级越高。', keys: ['跳', '◀', '▶'], hint: '左手单手也能稳稳到家', duration: 10000 },
+  { tag: '入门 · 01', title: '自动踩轮，出发！', body: '左手单手就能玩：小羊会自动踩轮前进，不用一直按。拇指按住左下摇杆 <kbd>◀</kbd> <kbd>▶</kbd> 左右滑动变线，顶部圆点偏了就反打方向把它拉回中间。', keys: ['◀', '▶'], hint: '自动踩轮 · 滑动变线', duration: 6000 },
+  { tag: '入门 · 02', title: '点「掉头」，自动倒踩减速', body: '想减速或退回时，点一下左下的 <kbd>掉头</kbd>；小羊转身后会自动倒踩，先减速再慢慢后退。再点一次「掉头」就会转回正向继续前进。', keys: ['掉头'], hint: '再点一次转回正向', duration: 6500 },
+  { tag: '入门 · 03', title: '按住「跳」蓄力，松开起跳', body: '对准木栈后，拇指按住左下的大圆钮 <kbd>跳</kbd> 抱轮蓄力，蓄得越久跳得越高；松开立刻带着奶轮起跳。腾空时也能滑动摇杆修正落点。', keys: ['跳'], hint: '按住蓄力 · 松开起跳', duration: 4200 },
+  { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '自动踩轮一路向前：点亮 3 枚羊铃存档点，顺路收集 5 枚金铃，最后冲过金羊祭台的「羊年大吉」拱门。暂停时还能点选换轮子；金铃越多、用时越短，评级越高。', keys: ['跳', '◀', '▶'], hint: '左手单手也能稳稳到家', duration: 4200 },
 ];
 function coachSteps() { return IS_TOUCH_UI() ? COACH_STEPS_TOUCH : COACH_STEPS; }
 
@@ -4800,9 +4912,10 @@ function setCoach(i, sticky = false) {
   dom.coach.classList.add('show');
   TUT.autoHideAt = run.time + c.duration / 1000;
 }
-function hideCoach() {
+function hideCoach(keepStep = false) {
   dom.coach.classList.remove('show');
-  TUT.visible = false; TUT.step = -1;
+  TUT.visible = false;
+  if (!keepStep) TUT.step = -1;
 }
 
 function launchConfetti(count = 120) {
@@ -4945,8 +5058,11 @@ function resetPlayerAt(spawn) {
   P.bumpCooldown = 0; P.spinWobble = 0; P.finished = false; P.accelKick = 0;
   P.maxZ = spawn.z; P.jumpedOnce = false; P.lastJumpCharge = 0;
   P.balance = 0; P.balanceVel = 0; P.wobble = 0; P.stumbleT = 0; P.stumbleCooldown = 0;
+  P.tumbleT = 0; P.tumbleDur = 1; P.tumbleDir = 1; P.tumbleCd = 0; P.stumbleChain = 0; P.lastStumbleAt = -99;
   if (avatar) {
     avatar.spin = 0; avatar.hug = 0; avatar.airAmt = 0; avatar.runAmt = 0; avatar.runPhase = 0; avatar.balTilt = 0;
+    avatar.wasTumble = false; avatar.tumbleDust = false;
+    avatar.riderPivot.rotation.x = 0;
     avatar.riderPivot.rotation.y = 0;
     avatar.riderPivot.rotation.z = 0;
     avatar.riderPivot.position.set(0, R, 0);
@@ -4972,7 +5088,7 @@ function resetChargeUI() {
 
 function resetRun() {
   run.time = 0; run.bells = 0; run.falls = 0; run.resets = 0; run.cps.clear();
-  run.zone = 0; run.result = null; run.flags = { bumpToast: false, balanceToast: false };
+  run.zone = 0; run.result = null; run.tumbles = 0; run.flags = { bumpToast: false, balanceToast: false, tumbleToast: false };
   run.lastCP = { id: 0, x: START_POS.x, z: START_POS.z, top: 0, yaw: 0, name: '云栈起点' };
   STATE.finishT = 0; STATE.finishAngle = 0; STATE.resultShown = false; STATE.paused = false;
   respawn.active = false; respawn.t = 0; respawn.restored = false; respawn.manual = false;
@@ -4999,14 +5115,15 @@ function startRespawn(manual = false) {
   if (manual) run.resets++; else run.falls++;
   respawn.active = true; respawn.t = 0; respawn.restored = false; respawn.manual = manual;
   P.charging = false; P.charge = 0; P.speed = 0; P.vy = 0; P.landT = 0;
+  P.tumbleT = 0; P.tumbleCd = 0; P.stumbleT = 0; P.stumbleChain = 0;
   audio.stopCharge();
-  audio.fall();
+  if (manual) audio.fall(); else audio.scream(); // 掉下云海：小羊拖着长音惨叫「咩——」
   dom.fadeOverlay.classList.add('show');
   resetChargeUI();
 }
 function updateRespawn(dt) {
   respawn.t += dt;
-  if (respawn.t >= 0.34 && !respawn.restored) {
+  if (respawn.t >= 0.18 && !respawn.restored) {
     respawn.restored = true;
     const cp = run.lastCP;
     resetPlayerAt({ x: cp.x, z: cp.z, top: cp.top, yaw: cp.yaw });
@@ -5016,11 +5133,12 @@ function updateRespawn(dt) {
     audio.respawn();
     fxSparkBurst(P.x, P.y, P.z, { count: 16, speed: 1.7, up: 1.5, spread: 0.45, colors: [FX.colors.cream, FX.colors.goldSoft], size: 0.8 });
     const wasManual = respawn.manual;
-    showToast(wasManual ? `已回到存档点 · ${cp.name}` : `云海接住了你 · 回到 ${cp.name}`, wasManual ? 'teal' : 'red', wasManual ? '↺' : '云', 2300);
+    if (dom.toastLayer) dom.toastLayer.innerHTML = '';
+    showToast(wasManual ? `回到 ${cp.name}` : `云海接住啦 · ${cp.name}`, wasManual ? 'teal' : 'red', wasManual ? '↺' : '云', 950);
     updateZone(false, false);
   }
-  if (respawn.t >= 0.6) dom.fadeOverlay.classList.remove('show');
-  if (respawn.t >= 0.86) { respawn.active = false; respawn.t = 0; }
+  if (respawn.t >= 0.32) dom.fadeOverlay.classList.remove('show');
+  if (respawn.t >= 0.48) { respawn.active = false; respawn.t = 0; }
 }
 
 /* ==========================================================================
@@ -5089,15 +5207,18 @@ function updateBellHud(pop = false) {
 function updateTutorial() {
   if (STATE.mode !== 'playing' || respawn.active) return;
   const st = TUT.step;
+  // 教学卡到点自动收起（保留当前步骤，后续动作仍能推进到下一步），避免长时间挡住赛道
+  if (TUT.visible && run.time > TUT.autoHideAt) hideCoach(true);
   if (st === 0) {
     if ((Math.abs(P.speed) > 3.4 && run.time > 0.9) || P.z > 3.2) setCoach(1, true);
   } else if (st === 1) {
     if (P.facing === -1 && Math.abs(P.speed) < 2.4) TUT.turnedBack = true;
     if ((TUT.turnedBack && P.facing === 1 && Math.abs(P.speed) > 0.8) || P.z > 10.4) setCoach(2, true);
   } else if (st === 2) {
+    if (P.charging) hideCoach(true); // 一开始蓄力就收起说明书，让出赛道视野
     if (P.jumpedOnce || P.z > 29.4) setCoach(3, false);
   } else if (st === 3) {
-    if (P.z > 54 || (TUT.visible && !TUT.sticky && run.time > TUT.autoHideAt)) hideCoach();
+    if (P.z > 54) hideCoach();
   }
 }
 
@@ -5105,7 +5226,7 @@ function updateTutorial() {
    输入：转身、按键视觉
    ========================================================================== */
 function turnAround() {
-  if (STATE.mode !== 'playing' || STATE.paused || respawn.active || P.finished || P.charging) return;
+  if (STATE.mode !== 'playing' || STATE.paused || respawn.active || P.finished || P.charging || P.tumbleT > 0) return;
   P.facing *= -1;
   TUT.sCount++;
   if (P.grounded) {
@@ -5328,9 +5449,16 @@ function launchJump(charge) {
   cam.kick -= 0.28 + c * 0.12;
 }
 
-/* 平衡告警：重心晃过头 → 打滑掉速 + 镜头一抖（不直接跌落，给玩家救回来的机会） */
+/* 平衡告警：重心晃过头 → 打滑掉速 + 镜头一抖（不直接跌落，给玩家救回来的机会）
+   若晃得特别猛（偏得又远又甩得快），或刚打滑完 2.6 秒内又再次失衡 → 直接摔个大跟头 */
 function triggerStumble() {
+  const absBal = Math.abs(P.balance), vel = Math.abs(P.balanceVel);
+  const recent = P.stumbleChain >= 1 && (run.time - P.lastStumbleAt) < 2.6;
+  const severe = absBal > 1.04 && vel > 1.05;
+  if (P.tumbleCd <= 0 && (recent || severe)) { triggerTumble(); return; }
   P.stumbleT = 0.58; P.stumbleCooldown = 1.5;
+  P.stumbleChain = recent ? P.stumbleChain + 1 : 1;
+  P.lastStumbleAt = run.time;
   P.balance = clamp(P.balance, -0.72, 0.72); P.balanceVel = 0;
   P.speed *= 0.56;
   shakeV = Math.max(shakeV, 0.28);
@@ -5339,7 +5467,31 @@ function triggerStumble() {
   fxDustBurst(P.x, P.y - R + 0.1, P.z, 10, 0.9, 1.25);
   if (!run.flags.balanceToast) {
     run.flags.balanceToast = true;
-    showToast('重心失衡，打滑啦！用 Q / E 或反打方向把圆点拉回中间', 'red', '!', 2800);
+    showToast(IS_TOUCH_UI() ? '重心失衡，打滑啦！反打摇杆把圆点拉回中间' : '重心失衡，打滑啦！用 Q / E 或反打方向把圆点拉回中间', 'red', '!', 2400);
+  }
+}
+
+/* 摔跟头：小羊被甩离轮顶侧翻 2π 再落回，0.98 秒内不能蓄力跳、转向变钝，但不计跌落 */
+function triggerTumble() {
+  const dir = P.balance >= 0 ? 1 : -1;
+  const absBal = Math.abs(P.balance);
+  P.tumbleT = P.tumbleDur = 0.98;
+  P.tumbleDir = dir;
+  P.tumbleCd = 1.8;
+  P.stumbleT = 0; P.stumbleCooldown = 2.2;
+  P.stumbleChain = 0; P.lastStumbleAt = -99;
+  if (P.charging) { P.charging = false; P.charge = 0; audio.stopCharge(); resetChargeUI(); }
+  P.speed *= absBal > 1.15 ? 0.34 : 0.42;
+  P.balance = 0; P.balanceVel = 0; P.wobble = 0;
+  run.tumbles = (run.tumbles || 0) + 1;
+  shakeV = Math.max(shakeV, 0.44);
+  cam.kick += 0.26;
+  audio.tumble(dir);
+  fxDustBurst(P.x, P.y - R + 0.1, P.z, 18, 1.35, 1.65);
+  fxSparkBurst(P.x, P.y + 0.95, P.z, { count: 14, speed: 2.4, up: 1.9, spread: 0.95, colors: [FX.colors.gold, FX.colors.cream, FX.colors.goldSoft], size: 0.95 });
+  if (!run.flags.tumbleToast) {
+    run.flags.tumbleToast = true;
+    showToast(IS_TOUCH_UI() ? '太晃啦，小羊摔了个屁股墩！稳住重心再出发' : '太晃啦，小羊摔了个屁股墩！用 Q / E 稳住重心再出发', 'red', '摔', 1900);
   }
 }
 
@@ -5359,11 +5511,12 @@ function stepPhysics(dt, live) {
   if (P.bumpCooldown > 0) P.bumpCooldown = Math.max(0, P.bumpCooldown - dt);
   if (P.landT > 0) P.landT = Math.max(0, P.landT - dt);
   if (P.stumbleCooldown > 0) P.stumbleCooldown = Math.max(0, P.stumbleCooldown - dt);
+  if (P.tumbleCd > 0) P.tumbleCd = Math.max(0, P.tumbleCd - dt);
 
   /* ---------- 蓄力与起跳 ---------- */
   if (live && !P.finished) {
     if (P.grounded) {
-      if (jumpHeld && !P.charging) {
+      if (jumpHeld && !P.charging && P.tumbleT <= 0) {
         P.charging = true; P.charge = 0;
         audio.startCharge();
         audio.updateCharge(0);
@@ -5389,7 +5542,7 @@ function stepPhysics(dt, live) {
   /* ---------- 前进 / 倒踩 / 阻力（倍率随轮子变化） ---------- */
   if (P.grounded) {
     if (throttleInput !== 0) {
-      P.speed += throttleInput * ACCEL * mods.accel * dt * (P.charging ? 0.28 : 1);
+      P.speed += throttleInput * ACCEL * mods.accel * dt * (P.tumbleT > 0 ? 0.1 : P.charging ? 0.28 : 1);
       P.accelKick = damp(P.accelKick, P.charging ? 0.15 : 1, 8, dt);
     } else {
       P.accelKick = damp(P.accelKick, 0, 8, dt);
@@ -5399,6 +5552,7 @@ function stepPhysics(dt, live) {
     const brake = P.charging ? 1.75 * mods.brake : 0;
     P.speed -= sgn * Math.min(Math.abs(P.speed), (coast + brake) * dt);
     if (P.stumbleT > 0) P.speed -= sgn * Math.min(Math.abs(P.speed), 1.6 * dt);
+    if (P.tumbleT > 0) P.speed -= sgn * Math.min(Math.abs(P.speed), 1.1 * dt);
     if (P.surface && P.surface.ramp) {
       // 上坡减速、下坡加速；yaw 决定朝向
       P.speed -= GRAV * 0.55 * P.surface.slopeZ * Math.cos(P.yaw) * dt;
@@ -5420,6 +5574,7 @@ function stepPhysics(dt, live) {
   let turnRate = 1.95 * mods.steer * (0.34 + 0.66 * spdN);
   if (!P.grounded) turnRate *= 0.38;
   if (P.charging) turnRate *= 0.5;
+  if (P.tumbleT > 0) turnRate *= 0.3;
   if (live && steer !== 0) P.yaw += steer * turnRate * dt;
   P.yaw = ((P.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
   const leanTarget = -steer * 0.2 * spdN * (P.grounded ? 1 : 0.4) - (P.charging ? steer * 0.04 : 0);
@@ -5428,7 +5583,12 @@ function stepPhysics(dt, live) {
 
   /* ---------- 平衡重心：转向 / Q E / 高速扰动 → 弹簧回中 ---------- */
   if (live) {
-    if (P.stumbleT > 0) {
+    if (P.tumbleT > 0) {
+      P.tumbleT = Math.max(0, P.tumbleT - dt);
+      P.stumbleT = 0;
+      P.balance = damp(P.balance, 0, 10, dt);
+      P.balanceVel = damp(P.balanceVel, 0, 12, dt);
+    } else if (P.stumbleT > 0) {
       P.stumbleT = Math.max(0, P.stumbleT - dt);
       P.balance = damp(P.balance, 0, 6.2, dt);
       P.balanceVel = damp(P.balanceVel, 0, 8, dt);
@@ -5457,7 +5617,7 @@ function stepPhysics(dt, live) {
     if (P.grounded && P.wobble > 0.1) {
       P.speed -= Math.sign(P.speed) * Math.min(Math.abs(P.speed), P.wobble * 0.9 * dt);
     }
-    if (!P.finished && P.stumbleT <= 0 && P.stumbleCooldown <= 0 && P.grounded && absBal > 1.0) {
+    if (!P.finished && P.tumbleT <= 0 && P.stumbleT <= 0 && P.stumbleCooldown <= 0 && P.grounded && absBal > 1.0) {
       triggerStumble();
     }
   } else {
@@ -5465,6 +5625,7 @@ function stepPhysics(dt, live) {
     P.balanceVel = damp(P.balanceVel, 0, 6, dt);
     P.wobble = damp(P.wobble, 0, 6, dt);
     if (P.stumbleT > 0) P.stumbleT = Math.max(0, P.stumbleT - dt);
+    if (P.tumbleT > 0) P.tumbleT = Math.max(0, P.tumbleT - dt);
   }
 
   /* ---------- 水平移动、平台侧壁与路障 ---------- */
@@ -5877,6 +6038,7 @@ function updateHudLive(dt, force = false) {
   if (STATE.mode === 'finish') ms = '冲线啦';
   else if (P.charging) ms = '抱轮蓄力';
   else if (!P.grounded) ms = '腾空';
+  else if (P.tumbleT > 0) ms = '摔个跟头';
   else if (P.stumbleT > 0) ms = '失衡打滑';
   else if ((P.wobble || 0) > 0.35) ms = '稳住重心';
   else if (P.speed < -0.4) ms = '倒踩回退';
@@ -5884,7 +6046,7 @@ function updateHudLive(dt, force = false) {
   if (ms !== ui.lastMotion) {
     ui.lastMotion = ms;
     dom.motionState.textContent = ms;
-    dom.speedo.classList.toggle('is-hot', P.charging || P.stumbleT > 0 || (!P.grounded && STATE.mode === 'playing') || sp > wheelMax * 0.78);
+    dom.speedo.classList.toggle('is-hot', P.charging || P.stumbleT > 0 || P.tumbleT > 0 || (!P.grounded && STATE.mode === 'playing') || sp > wheelMax * 0.78);
   }
   if (dom.rushLines) dom.rushLines.style.opacity = (clamp((sp - 5.8) / 3.3, 0, 1) * 0.68).toFixed(3);
 
@@ -5896,13 +6058,14 @@ function updateHudLive(dt, force = false) {
     dom.balDot.style.transform = `translate(-50%, -50%) rotate(${(b01 * 16).toFixed(1)}deg)`;
     const absB = Math.abs(bal);
     const stumblingNow = P.stumbleT > 0 && STATE.mode === 'playing';
-    const bState = STATE.mode === 'finish' ? '稳稳到家' : stumblingNow ? '失衡打滑' : absB > 0.82 ? '快晃倒啦' : absB > 0.56 ? '重心偏移' : '稳住';
+    const tumblingNow = P.tumbleT > 0 && STATE.mode === 'playing';
+    const bState = STATE.mode === 'finish' ? '稳稳到家' : tumblingNow ? '摔倒翻滚' : stumblingNow ? '失衡打滑' : absB > 0.82 ? '快晃倒啦' : absB > 0.56 ? '重心偏移' : '稳住';
     if (bState !== ui.lastBalState) {
       ui.lastBalState = bState;
       if (dom.balState) dom.balState.textContent = bState;
       if (dom.balanceHud) {
-        dom.balanceHud.classList.toggle('warn', !stumblingNow && absB > 0.56 && STATE.mode === 'playing');
-        dom.balanceHud.classList.toggle('danger', stumblingNow || (absB > 0.82 && STATE.mode === 'playing'));
+        dom.balanceHud.classList.toggle('warn', !stumblingNow && !tumblingNow && absB > 0.56 && STATE.mode === 'playing');
+        dom.balanceHud.classList.toggle('danger', tumblingNow || stumblingNow || (absB > 0.82 && STATE.mode === 'playing'));
       }
     }
     if (dom.balanceHud) dom.balanceHud.style.setProperty('--bal', b01.toFixed(3));
@@ -6338,7 +6501,7 @@ window.__ROLLY_TEST__ = {
       time: run.time, bells: run.bells, falls: run.falls, cps: Array.from(run.cps), zone: run.zone,
       x: P.x, y: P.y, z: P.z, yaw: P.yaw, facing: P.facing, speed: P.speed, vy: P.vy,
       grounded: P.grounded, charging: P.charging, charge: P.charge, result: run.result,
-      balance: P.balance, balanceVel: P.balanceVel, wobble: P.wobble, stumbleT: P.stumbleT, stumbleCooldown: P.stumbleCooldown,
+      balance: P.balance, balanceVel: P.balanceVel, wobble: P.wobble, stumbleT: P.stumbleT, stumbleCooldown: P.stumbleCooldown, tumbleT: P.tumbleT, tumbleDir: P.tumbleDir, tumbles: run.tumbles || 0,
       wheel: currentWheelId, wheelName: currentWheel().name,
       wheelModels: avatar && avatar.wheels ? Object.keys(avatar.wheels).filter((k) => avatar.wheels[k].visible) : [],
       balHud: dom.balState ? { text: dom.balState.textContent, cls: dom.balanceHud ? dom.balanceHud.className : '', dotLeft: dom.balDot ? dom.balDot.style.left : '' } : null,
@@ -6382,6 +6545,17 @@ window.__ROLLY_TEST__ = {
     P.balance = clamp(v, -1.25, 1.25);
     P.balanceVel = vel;
     P.wobble = clamp((Math.abs(P.balance) - 0.54) / 0.34, 0, 1);
+  },
+  avatarInfo() {
+    if (!avatar) return null;
+    const rp = avatar.riderPivot, sh = avatar.sheep;
+    return {
+      pos: [+rp.position.x.toFixed(2), +rp.position.y.toFixed(2), +rp.position.z.toFixed(2)],
+      rot: [+rp.rotation.x.toFixed(2), +rp.rotation.y.toFixed(2), +rp.rotation.z.toFixed(2)],
+      armL: +sh.armL.rotation.x.toFixed(2), armR: +sh.armR.rotation.x.toFixed(2),
+      legLx: +sh.legL.rotation.x.toFixed(2), legLz: +sh.legL.rotation.z.toFixed(2),
+      eyeL: +sh.eyes[0].scale.y.toFixed(2), earL: +sh.ears[0].rotation.z.toFixed(2),
+    };
   },
   ready: () => !!window.__ROLLY_READY__,
   keys: () => Array.from(physicalDown),
