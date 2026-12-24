@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#e9b968">
-<meta name="description" content="ROLLY · 云上羊年：复刻《ROLLY》骑奶酪轮的核心玩法并升级——小羊在云海木栈上踩轮、转身、蓄力飞跃，新增平衡重心与五款可换轮子：金奶酪轮、红瓶盖、花生酱盖、草莓甜甜圈、黄油曲奇罐。">
-<title>ROLLY · 云上羊年</title>
+<meta name="description" content="ROLLY · 云上羊年：复刻《ROLLY》骑奶酪轮的核心玩法并升级——小羊在云海木栈上踩轮、转身、蓄力飞跃，新增平衡重心、五款可换轮子与 4 条主题赛道：云栈贺岁经典冲线 / 牧野青丘集铃牧归 / 雪岭铃道限时登顶 / 月夜灯坊夜灯冲线。">
+<title>ROLLY · 云上羊年 · 4 条主题赛道</title>
 <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@600;700;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
 <style>/* ==========================================================================
@@ -259,6 +259,11 @@ body.in-game .balance-hud{opacity:1;visibility:visible;transform:translate(-50%,
 .bell-pill.pop svg{animation:bellPop .45s var(--ease-out)}
 @keyframes bellPop{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.35) rotate(-12deg)}70%{transform:scale(.94) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
 .timer-pill{padding:0 15px;gap:9px;min-width:126px}
+.bell-pill.goal-done{background:linear-gradient(180deg,rgba(255,246,214,.94),rgba(255,232,172,.9));border-color:rgba(242,182,70,.6);box-shadow:0 8px 24px rgba(156,103,28,.16),0 1px 0 rgba(255,255,255,.85) inset}
+.bell-pill.goal-done em{color:#9a5a12}
+.timer-pill.limit-low{background:linear-gradient(180deg,rgba(255,232,220,.94),rgba(255,206,186,.9));border-color:rgba(217,74,53,.5);animation:limitPulse .8s ease-in-out infinite}
+.timer-pill.limit-low .timer-label,.timer-pill.limit-low strong{color:var(--red-deep)}
+@keyframes limitPulse{0%,100%{box-shadow:0 8px 24px rgba(217,74,53,.1),0 1px 0 rgba(255,255,255,.7) inset}50%{box-shadow:0 0 0 4px rgba(217,74,53,.16),0 8px 24px rgba(217,74,53,.22),0 1px 0 rgba(255,255,255,.7) inset}}
 .timer-label{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--ink-3)}
 #timerText{font-size:18px;font-weight:900;letter-spacing:.02em;font-variant-numeric:tabular-nums;font-feature-settings:"tnum";color:var(--ink);min-width:78px;text-align:right}
 .icon-btn{
@@ -420,8 +425,8 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
 }
 .landing-inner{
   position:relative;z-index:2;display:flex;flex-direction:column;
-  width:min(620px,47vw);margin-left:clamp(34px,6.2vw,104px);
-  padding:38px 0 28px;min-height:100%;
+  width:min(640px,49vw);margin-left:clamp(34px,6.2vw,104px);
+  padding:28px 0 20px;min-height:100%;
   transition:transform .6s var(--ease-out),opacity .45s ease;
 }
 .landing-top{display:flex;align-items:center;justify-content:space-between;gap:14px}
@@ -433,11 +438,11 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
 }
 .pulse-dot{width:7px;height:7px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(217,74,53,.14);animation:pulseDot 1.8s ease-in-out infinite}
-.hero-copy{margin-top:clamp(20px,4.2vh,44px)}
+.hero-copy{margin-top:clamp(12px,2.4vh,26px)}
 .brand-lockup{position:relative;display:inline-block}
 .wordmark{
   display:flex;align-items:center;
-  font-family:var(--font-sans);font-weight:900;font-size:clamp(92px,10.2vw,150px);line-height:.82;
+  font-family:var(--font-sans);font-weight:900;font-size:clamp(82px,8.4vw,120px);line-height:.82;
   letter-spacing:-.075em;color:var(--ink);
   text-shadow:0 2px 0 rgba(255,255,255,.35),0 12px 26px rgba(64,34,16,.16);
 }
@@ -461,7 +466,7 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
 .cheese-o i{display:none}
 .brush-row{display:flex;align-items:flex-end;gap:14px;margin-top:6px;margin-left:5px;position:relative}
 .brush-title{
-  font-family:var(--font-brush);font-weight:400;font-size:clamp(54px,5.7vw,82px);line-height:1;color:var(--red);
+  font-family:var(--font-brush);font-weight:400;font-size:clamp(48px,4.8vw,66px);line-height:1;color:var(--red);
   letter-spacing:.04em;transform:rotate(-3.5deg);transform-origin:left center;
   text-shadow:0 2px 0 rgba(255,255,255,.55),0 8px 20px rgba(160,48,32,.17);
   padding-right:14px;
@@ -476,12 +481,12 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
 .year-stamp b{font-family:var(--font-serif);font-weight:900;font-size:26px;line-height:1.1}
 .year-stamp small{font-size:9px;font-weight:900;letter-spacing:.09em}
 .tagline{
-  margin:clamp(20px,3.5vh,36px) 0 0;font-family:var(--font-serif);font-weight:900;
-  font-size:clamp(23px,2.2vw,31px);line-height:1.35;letter-spacing:.02em;color:var(--ink);
+  margin:clamp(12px,2.2vh,22px) 0 0;font-family:var(--font-serif);font-weight:900;
+  font-size:clamp(21px,2vw,27px);line-height:1.35;letter-spacing:.02em;color:var(--ink);
 }
 .tagline em{font-style:normal;color:var(--red-deep);background:linear-gradient(180deg,transparent 64%,rgba(247,190,79,.62) 64%,rgba(247,190,79,.62) 92%,transparent 92%);padding:0 2px}
-.lede{margin:14px 0 0;max-width:520px;font-size:14px;line-height:1.86;color:var(--ink-2);letter-spacing:.015em;font-weight:400}
-.feature-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.lede{margin:10px 0 0;max-width:560px;font-size:13.5px;line-height:1.78;color:var(--ink-2);letter-spacing:.012em;font-weight:400}
+.feature-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
 .feature-chips span{
   display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:99px;
   font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--ink-2);
@@ -489,12 +494,53 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
   box-shadow:0 4px 12px rgba(70,40,20,.06);
 }
 .feature-chips b{font-size:14px;font-weight:900;color:var(--red-deep);line-height:1}
-.landing-bottom{margin-top:auto;padding-top:22px}
+.landing-bottom{margin-top:auto;padding-top:10px}
+.course-block{margin-bottom:9px;max-width:560px}
+.course-picker-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:6px}
+.course-picker-title{font-size:10.5px;font-weight:900;letter-spacing:.1em;color:var(--ink-2)}
+.course-picker-hint{font-size:10px;font-weight:700;color:var(--ink-3);letter-spacing:.04em}
+.course-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.course-tab{
+  --cc:#d94a35;position:relative;display:flex;align-items:center;gap:8px;min-width:0;
+  padding:7px 9px 7px 7px;border-radius:14px;cursor:pointer;text-align:left;font-family:inherit;color:var(--ink);
+  background:rgba(255,250,241,.72);border:1px solid rgba(110,72,42,.14);
+  box-shadow:0 5px 14px rgba(70,40,20,.07),0 1px 0 rgba(255,255,255,.8) inset;
+  transition:transform .2s var(--ease-out),background .2s,border-color .2s,box-shadow .2s;
+}
+.course-tab:hover{transform:translateY(-2px);background:rgba(255,252,245,.95)}
+.course-tab.active{background:linear-gradient(180deg,rgba(255,253,247,.99),rgba(255,245,229,.96));border-color:var(--cc);box-shadow:0 0 0 2px rgba(255,255,255,.65) inset,0 10px 20px rgba(70,40,20,.13)}
+.course-tab:focus-visible{outline:2px solid var(--cc);outline-offset:2px}
+.course-seal{
+  display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:10px;line-height:1;
+  background:rgba(255,255,255,.74);border:1.5px solid var(--cc);color:var(--cc);
+  font-family:var(--font-serif);font-weight:900;font-size:16px;box-shadow:0 2px 5px rgba(60,32,14,.1);
+  transition:background .2s,color .2s;
+}
+.course-tab.active .course-seal{background:var(--cc);color:#fff8e8}
+.course-tab-copy{display:flex;flex-direction:column;gap:1px;min-width:0}
+.course-tab-copy strong{font-size:12.5px;font-weight:900;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.course-tab-copy small{font-size:9px;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.course-tab-best{display:none}
+.course-brief{
+  display:flex;align-items:center;gap:9px;margin-top:6px;padding:5px 11px;min-height:36px;
+  border-radius:13px;background:rgba(255,250,241,.64);border:1px dashed rgba(110,72,42,.18);
+}
+.course-brief-seal{
+  display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:8px;line-height:1;
+  background:linear-gradient(150deg,var(--red),var(--red-deep));color:#fff6e2;
+  font-family:var(--font-serif);font-weight:900;font-size:13px;box-shadow:0 2px 5px rgba(120,32,18,.2);
+}
+.course-brief-copy{min-width:0;flex:1}
+.course-brief-head{display:flex;align-items:baseline;gap:7px;min-width:0}
+.course-brief-head strong{font-family:var(--font-serif);font-size:13.5px;font-weight:900;letter-spacing:.03em;color:var(--ink);white-space:nowrap}
+.course-brief-head em{flex:none;font-style:normal;font-size:9.5px;font-weight:900;color:var(--red-deep);padding:1.5px 6px;border-radius:99px;background:rgba(217,74,53,.1);white-space:nowrap}
+.course-brief-head span{margin-left:auto;min-width:0;font-size:10px;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.course-brief-copy p{margin:2px 0 0;font-size:10.5px;line-height:1.45;color:var(--ink-2);letter-spacing:.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hero-keys{
   display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:550px;
 }
 .hero-key{
-  display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:15px;
+  display:flex;align-items:center;gap:11px;padding:7px 11px;border-radius:14px;
   background:rgba(255,250,242,.68);border:1px solid rgba(255,255,255,.76);
   box-shadow:0 8px 22px rgba(67,38,19,.07),0 1px 0 rgba(255,255,255,.8) inset;
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
@@ -502,12 +548,12 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
 }
 .hero-key:hover{transform:translateY(-2px);background:rgba(255,251,244,.9);box-shadow:0 12px 26px rgba(67,38,19,.11)}
 .hero-key .keycaps{display:flex;gap:4px;min-width:68px;justify-content:flex-start;flex:none}
-.hero-key .keycaps kbd{height:30px;min-width:30px;font-size:12px;border-radius:9px;background:linear-gradient(180deg,#fffdf9,#f2e2c8);border-bottom-width:3px}
+.hero-key .keycaps kbd{height:27px;min-width:28px;font-size:12px;border-radius:9px;background:linear-gradient(180deg,#fffdf9,#f2e2c8);border-bottom-width:3px}
 .hero-key .keycaps kbd.space{font-size:10px;letter-spacing:.07em;padding:0 9px}
 .hero-key div:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
 .hero-key strong{font-size:12.5px;font-weight:900;letter-spacing:.03em;color:var(--ink);line-height:1.3}
 .hero-key span{font-size:10.5px;line-height:1.45;color:var(--ink-3);letter-spacing:.01em}
-.cta-row{display:flex;align-items:center;gap:13px;margin-top:15px;flex-wrap:wrap}
+.cta-row{display:flex;align-items:center;gap:13px;margin-top:11px;flex-wrap:wrap}
 
 .btn{
   position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;
@@ -566,7 +612,7 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
 .btn-text:hover{color:var(--red-deep)}
 .btn-small{height:44px;font-size:13px;border-radius:14px;box-shadow:0 5px 0 #8d2b1f,0 12px 24px rgba(168,52,36,.25),0 2px 0 rgba(255,210,178,.4) inset;padding:0 20px}
 .btn-small:active{transform:translateY(3px);box-shadow:0 2px 0 #8d2b1f}
-.landing-note{margin:12px 0 0;font-size:10px;letter-spacing:.08em;color:var(--ink-3);opacity:.86}
+.landing-note{margin:8px 0 0;font-size:10px;letter-spacing:.08em;color:var(--ink-3);opacity:.86}
 .landing-side{
   position:absolute;right:26px;top:50%;z-index:3;transform:translateY(-50%) rotate(90deg);transform-origin:right center;
   display:flex;align-items:center;gap:10px;font-size:9px;font-weight:900;letter-spacing:.32em;color:rgba(255,248,234,.72);
@@ -845,7 +891,12 @@ body.in-game .controls-dock{opacity:1;visibility:visible;transform:translate(-50
   .tagline{margin-top:16px;font-size:23px}
   .lede{font-size:13px;line-height:1.72;margin-top:10px}
   .feature-chips{margin-top:12px}
-  .landing-bottom{padding-top:12px}
+  .landing-bottom{padding-top:8px}
+  .course-block{margin-bottom:8px}
+  .course-tab{padding:5px 8px 5px 6px}
+  .course-brief{padding:5px 10px;min-height:36px;margin-top:6px}
+  .hero-keys.desk-keys .hero-key{padding:6px 10px}
+  .hero-keys.desk-keys .hero-key span{display:none}
   .hero-key{padding:8px 10px}
   .cta-row{margin-top:11px}
   .btn{height:50px}
@@ -1023,7 +1074,23 @@ body.is-charging .oh-jump-pct{opacity:1;transform:translate(-50%,0)}
   .feature-chips{margin-top:12px;gap:6px}
   .feature-chips span{font-size:10px;padding:5px 9px}
   .feature-chips b{font-size:12px}
-  .landing-bottom{margin-top:0;padding-top:31vh}
+  .landing-bottom{margin-top:0;padding-top:2vh}
+  .course-block{margin-bottom:8px;max-width:none}
+  .course-picker-head{margin-bottom:5px}
+  .course-picker-title{font-size:9.5px;letter-spacing:.06em}
+  .course-picker-hint{font-size:9px}
+  .course-picker{gap:5px}
+  .course-tab{flex-direction:column;align-items:center;text-align:center;gap:3px;padding:6px 3px 5px;border-radius:12px}
+  .course-seal{width:27px;height:27px;font-size:14px;border-radius:8px}
+  .course-tab-copy strong{font-size:11px;letter-spacing:0}
+  .course-tab-copy small{display:none}
+  .course-brief{padding:6px 9px;gap:7px;margin-top:6px;min-height:38px;border-radius:12px}
+  .course-brief-seal{width:22px;height:22px;font-size:12px;border-radius:7px}
+  .course-brief-head{gap:5px}
+  .course-brief-head strong{font-size:12px}
+  .course-brief-head em{font-size:8.5px;padding:1px 5px}
+  .course-brief-head span{font-size:8.5px}
+  .course-brief-copy p{font-size:9px;line-height:1.35;margin-top:1px}
   .hero-keys{grid-template-columns:1fr 1fr;gap:6px;max-width:none}
   .hero-key{padding:8px 9px;gap:7px;border-radius:12px;background:rgba(255,250,242,.86)}
   .hero-key .keycaps{min-width:auto}
@@ -1031,7 +1098,9 @@ body.is-charging .oh-jump-pct{opacity:1;transform:translate(-50%,0)}
   .hero-key .keycaps kbd.space{font-size:8px;padding:0 6px}
   .hero-key strong{font-size:11px}
   .hero-key span{display:none}
-  .cta-row{gap:6px;margin-top:11px;flex-wrap:nowrap}
+  .hero-keys.touch-keys .hero-key{padding:6px 8px;gap:6px}
+  .hero-keys.touch-keys .hero-key .keycaps{min-width:52px}
+  .cta-row{gap:6px;margin-top:9px;flex-wrap:nowrap}
   .cta-row .btn{height:48px;border-radius:15px;font-size:13px;gap:5px}
   .cta-row .btn-primary{flex:1;min-width:0;padding:0 10px 0 14px;letter-spacing:.03em}
   .cta-row .btn-primary kbd{display:none}
@@ -1272,6 +1341,39 @@ body.is-charging .oh-jump-pct{opacity:1;transform:translate(-50%,0)}
   .bal-track{height:10px}
   .bal-dot{width:15px;height:15px}
 }
+/* 竖屏手机：把开始页整体压紧，赛道选择器 + 单手按键 + 开玩按钮一屏可见 */
+@media (orientation:portrait) and (hover:none) and (pointer:coarse), (orientation:portrait) and (max-width:840px){
+  .landing-inner{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+  .hero-copy{margin-top:10px}
+  .wordmark{font-size:clamp(70px,21vw,96px)}
+  .brush-row{margin-top:0}
+  .brush-title{font-size:clamp(42px,12.4vw,58px)}
+  .year-stamp{width:42px;height:47px}
+  .tagline{margin-top:10px;font-size:19px}
+  .lede{font-size:12px;line-height:1.62;margin-top:6px}
+  .feature-chips{margin-top:8px;gap:5px}
+  .feature-chips span{padding:4px 8px;font-size:9.5px}
+  .landing-bottom{padding-top:1vh}
+  .course-block{margin-bottom:7px}
+  .course-picker{gap:4px}
+  .course-tab{padding:4px 2px;gap:2px;border-radius:11px}
+  .course-seal{width:23px;height:23px;font-size:12.5px;border-radius:7px}
+  .course-tab-copy strong{font-size:10.5px}
+  .course-brief{padding:5px 8px;min-height:34px;margin-top:5px;gap:6px}
+  .course-brief-seal{width:20px;height:20px;font-size:11px;border-radius:6px}
+  .course-brief-head strong{font-size:11.5px}
+  .course-brief-head em{font-size:8px}
+  .course-brief-head span{font-size:8px}
+  .course-brief-copy p{font-size:8.5px;margin-top:0;line-height:1.3}
+  .hero-keys.touch-keys{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .hero-keys.touch-keys .hero-key{flex-direction:column;align-items:center;text-align:center;gap:2px;padding:4px 2px 5px;border-radius:11px}
+  .hero-keys.touch-keys .hero-key .keycaps{min-width:0;justify-content:center;height:23px}
+  .hero-keys.touch-keys .hero-key .keycaps kbd{font-size:9px;min-width:23px;height:23px;padding:0 5px;border-bottom-width:2px}
+  .hero-keys.touch-keys .hero-key strong{font-size:10px;letter-spacing:0}
+  .cta-row{margin-top:8px}
+  .landing-note{margin-top:6px}
+}
+
 @media (prefers-reduced-motion:reduce){
   .pulse-dot,.loader-bar i,.loader-wheel,.charge-track i::after,.rank-rings{animation:none!important}
   *{scroll-behavior:auto!important}
@@ -1315,19 +1417,19 @@ body.is-charging .oh-jump-pct{opacity:1;transform:translate(-50%,0)}
         <div class="progress-runner" id="progressRunner" aria-hidden="true"><span>羊</span></div>
       </div>
       <div class="progress-meta">
-        <span>云栈起点</span>
+        <span id="progressStartName">云栈起点</span>
         <span id="progressStage">第 1 程 / 共 3 程</span>
-        <span>金羊祭台</span>
+        <span id="progressFinishName">金羊祭台</span>
       </div>
     </div>
 
     <div class="hud-right">
       <div class="hud-pill glass bell-pill" title="已收集金铃">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c-3.5 0-5.8 2.7-5.8 6.2v3.3L4.7 15c-.4.7.1 1.6.9 1.6h12.8c.8 0 1.3-.9.9-1.6l-1.5-2.3V9.4c0-3.5-2.3-6.2-5.8-6.2Z"/><path d="M9.4 18.4a2.8 2.8 0 0 0 5.2 0"/><circle cx="12" cy="2.4" r="1.1"/></svg>
-        <span><b id="bellCount">0</b><em>/5</em></span>
+        <span><b id="bellCount">0</b><em id="bellTotal">/5</em></span>
       </div>
-      <div class="timer-pill glass">
-        <span class="timer-label">用时</span>
+      <div class="timer-pill glass" id="timerPill">
+        <span class="timer-label" id="timerLabel">用时</span>
         <strong id="timerText">00:00.0</strong>
       </div>
       <button class="icon-btn glass" id="pauseBtn" type="button" aria-label="暂停游戏" title="暂停 (Esc)">
@@ -1444,17 +1546,27 @@ body.is-charging .oh-jump-pct{opacity:1;transform:translate(-50%,0)}
           </div>
         </div>
         <h1 class="tagline">踩转奶轮，<em>把福气滚回家。</em></h1>
-        <p class="lede"><span class="only-desk">在《ROLLY》奇趣骑轮玩法上再进一步：踩踏加速、转身倒踩、左右变线，抱紧奶轮蓄力一跃；新增「平衡重心」与五款可换轮子，转向时别忘了把重心拉回中央。今年的主角，仍是那只系着红围巾的羊年小羊。</span><span class="only-touch">手机左手单手就能玩：小羊自动踩轮前进，拇指按住左下摇杆左右滑动变线，点「掉头」倒踩，按住「跳」蓄力松开起跳；再加上平衡重心与五款可换轮子，今年的主角仍是那只系红围巾的羊年小羊。</span></p>
+        <p class="lede"><span class="only-desk">在《ROLLY》骑奶酪轮玩法上再进一步：踩踏加速、转身倒踩、抱轮蓄力跳，还有平衡重心、五款轮子与 4 条主题赛道——云栈贺岁、牧野青丘、雪岭铃道、月夜灯坊，各藏不同通关玩法。主角仍是那只系红围巾的羊年小羊。</span><span class="only-touch">手机左手单手就能玩：小羊自动踩轮，拇指摇杆滑动变线、点「掉头」倒踩、按住「跳」蓄力起跳。4 条主题赛道各有不同通关玩法，今年的主角仍是那只系红围巾的羊年小羊。</span></p>
 
         <div class="feature-chips" aria-label="关卡特色">
+          <span><b>4</b> 条主题赛道</span>
+          <span><b>4</b> 种通关玩法</span>
           <span><b>5</b> 款轮子</span>
           <span><b>5</b> 枚金铃</span>
-          <span><b>3</b> 处存档</span>
-          <span><b>3</b> 段赛道</span>
         </div>
       </div>
 
       <div class="landing-bottom">
+        <div class="course-block" aria-label="选择主题赛道">
+          <div class="course-picker" id="coursePicker" role="tablist" aria-label="主题赛道"></div>
+          <div class="course-brief">
+            <span class="course-brief-seal" aria-hidden="true">道</span>
+            <div class="course-brief-copy">
+              <div class="course-brief-head"><strong id="courseBriefName">云栈贺岁</strong><em id="courseBriefMode">经典通关</em><span id="courseBest">暂无纪录，等你踏出第一程</span></div>
+              <p id="courseBriefDesc">三程云栈 · 5 铃可选 · 冲线通关</p>
+            </div>
+          </div>
+        </div>
         <div class="hero-keys desk-keys" aria-label="核心操作">
           <div class="hero-key">
             <div class="keycaps"><kbd>W</kbd></div>
@@ -1627,15 +1739,15 @@ body.is-charging .oh-jump-pct{opacity:1;transform:translate(-50%,0)}
   <div class="modal" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultTitle" aria-hidden="true">
     <div class="modal-backdrop"></div>
     <div class="paper-card result-card">
-      <div class="result-ribbon">福气到家</div>
+      <div class="result-ribbon" id="resultRibbon">福气到家</div>
       <div class="result-main">
         <div class="result-copy">
           <span class="kicker" id="resultKicker">金羊祭台 · 冲线成功</span>
           <h2 id="resultTitle">羊年大吉，稳稳到家！</h2>
           <p id="resultSub">奶轮滚过「羊年大吉」拱门，这一程的福气已经装进口袋。</p>
           <div class="result-stats">
-            <div><span>完赛用时</span><strong id="resultTime">00:00.0</strong><small id="resultBest">最佳 --</small></div>
-            <div><span>福气金铃</span><strong><i id="resultBells">0</i><small>/ 5</small></strong><small>主路与侧边的五枚金铃</small></div>
+            <div><span id="resultTimeLabel">完赛用时</span><strong id="resultTime">00:00.0</strong><small id="resultBest">最佳 --</small></div>
+            <div><span>福气金铃</span><strong><i id="resultBells">0</i><small id="resultBellsTotal">/ 5</small></strong><small id="resultBellsNote">主路与侧边的五枚金铃</small></div>
             <div><span>云海失足</span><strong><i id="resultFalls">0</i><small>次</small></strong><small id="resultCheckpoints">点亮羊铃 0 / 3</small></div>
           </div>
           <div class="result-actions">
@@ -1651,7 +1763,7 @@ body.is-charging .oh-jump-pct{opacity:1;transform:translate(-50%,0)}
           <span class="rank-note" id="rankNote">速度与福气，一样没落下</span>
         </div>
       </div>
-      <div class="result-foot">
+      <div class="result-foot" id="resultFoot">
         <span><i class="dot gold"></i>S：36 秒内 · 至少 4 枚金铃 · 至多失足 1 次</span>
         <span><i class="dot red"></i>A：52 秒内 · 至少 3 枚金铃</span>
         <span><i class="dot teal"></i>B：80 秒内 · 至少 1 枚金铃</span>
@@ -1751,10 +1863,10 @@ const CHARGE_TIME = 1.05;
 const JUMP_BASE = 5.4;
 const JUMP_ADD = 6.2;
 const COYOTE = 0.13;
-const START_Z = -4;
-const FINISH_Z = 127;
-const TOTAL_LEN = FINISH_Z - START_Z;
-const START_POS = { x: 0, z: START_Z, top: 0, yaw: 0 };
+let START_Z = -4;
+let FINISH_Z = 127;
+let TOTAL_LEN = FINISH_Z - START_Z;
+let START_POS = { x: 0, z: START_Z, top: 0, yaw: 0 };
 
 /* ------------------------------ 轮子工坊 · 5 款可切换轮子 ------------------------------ */
 /* 所有轮子保持相同轮径 R = 0.72；差异全部来自倍率。默认奶酪轮全部 = 1.0（与原版物理一致）。 */
@@ -1807,13 +1919,13 @@ function saveWheelId(id) {
 function currentWheel() { return WHEEL_MAP[currentWheelId] || WHEEL_DEFS[0]; }
 loadWheelId();
 
-const ZONES = [
+let ZONES = [
   { id: 0, name: '云栈起步', idx: '第一程', en: 'CLOUD DOCK', sub: '踩轮出发 · 学会掉头与变线', minZ: -999 },
   { id: 1, name: '铃檐飞渡', idx: '第二程', en: 'BELL EAVES', sub: '连续飞跃 · 穿过窄桥与台阶', minZ: 42 },
   { id: 2, name: '金羊祭台', idx: '第三程', en: 'RAM ALTAR', sub: '最后冲刺 · 冲过羊年大吉拱门', minZ: 97 },
 ];
 
-const DECKS = [
+let DECKS = [
   { id: 'start',    x: 0,    z0: -12,   z1: 12,    w: 10,   top: 0,    accent: 'yellow', zone: 0, rails: ['L', 'R', 'back'] },
   { id: 'neck',     x: 0,    z0: 12,    z1: 24,    w: 5.2,  top: 0,    accent: 'teal',   zone: 0 },
   { id: 'landing1', x: 0,    z0: 28.5,  z1: 39.5,  w: 8.4,  top: 0,    accent: 'coral',  zone: 0, rails: ['L', 'R'] },
@@ -1825,11 +1937,11 @@ const DECKS = [
   { id: 'finish',   x: 0,    z0: 117.2, z1: 140,   w: 12.4, top: 3.05, accent: 'coral',  zone: 2, rails: ['L', 'R', 'front'] },
 ];
 
-const RAMPS = [
+let RAMPS = [
   { id: 'launch', x: 0, z0: 105.5, z1: 111, w: 4.7, y0: 3.0, y1: 3.82, accent: 'yellow', zone: 2 },
 ];
 
-const BUMPERS = [
+let BUMPERS = [
   { kind: 'bar', x: 0,     z: 15.8,  w: 3.0,  d: 0.48, h: 0.46, groundY: 0 },
   { kind: 'pin', x: -1.45, z: 36.0,  r: 0.42, h: 1.5, groundY: 0 },
   { kind: 'pin', x: 1.55,  z: 37.8,  r: 0.42, h: 1.5, groundY: 0 },
@@ -1842,7 +1954,7 @@ const BUMPERS = [
   { kind: 'pin', x: 1.9,   z: 102.2, r: 0.4,  h: 1.5, groundY: 3.0 },
 ];
 
-const BELL_DEFS = [
+let BELL_DEFS = [
   { id: 1, x: 0,    z: 3.4,    groundY: 0,   name: '初铃', side: '主路' },
   { id: 2, x: -2.9, z: 34.2,   groundY: 0,   name: '云铃', side: '左侧' },
   { id: 3, x: -2.2, z: 51.2,   groundY: 0.7, name: '风铃', side: '左侧' },
@@ -1851,7 +1963,7 @@ const BELL_DEFS = [
 ];
 const BELL_Y_OFFSET = 1.72;
 
-const CHECKPOINT_DEFS = [
+let CHECKPOINT_DEFS = [
   { id: 1, x: 0,    z: 32.4,  spawnZ: 30.9, top: 0,   yaw: 0, halfW: 3.8, name: '云栈羊铃' },
   { id: 2, x: -1.1, z: 64.5,  spawnZ: 63.4, top: 1.6, yaw: 0, halfW: 4.0, name: '铃檐羊铃' },
   { id: 3, x: 0,    z: 100.4, spawnZ: 99.75, top: 3.0, yaw: 0, halfW: 4.5, name: '祭台羊铃' },
@@ -1861,7 +1973,262 @@ const ACCENTS = {
   yellow: { color: 0xf0b646, dark: 0xb97724, rough: 0.5 },
   teal:   { color: 0x3c9397, dark: 0x22646a, rough: 0.56 },
   coral:  { color: 0xdb6148, dark: 0x9c3728, rough: 0.56 },
+  green:  { color: 0x6fa955, dark: 0x3c6f38, rough: 0.62 },
+  ice:    { color: 0x8cc6e8, dark: 0x4f87b4, rough: 0.34 },
+  plum:   { color: 0x6b5aa3, dark: 0x3c3168, rough: 0.52 },
+  ember:  { color: 0xe27a45, dark: 0x9c4526, rough: 0.5 },
 };
+
+/* ------------------------------ 多条主题赛道 · 场景与通关规则 ------------------------------ */
+/* 每条赛道独立配置：平台/坡道/障碍/金铃/存档点、三段分程、天空灯光色板与通关目标。 */
+const COURSE_THEMES = {
+  festival: {
+    id: 'festival', topStyle: 'wood',
+    sky: { top: '#4577b8', mid: '#8cb4df', horizon: '#ffcf99', sun: '#ffc27a' },
+    fog: { color: '#f0d4b3', near: 58, far: 250 },
+    cloud: { lit: '#ffeccd', shade: '#8b9cc7', horizon: '#f8cca0', sun: '#ffb469' },
+    puff: { color: 0xffffff, emissive: 0xc2d8f2, emissiveIntensity: 0.23, warm: [0.93, 0.95, 1.0] },
+    light: { hemiSky: 0xb4d3ff, hemiGround: 0xf3bd7c, hemiInt: 1.0, sun: 0xffd49a, sunInt: 2.3, fill: 0xb8d7ff, fillInt: 0.62, bounce: 0xffc38a, bounceInt: 0.34, exposure: 1.0 },
+    celestial: { color: '#ffe4a4', ring: '#ffe6ad', halo: '#ffcd82', haloOpacity: 0.72, scale: 1, x: -7.5, y: 13.6, z: -108 },
+  },
+  meadow: {
+    id: 'meadow', topStyle: 'grass', topColor: '#83b95f', topRough: 0.86, topMetal: 0.0,
+    sky: { top: '#5d9fd8', mid: '#a8d2e9', horizon: '#fff0bf', sun: '#ffe3a1' },
+    fog: { color: '#d9ebce', near: 62, far: 260 },
+    cloud: { lit: '#ffffff', shade: '#c3d7c0', horizon: '#eaf4ce', sun: '#ffe7a8' },
+    puff: { color: 0xffffff, emissive: 0xd4e8c8, emissiveIntensity: 0.26, warm: [0.94, 0.98, 0.9] },
+    light: { hemiSky: 0xd6ebff, hemiGround: 0xb8d38f, hemiInt: 1.08, sun: 0xfff0c8, sunInt: 2.35, fill: 0xc9e6ff, fillInt: 0.58, bounce: 0xd8e9a8, bounceInt: 0.38, exposure: 1.02 },
+    celestial: { color: '#fff3b8', ring: '#fff1b0', halo: '#ffe49a', haloOpacity: 0.62, scale: 0.86, x: -7.5, y: 15.2, z: -108 },
+  },
+  snow: {
+    id: 'snow', topStyle: 'snow', topColor: '#eaf3fc', topRough: 0.52, topMetal: 0.06,
+    sky: { top: '#5f82bd', mid: '#aac8e8', horizon: '#ffd9c2', sun: '#ffd3a8' },
+    fog: { color: '#dfe9f6', near: 56, far: 240 },
+    cloud: { lit: '#ffffff', shade: '#aebfe0', horizon: '#dbe8f8', sun: '#ffd0a6' },
+    puff: { color: 0xffffff, emissive: 0xd0e0f6, emissiveIntensity: 0.3, warm: [0.95, 0.97, 1.0] },
+    light: { hemiSky: 0xd3e4ff, hemiGround: 0xdde7f2, hemiInt: 1.02, sun: 0xffe0bf, sunInt: 2.15, fill: 0xa9caff, fillInt: 0.72, bounce: 0xd2e3ff, bounceInt: 0.42, exposure: 1.0 },
+    celestial: { color: '#fff0d2', ring: '#ffe6c6', halo: '#ffcf9e', haloOpacity: 0.6, scale: 0.9, x: -14.5, y: 16.8, z: -108 },
+  },
+  lantern: {
+    id: 'lantern', topStyle: 'roof', topColor: '#34436f', topRough: 0.62, topMetal: 0.12,
+    sky: { top: '#060b26', mid: '#14245a', horizon: '#3b427f', sun: '#c6d6ff' },
+    fog: { color: '#121a40', near: 36, far: 175 },
+    cloud: { lit: '#a4b6e6', shade: '#182252', horizon: '#343d78', sun: '#b8c8ff' },
+    puff: { color: 0x8f9bd4, emissive: 0x38447f, emissiveIntensity: 0.34, warm: [0.82, 0.86, 1.0] },
+    light: { hemiSky: 0x6b80cf, hemiGround: 0x3a2a3a, hemiInt: 0.8, sun: 0xb4c6ff, sunInt: 1.22, fill: 0x8a9dff, fillInt: 0.52, bounce: 0xffa26a, bounceInt: 0.5, exposure: 1.08 },
+    celestial: { color: '#fff6dc', ring: '#b9c9ff', halo: '#8ea4ff', haloOpacity: 0.5, scale: 0.62, x: -10.5, y: 20.5, z: -108 },
+  },
+};
+
+const COURSES = [];
+const COURSE_MAP = {};
+let currentCourseId = 'festival';
+let COURSE_THEME = COURSE_THEMES.festival, COURSE_THEME_ID = 'festival';
+function getCourse(id) { return COURSE_MAP[id] || COURSES[0]; }
+
+/* 经典「云栈贺岁」：沿用原版赛道数据，保证原玩法与纪录键不变 */
+COURSES.push({
+  id: 'festival', name: '云栈贺岁', short: '云栈', seal: '福', sealColor: '#d94a35',
+  en: 'CLOUD DOCK FESTIVAL', tagline: '经典 · 冲线通关', mode: '经典通关',
+  desc: '原版云海木栈：三程连跳，点亮羊铃，冲过「羊年大吉」大拱门。金铃越多、用时越短，评级越高。',
+  brief: '三程云栈 · 5 铃可选 · 冲线通关',
+  objectiveShort: '冲过羊年大吉拱门',
+  objectiveTitle: '点亮羊铃，冲向「羊年大吉」',
+  objectiveBody: '点亮 3 枚羊铃、顺路收 5 枚金铃，冲过「羊年大吉」拱门。按 <kbd>1</kbd>–<kbd>5</kbd> 可随时换轮子。',
+  startLabel: '云栈起点', finishLabel: '金羊祭台', startPlaque: '云上羊年', finishPlaque: '羊年大吉', finishTheme: 'red',
+  banners: ['羊年大吉', '福气满满'], startBanners: ['云上羊年', '万事顺羊'],
+  zoneCount: 3, startZ: -4, finishZ: 127, startPos: { x: 0, top: 0 },
+  zones: ZONES, decks: DECKS, ramps: RAMPS, bumpers: BUMPERS, bells: BELL_DEFS, checkpoints: CHECKPOINT_DEFS,
+  needBells: 0, timeLimit: 0, physics: {},
+  rank: { sTime: 36, sBells: 4, aTime: 52, aBells: 3, bTime: 80, bBells: 1 },
+  theme: COURSE_THEMES.festival, bellsLabel: '五枚金铃', bellsNote: '主路与侧边的五枚金铃',
+});
+
+/* 牧野青丘：春日草原浮岛 · 集铃通关（至少 4 枚金铃再回羊圈冲线） */
+COURSES.push({
+  id: 'meadow', name: '牧野青丘', short: '青丘', seal: '牧', sealColor: '#4f9a55',
+  en: 'CLOVER HILLS', tagline: '集铃通关 · 牧归', mode: '集铃通关',
+  desc: '风吹草低的青丘牧场：缓坡、溪石与风车跳台。先集齐 4 枚羊铃，再带小羊回羊圈冲线，少一枚都不算牧归。',
+  brief: '4/5 铃集齐再冲线 · 缓坡跳跃',
+  objectiveShort: '集齐 4 枚金铃再冲线',
+  objectiveTitle: '集齐 4 枚羊铃，再回羊圈冲线',
+  objectiveBody: '沿途 5 枚金铃至少收 4 枚；没集齐就冲线会被羊圈拦下，掉头回坡上找一找。',
+  startLabel: '青草坡', finishLabel: '羊圈牧归', startPlaque: '牧野青丘', finishPlaque: '牧归大吉', finishTheme: 'teal',
+  banners: ['青丘牧归', '羊肥草美'], startBanners: ['牧野青丘', '风吹草低'],
+  zoneCount: 3, startZ: -4, finishZ: 120.5, startPos: { x: 0, top: 0 },
+  zones: [
+    { id: 0, name: '青草坡', idx: '第一程', en: 'CLOVER HILL', sub: '穿过矮栅栏 · 先收两枚金铃', minZ: -999 },
+    { id: 1, name: '风车田埂', idx: '第二程', en: 'WINDMILL RIDGE', sub: '跃过溪石与风车跳台', minZ: 38 },
+    { id: 2, name: '羊圈牧归', idx: '第三程', en: 'SHEEP PEN', sub: '集齐 4 枚羊铃，再回羊圈冲线', minZ: 82 },
+  ],
+  decks: [
+    { id: 'start', x: 0, z0: -12, z1: 10, w: 9.6, top: 0, accent: 'green', zone: 0, rails: ['L', 'R', 'back'] },
+    { id: 'hill1', x: 0, z0: 13.5, z1: 27, w: 7.6, top: 0, accent: 'yellow', zone: 0, rails: ['L', 'R'] },
+    { id: 'hill2', x: 1.4, z0: 31, z1: 43.5, w: 6.8, top: 0.55, accent: 'green', zone: 0, rails: ['L', 'R'] },
+    { id: 'stream', x: -1.2, z0: 47.5, z1: 59.5, w: 6.2, top: 0.9, accent: 'teal', zone: 1, rails: ['L', 'R'] },
+    { id: 'ridge', x: 0, z0: 63, z1: 72.5, w: 5.4, top: 1.5, accent: 'yellow', zone: 1, rails: ['L', 'R'] },
+    { id: 'mill', x: -1.6, z0: 76.5, z1: 86, w: 7.4, top: 1.1, accent: 'green', zone: 1, rails: ['L', 'R'] },
+    { id: 'penGate', x: 0, z0: 90.5, z1: 105.2, w: 8.8, top: 0.85, accent: 'ember', zone: 2, rails: ['L', 'R'] },
+    { id: 'finishPen', x: 0, z0: 115.5, z1: 134, w: 12, top: 0.55, accent: 'yellow', zone: 2, rails: ['L', 'R', 'front'] },
+  ],
+  ramps: [
+    { id: 'baleRamp', x: 0, z0: 68.0, z1: 72.4, w: 4.2, y0: 1.5, y1: 2.15, accent: 'yellow', zone: 1 },
+    { id: 'penRamp', x: 0, z0: 104.2, z1: 109.2, w: 4.4, y0: 0.85, y1: 1.48, accent: 'ember', zone: 2 },
+  ],
+  bumpers: [
+    { kind: 'bar', x: 0, z: 21.4, w: 2.0, d: 0.46, h: 0.44, groundY: 0 },
+    { kind: 'pin', x: -1.4, z: 35.0, r: 0.4, h: 1.5, groundY: 0.55 },
+    { kind: 'pin', x: 2.4, z: 38.4, r: 0.4, h: 1.5, groundY: 0.55 },
+    { kind: 'bar', x: 0.6, z: 57.0, w: 2.0, d: 0.46, h: 0.44, groundY: 0.9 },
+    { kind: 'pin', x: -3.6, z: 79.4, r: 0.4, h: 1.5, groundY: 1.1 },
+    { kind: 'pin', x: -0.6, z: 82.0, r: 0.4, h: 1.5, groundY: 1.1 },
+    { kind: 'bar', x: 0.6, z: 99.2, w: 2.0, d: 0.46, h: 0.44, groundY: 0.85 },
+  ],
+  bells: [
+    { id: 1, x: 0, z: 3.4, groundY: 0, name: '初铃', side: '主路' },
+    { id: 2, x: -2.2, z: 24.6, groundY: 0, name: '苜蓿铃', side: '草坡左侧' },
+    { id: 3, x: 0.6, z: 50.2, groundY: 0.9, name: '溪铃', side: '溪石右侧' },
+    { id: 4, x: -1.8, z: 65.4, groundY: 1.5, name: '风铃', side: '风车田埂' },
+    { id: 5, x: 1.8, z: 96.5, groundY: 0.85, name: '牧铃', side: '羊圈入口' },
+  ],
+  checkpoints: [
+    { id: 1, x: 1.4, z: 33.0, spawnZ: 32.0, top: 0.55, yaw: 0, halfW: 4.0, name: '草坡羊铃' },
+    { id: 2, x: -1.2, z: 57.8, spawnZ: 56.8, top: 0.9, yaw: 0, halfW: 3.6, name: '溪边羊铃' },
+    { id: 3, x: 0, z: 93.0, spawnZ: 92.0, top: 0.85, yaw: 0, halfW: 4.4, name: '羊圈羊铃' },
+  ],
+  needBells: 4, timeLimit: 0, physics: {},
+  rank: { sTime: 42, sBells: 5, aTime: 56, aBells: 4, bTime: 90 },
+  theme: COURSE_THEMES.meadow, bellsLabel: '五枚青丘铃', bellsNote: '集齐 4 枚即可回羊圈冲线',
+});
+
+/* 雪岭铃道：雪境冰面 · 限时 42 秒冲顶（冰面更滑、刹车更软） */
+COURSES.push({
+  id: 'snow', name: '雪岭铃道', short: '雪岭', seal: '雪', sealColor: '#5d8fc9',
+  en: 'SNOWBELL PEAK', tagline: '限时通关 · 冰面滑行', mode: '限时通关',
+  desc: '松林与冰瀑之间的雪岭：冰面更滑、刹车更软，借雪坡跳台飞上金顶。42 秒内冲过终点，别让羊铃在风雪里等太久。',
+  brief: '42 秒限时冲顶 · 冰面低摩擦',
+  objectiveShort: '42 秒内冲上雪岭金顶',
+  objectiveTitle: '42 秒内冲上「雪岭金顶」',
+  objectiveBody: '冰面滑行更远、刹车更软；借坡道飞过缺口。倒计时归零就挑战失败，稳住重心一脚到底。',
+  startLabel: '松风驿', finishLabel: '雪岭金顶', startPlaque: '雪岭铃道', finishPlaque: '雪岭金顶', finishTheme: 'teal',
+  banners: ['雪岭金顶', '一路生花'], startBanners: ['雪岭铃道', '松风万里'],
+  zoneCount: 3, startZ: -4, finishZ: 112, startPos: { x: 0, top: 0 },
+  zones: [
+    { id: 0, name: '松风驿', idx: '第一程', en: 'PINE STATION', sub: '冰面起滑 · 松铃在栈道左侧', minZ: -999 },
+    { id: 1, name: '冰瀑飞桥', idx: '第二程', en: 'FROZEN FALLS', sub: '借坡飞跃 · 穿过冰桥与雪台', minZ: 38 },
+    { id: 2, name: '雪岭金顶', idx: '第三程', en: 'SNOWBELL PEAK', sub: '限时冲刺 · 42 秒内冲过金顶', minZ: 82 },
+  ],
+  decks: [
+    { id: 'start', x: 0, z0: -12, z1: 9, w: 9.0, top: 0, accent: 'teal', zone: 0, rails: ['L', 'R', 'back'] },
+    { id: 'pine', x: 0, z0: 12.5, z1: 23.5, w: 6.8, top: 0, accent: 'ice', zone: 0, rails: ['L', 'R'] },
+    { id: 'slide1', x: 1.0, z0: 27.5, z1: 40.5, w: 6.2, top: 0.2, accent: 'yellow', zone: 0, rails: ['L', 'R'] },
+    { id: 'iceBridge', x: -1.2, z0: 44, z1: 52.5, w: 4.0, top: 0.6, accent: 'ice', zone: 1, rails: ['L', 'R'] },
+    { id: 'shelf', x: -2.2, z0: 56.5, z1: 68.5, w: 6.6, top: 1.3, accent: 'teal', zone: 1, rails: ['L', 'R'] },
+    { id: 'rampDeck', x: -1.0, z0: 72, z1: 83.5, w: 6.0, top: 2.1, accent: 'coral', zone: 1, rails: ['L', 'R'] },
+    { id: 'peak', x: 0, z0: 87.5, z1: 97.5, w: 7.6, top: 2.8, accent: 'ice', zone: 2, rails: ['L', 'R'] },
+    { id: 'finishPeak', x: 0, z0: 108, z1: 128, w: 11.5, top: 2.55, accent: 'coral', zone: 2, rails: ['L', 'R', 'front'] },
+  ],
+  ramps: [
+    { id: 'iceRamp', x: -1.0, z0: 78.4, z1: 83.4, w: 4.2, y0: 2.1, y1: 2.72, accent: 'ice', zone: 1 },
+    { id: 'summitRamp', x: 0, z0: 97.5, z1: 102.5, w: 4.6, y0: 2.8, y1: 3.45, accent: 'yellow', zone: 2 },
+  ],
+  bumpers: [
+    { kind: 'bar', x: 0, z: 20.4, w: 2.0, d: 0.46, h: 0.44, groundY: 0 },
+    { kind: 'pin', x: 1.2, z: 33.0, r: 0.4, h: 1.5, groundY: 0.2 },
+    { kind: 'pin', x: -1.1, z: 35.2, r: 0.4, h: 1.5, groundY: 0.2 },
+    { kind: 'pin', x: 1.6, z: 37.4, r: 0.4, h: 1.5, groundY: 0.2 },
+    { kind: 'bar', x: 0, z: 65.2, w: 1.8, d: 0.46, h: 0.44, groundY: 1.3 },
+    { kind: 'bar', x: -1.2, z: 94.0, w: 2.0, d: 0.46, h: 0.44, groundY: 2.8 },
+  ],
+  bells: [
+    { id: 1, x: 0, z: 3.4, groundY: 0, name: '初铃', side: '主路' },
+    { id: 2, x: -1.6, z: 18.8, groundY: 0, name: '松铃', side: '松林左侧' },
+    { id: 3, x: -1.2, z: 48.8, groundY: 0.6, name: '冰铃', side: '冰桥中段' },
+    { id: 4, x: -3.2, z: 62.4, groundY: 1.3, name: '雪铃', side: '雪台左侧' },
+    { id: 5, x: 1.2, z: 92.2, groundY: 2.8, name: '顶铃', side: '金顶右侧' },
+  ],
+  checkpoints: [
+    { id: 1, x: 1.0, z: 29.2, spawnZ: 28.2, top: 0.2, yaw: 0, halfW: 3.8, name: '松风羊铃' },
+    { id: 2, x: -2.2, z: 59.2, spawnZ: 58.2, top: 1.3, yaw: 0, halfW: 4.0, name: '冰瀑羊铃' },
+    { id: 3, x: 0, z: 89.6, spawnZ: 88.6, top: 2.8, yaw: 0, halfW: 4.2, name: '金顶羊铃' },
+  ],
+  needBells: 0, timeLimit: 42,
+  physics: { coast: 0.38, holdCoast: 0.55, brake: 0.6, steer: 0.88, accel: 0.94, maxSpeed: 1.03 },
+  rank: { sTime: 30, sBells: 4, aTime: 36, aBells: 3, bTime: 42 },
+  theme: COURSE_THEMES.snow, bellsLabel: '五枚雪域铃', bellsNote: '顺路收铃可冲刺更高评级',
+});
+
+/* 月夜灯坊：上元夜灯巷 · 点亮 4 盏夜灯铃再回家团圆 */
+COURSES.push({
+  id: 'lantern', name: '月夜灯坊', short: '灯坊', seal: '灯', sealColor: '#6551aa',
+  en: 'MOONLIT LANTERNS', tagline: '灯夜收集 · 飞檐', mode: '灯夜收集',
+  desc: '月上屋檐的灯坊夜市：蓝瓦飞檐、串串红灯、临空高台。收集 4 枚夜灯铃，把它们点亮后冲过「灯火团圆」门楼。',
+  brief: '集齐 4 盏夜灯铃 · 飞檐连跳',
+  objectiveShort: '点亮 4 盏夜灯铃再冲线',
+  objectiveTitle: '点亮 4 盏夜灯铃，冲过团圆门',
+  objectiveBody: '沿途 5 枚夜灯铃至少收 4 枚；没凑齐 4 盏，门楼前的守灯人会把你拦下，回头再逛一盏。',
+  startLabel: '灯巷口', finishLabel: '月下灯台', startPlaque: '月夜灯坊', finishPlaque: '灯火团圆', finishTheme: 'red',
+  banners: ['灯火团圆', '月满灯坊'], startBanners: ['月夜灯坊', '花灯满巷'],
+  zoneCount: 3, startZ: -4, finishZ: 106, startPos: { x: 0, top: 0 },
+  zones: [
+    { id: 0, name: '灯巷入夜', idx: '第一程', en: 'LANTERN ALLEY', sub: '踩上屋脊 · 先点亮巷口灯铃', minZ: -999 },
+    { id: 1, name: '飞檐连廊', idx: '第二程', en: 'EAVES WALK', sub: '连跳屋檐 · 别踩空瓦片', minZ: 36 },
+    { id: 2, name: '月下灯台', idx: '第三程', en: 'MOON TERRACE', sub: '集齐 4 盏夜灯铃再冲门楼', minZ: 78 },
+  ],
+  decks: [
+    { id: 'start', x: 0, z0: -12, z1: 10, w: 9.0, top: 0, accent: 'plum', zone: 0, rails: ['L', 'R', 'back'] },
+    { id: 'alley', x: 0, z0: 13.5, z1: 24, w: 6.4, top: 0.3, accent: 'coral', zone: 0, rails: ['L', 'R'] },
+    { id: 'roof1', x: 0.8, z0: 27.5, z1: 38, w: 6.0, top: 0.9, accent: 'teal', zone: 0, rails: ['L', 'R'] },
+    { id: 'eaves', x: -1.2, z0: 41.5, z1: 48.5, w: 4.6, top: 1.5, accent: 'yellow', zone: 1, rails: ['L', 'R'] },
+    { id: 'court', x: 0.4, z0: 52, z1: 64, w: 7.4, top: 1.1, accent: 'plum', zone: 1, rails: ['L', 'R'] },
+    { id: 'roof2', x: -1.0, z0: 67.5, z1: 78.5, w: 5.8, top: 1.8, accent: 'coral', zone: 1, rails: ['L', 'R'] },
+    { id: 'moonDeck', x: 0, z0: 82, z1: 97, w: 8.2, top: 2.2, accent: 'teal', zone: 2, rails: ['L', 'R'] },
+    { id: 'finish', x: 0, z0: 103, z1: 120, w: 12.2, top: 2.15, accent: 'yellow', zone: 2, rails: ['L', 'R', 'front'] },
+  ],
+  ramps: [
+    { id: 'roofLaunch', x: 0, z0: 94.2, z1: 98.8, w: 4.4, y0: 2.2, y1: 2.8, accent: 'coral', zone: 2 },
+  ],
+  bumpers: [
+    { kind: 'bar', x: -0.6, z: 19.4, w: 1.8, d: 0.46, h: 0.44, groundY: 0.3 },
+    { kind: 'bar', x: 0.8, z: 32.8, w: 2.0, d: 0.46, h: 0.44, groundY: 0.9 },
+    { kind: 'pin', x: -1.6, z: 45.8, r: 0.4, h: 1.5, groundY: 1.5 },
+    { kind: 'pin', x: -2.2, z: 47.2, r: 0.4, h: 1.5, groundY: 1.5 },
+    { kind: 'bar', x: 1.8, z: 58.2, w: 1.8, d: 0.46, h: 0.44, groundY: 1.1 },
+    { kind: 'bar', x: -1.6, z: 73.4, w: 1.8, d: 0.46, h: 0.44, groundY: 1.8 },
+    { kind: 'pin', x: -1.6, z: 87.4, r: 0.4, h: 1.5, groundY: 2.2 },
+    { kind: 'pin', x: 1.7, z: 89.4, r: 0.4, h: 1.5, groundY: 2.2 },
+  ],
+  bells: [
+    { id: 1, x: 0, z: 3.4, groundY: 0, name: '初灯', side: '灯巷主路' },
+    { id: 2, x: 0.8, z: 21.2, groundY: 0.3, name: '巷灯', side: '灯巷右侧' },
+    { id: 3, x: -0.4, z: 45.0, groundY: 1.5, name: '檐灯', side: '飞檐中段' },
+    { id: 4, x: 0.8, z: 60.6, groundY: 1.1, name: '院灯', side: '小院右侧' },
+    { id: 5, x: 1.6, z: 91.6, groundY: 2.2, name: '月灯', side: '月台右侧' },
+  ],
+  checkpoints: [
+    { id: 1, x: 0, z: 20.6, spawnZ: 19.8, top: 0.3, yaw: 0, halfW: 3.4, name: '灯巷羊铃' },
+    { id: 2, x: -1.2, z: 44.0, spawnZ: 43.0, top: 1.5, yaw: 0, halfW: 2.8, name: '飞檐羊铃' },
+    { id: 3, x: 0, z: 84.2, spawnZ: 83.2, top: 2.2, yaw: 0, halfW: 4.2, name: '月台羊铃' },
+  ],
+  needBells: 4, timeLimit: 0, physics: {},
+  rank: { sTime: 42, sBells: 5, aTime: 54, aBells: 4, bTime: 85 },
+  theme: COURSE_THEMES.lantern, bellsLabel: '五盏夜灯铃', bellsNote: '集齐 4 盏即可回灯台冲线',
+});
+
+COURSES.forEach((c) => { COURSE_MAP[c.id] = c; });
+const COURSE_KEY = 'rolly_sheep_course_v1';
+function loadCourseId() {
+  try {
+    const v = localStorage.getItem(COURSE_KEY);
+    if (v && COURSE_MAP[v]) currentCourseId = v;
+  } catch (e) {}
+  return currentCourseId;
+}
+function saveCourseId(id) {
+  if (!COURSE_MAP[id]) return;
+  try { localStorage.setItem(COURSE_KEY, id); } catch (e) {}
+}
+
 
 /* ------------------------------ DOM 引用 ------------------------------ */
 const dom = new Proxy({}, {
@@ -2352,6 +2719,7 @@ function initMaterials() {
   MAT.barYellow = new THREE.MeshStandardMaterial({ color: 0xf4bc48, roughness: 0.44, metalness: 0.06, emissive: 0x7a4a10, emissiveIntensity: 0.08 });
   MAT.ceilingTile = new THREE.MeshStandardMaterial({ color: 0x286e74, roughness: 0.5, metalness: 0.1 });
   MAT.ceilingTileDark = new THREE.MeshStandardMaterial({ color: 0x194e55, roughness: 0.55, metalness: 0.1 });
+  MAT.courseTop = new THREE.MeshStandardMaterial({ color: 0x83b95f, roughness: 0.82, metalness: 0.02 });
 }
 
 /* ------------------------------ 天空 / 云海 ------------------------------ */
@@ -2508,6 +2876,7 @@ const WGEO = {};
 const WHEEL_MAT = {};
 let monumentWheelPivot = null;
 
+function addToCourse(o) { (shared.courseRoot || scene).add(o); return o; }
 function newRounded(w, h, d, r = 0.08, seg = 2) {
   return new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) * 0.46));
 }
@@ -2930,6 +3299,9 @@ function addDeck(def) {
   const base = addMesh(g, newRounded(w, 0.64, d, 0.12, 3), MAT.frame, x, top - 0.77, zc);
   const belt = addMesh(g, newRounded(w + 0.08, 0.16, d + 0.08, 0.055, 2), MAT.accent[accent], x, top - 0.4, zc);
   const slab = addMesh(g, newRounded(w, 0.22, d, 0.065, 3), makeDeckWoodMat(w, d), x, top - 0.11, zc);
+  if (COURSE_THEME && COURSE_THEME.topStyle && COURSE_THEME.topStyle !== 'wood') {
+    addMesh(g, newRounded(w - 0.24, 0.045, d - 0.24, 0.055, 3), MAT.courseTop, x, top - 0.012, zc, false, true);
+  }
 
   // 台面四周彩色压条
   const fw = 0.11, fy = top - 0.064;
@@ -2946,7 +3318,7 @@ function addDeck(def) {
   if (w > 8.5) {
     for (const s of [-1, 1]) addMesh(g, newRounded(w * 0.12, 0.44, d * 0.3, 0.08, 2), MAT.frameDark, x + s * w * 0.28, top - 1.42, zc);
   }
-  scene.add(g);
+  addToCourse(g);
   shared.decks.push({ ...def, z: zc, d, group: g });
   shared.surfaces.push({ ...def, z: zc, d, ramp: false, top });
 }
@@ -2963,6 +3335,9 @@ function addRamp(def) {
 
   const woodMat = makeDeckWoodMat(w, len);
   addMesh(g, newRounded(w, 0.2, len, 0.06, 3), woodMat, 0, -0.1, 0);
+  if (COURSE_THEME && COURSE_THEME.topStyle && COURSE_THEME.topStyle !== 'wood') {
+    addMesh(g, newRounded(w - 0.24, 0.045, len - 0.2, 0.05, 2), MAT.courseTop, 0, -0.004, 0, false, true);
+  }
   addMesh(g, newRounded(w * 0.95, 0.7, len, 0.1, 2), MAT.frame, 0, -0.55, 0);
   // 两侧彩色边梁
   for (const s of [-1, 1]) {
@@ -2978,7 +3353,7 @@ function addRamp(def) {
   for (const s of [-1, 1]) {
     const strut = addMesh(g, newRounded(0.18, 0.74, 0.45, 0.06, 2), MAT.frameDark, s * w * 0.34, -0.58, 0);
   }
-  scene.add(g);
+  addToCourse(g);
   shared.ramps.push({ ...def, z: zc, d, group: g });
   shared.surfaces.push({ ...def, z: zc, d, ramp: true, top: null, slopeZ: dy / d });
 }
@@ -2994,9 +3369,9 @@ function addRopeRail(x1, z1, x2, z2, topY, opts = {}) {
   const anchors = [];
   for (let i = 0; i <= n; i++) {
     const px = lerp(x1, x2, i / n), pz = lerp(z1, z2, i / n);
-    addMesh(scene, WGEO.post, MAT.frame, px, topY + hPost / 2, pz);
-    addMesh(scene, WGEO.postBase, MAT.frameDark, px, topY + 0.045, pz);
-    addMesh(scene, WGEO.finial, MAT.gold, px, topY + hPost + 0.055, pz);
+    addMesh(shared.courseRoot || scene, WGEO.post, MAT.frame, px, topY + hPost / 2, pz);
+    addMesh(shared.courseRoot || scene, WGEO.postBase, MAT.frameDark, px, topY + 0.045, pz);
+    addMesh(shared.courseRoot || scene, WGEO.finial, MAT.gold, px, topY + hPost + 0.055, pz);
     anchors.push(new THREE.Vector3(px, topY + hPost - 0.16, pz));
   }
   for (let i = 0; i < n; i++) {
@@ -3006,7 +3381,7 @@ function addRopeRail(x1, z1, x2, z2, topY, opts = {}) {
     const curve = new THREE.CatmullRomCurve3([a, mid, b]);
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.024, 6, false), MAT.rope);
     tube.castShadow = true; tube.receiveShadow = false;
-    scene.add(tube);
+    addToCourse(tube);
   }
 }
 
@@ -3054,7 +3429,7 @@ function buildLampModel(opts = {}) {
 function addLampPost(x, z, topY, opts = {}) {
   const g = buildLampModel(opts);
   g.position.set(x, topY, z);
-  scene.add(g);
+  addToCourse(g);
   return g;
 }
 
@@ -3153,7 +3528,7 @@ function addBannerPole(x, z, topY, text, theme = 'red', side = 1) {
   banner.castShadow = true;
   g.add(banner);
   shared.flags.push({ mesh: banner, phase: x * 0.2, baseRotY: 0, baseZ: 0, banner: true });
-  scene.add(g);
+  addToCourse(g);
   return g;
 }
 
@@ -3265,7 +3640,7 @@ function addGate(def) {
   addHangingLantern(g, lx[1], topY + H - 0.88, z + 0.22, { scale: big ? 1.22 : 1.0 });
   // 梁下小彩旗
   addPennants(scene, -span / 2 + 0.55, topY + H - 0.92, z - 0.1, span / 2 - 0.55, topY + H - 0.92, z - 0.1, big ? 11 : 9, 0.22);
-  scene.add(g);
+  addToCourse(g);
   return g;
 }
 
@@ -3294,7 +3669,7 @@ function addBumpers() {
       const cap = addMesh(g, new THREE.SphereGeometry(0.12, 14, 10), MAT.goldSoft, 0, 1.57, 0);
       cap.scale.set(1.08, 0.66, 1.08);
     }
-    scene.add(g);
+    addToCourse(g);
   }
 }
 
@@ -3335,7 +3710,7 @@ function addCheckpoints() {
     const halo = new THREE.Sprite(haloMat);
     halo.position.set(0, 1.92, 0.1); halo.scale.set(2.2, 2.2, 1);
     g.add(halo);
-    scene.add(g);
+    addToCourse(g);
 
     // 小旗布（未点亮为灰米色，点亮变朱红）
     const flagMat = new THREE.MeshStandardMaterial({ color: 0xb9a68f, roughness: 0.75, side: THREE.DoubleSide, emissive: 0x3a1c08, emissiveIntensity: 0.02 });
@@ -3377,7 +3752,7 @@ function addCollectibleBells() {
     const halo = new THREE.Sprite(haloMat);
     halo.scale.set(2.3, 2.3, 1);
     g.add(halo);
-    scene.add(g);
+    addToCourse(g);
     shared.bells.push({ ...def, idx, worldY, y: worldY, group: g, bell, ring, halo, haloMat, ringMat, mat, collected: false, phase: idx * 1.37 + 0.4, collectT: 0 });
   });
 }
@@ -3412,7 +3787,8 @@ function addCloudPuffs() {
   clusters.push({ x: 21, y: 0.4, z: 133, s: 5.5, n: 8, spread: 1.05, flat: 0.34 });
 
   const puffGeo = new THREE.SphereGeometry(1, 16, 12);
-  const puffMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.98, metalness: 0, emissive: 0xc2d8f2, emissiveIntensity: 0.23 });
+  const pt = (COURSE_THEME && COURSE_THEME.puff) || { color: 0xffffff, emissive: 0xc2d8f2, emissiveIntensity: 0.23, warm: [0.93, 0.95, 1.0] };
+  const puffMat = new THREE.MeshStandardMaterial({ color: pt.color, roughness: 0.98, metalness: 0, emissive: pt.emissive, emissiveIntensity: pt.emissiveIntensity });
   let total = 0;
   for (const c of clusters) total += c.n;
   const inst = new THREE.InstancedMesh(puffGeo, puffMat, total);
@@ -3435,14 +3811,14 @@ function addCloudPuffs() {
       dummy.updateMatrix();
       inst.setMatrixAt(k, dummy.matrix);
       const warm = rng();
-      color.setRGB(0.93 + warm * 0.07, 0.95 + warm * 0.05, 1.0);
+      color.setRGB(clamp(pt.warm[0] + warm * 0.07, 0, 1), clamp(pt.warm[1] + warm * 0.05, 0, 1), pt.warm[2]);
       inst.setColorAt(k, color);
       k++;
     }
   }
   inst.instanceMatrix.needsUpdate = true;
   if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-  scene.add(inst);
+  addToCourse(inst);
   shared.cloudPuffs = inst;
 }
 
@@ -3483,7 +3859,7 @@ function addRemoteIsland(cfg) {
     addMesh(g, WGEO.post, MAT.frame, w * 0.34, 0.72, d * 0.3).scale.set(0.85, 1.4, 0.85);
     addMesh(g, WGEO.finial, MAT.gold, w * 0.34, 1.46, d * 0.3).scale.setScalar(0.8);
   }
-  scene.add(g);
+  addToCourse(g);
   shared.animated.push({ type: 'float', mesh: g, baseY: cfg.y, amp: 0.18 + (cfg.y * 0.013 % 0.12), speed: 0.55, phase: cfg.x * 0.08 + cfg.z * 0.03 });
   return g;
 }
@@ -3507,9 +3883,9 @@ function addRemoteIslands() {
 }
 
 /* ------------------------------ 终点金轮福坛 ------------------------------ */
-function addFinishMonument(finishTop) {
+function addFinishMonument(finishTop, finishZ = FINISH_Z) {
   const g = new THREE.Group();
-  g.position.set(0, finishTop, 135.6);
+  g.position.set(0, finishTop, finishZ + 8.6);
   // 三层圆台
   addMesh(g, new THREE.CylinderGeometry(2.35, 2.55, 0.22, 40), MAT.cream, 0, 0.11, 0);
   addMesh(g, new THREE.CylinderGeometry(1.92, 2.05, 0.3, 40), MAT.redLacquer, 0, 0.37, 0);
@@ -3536,14 +3912,470 @@ function addFinishMonument(finishTop) {
     ring.position.set(0, 2.3, -0.62);
     g.add(ring);
   }
-  scene.add(g);
+  addToCourse(g);
   shared.animated.push({ type: 'monumentWheel', mesh: monumentWheelPivot, speed: 0.35 });
   shared.monument = g;
 }
 
-/* ------------------------------ 组装世界 ------------------------------ */
-function buildWorld() {
-  buildWheelMaterials();
+/* ==========================================================================
+   主题装饰：为每条赛道搭建不同场景（草原 / 雪岭 / 月夜灯坊）
+   ========================================================================== */
+const PROP_MAT = {};
+function propMat(key, color, opts = {}) {
+  if (!PROP_MAT[key]) {
+    PROP_MAT[key] = new THREE.MeshStandardMaterial({
+      color, roughness: opts.rough ?? 0.8, metalness: opts.metal ?? 0.02,
+      emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.ei ?? 0,
+      transparent: !!opts.transparent, opacity: opts.opacity ?? 1,
+    });
+  }
+  return PROP_MAT[key];
+}
+
+function addPineTree(parent, x, y, z, s = 1) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z); g.scale.setScalar(s);
+  addMesh(g, new THREE.CylinderGeometry(0.15, 0.24, 1.45, 8), propMat('trunk', 0x5a3a24, { rough: 0.85 }), 0, 0.72, 0);
+  const tiers = [[1.0, 1.45, 1.45], [0.78, 1.25, 2.25], [0.54, 1.05, 2.98]];
+  tiers.forEach(([r, h, cy], i) => {
+    addMesh(g, new THREE.ConeGeometry(r, h, 10), propMat('pine' + i, i === 1 ? 0x3b7f5d : 0x2e6a4f, { rough: 0.86 }), 0, cy, 0);
+    if (COURSE_THEME_ID === 'snow') {
+      addMesh(g, new THREE.ConeGeometry(r * 0.78, h * 0.42, 10), propMat('snowCap', 0xf4faff, { rough: 0.62, emissive: 0xdfeeff, ei: 0.16 }), 0, cy + h * 0.32, 0);
+    }
+  });
+  parent.add(g);
+  return g;
+}
+
+function addRoundTree(parent, x, y, z, s = 1, hue = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z); g.scale.setScalar(s);
+  addMesh(g, new THREE.CylinderGeometry(0.16, 0.26, 1.5, 8), propMat('trunk', 0x5a3a24, { rough: 0.85 }), 0, 0.75, 0);
+  const cols = [0x4f9752, 0x66ad5e, 0x3f8549];
+  const blobs = [[0, 1.95, 0, 1.02], [-0.62, 1.62, 0.18, 0.7], [0.58, 1.7, -0.2, 0.74], [0.08, 2.5, 0.1, 0.62]];
+  blobs.forEach(([bx, by, bz, br], i) => {
+    addMesh(g, new THREE.SphereGeometry(br, 12, 10), propMat('leaf' + ((hue + i) % 3), cols[(hue + i) % 3], { rough: 0.9 }), bx, by, bz);
+  });
+  // 苹果/小黄花点缀
+  for (let i = 0; i < 3; i++) {
+    const a = hue * 1.7 + i * 2.1;
+    addMesh(g, new THREE.SphereGeometry(0.1, 8, 6), propMat('fruit', 0xffc857, { rough: 0.5, emissive: 0x5a3608, ei: 0.2 }), Math.cos(a) * 0.88, 1.8 + (i % 2) * 0.55, Math.sin(a) * 0.88);
+  }
+  parent.add(g);
+  return g;
+}
+
+function addFlowerPatch(parent, x, y, z, count = 5, spread = 0.7, seed = 1) {
+  const rng = mulberry32(seed * 97 + 13);
+  const cols = [0xfff2a8, 0xff9db5, 0xffd0e0, 0xffffff, 0xb7e3ff];
+  const g = new THREE.Group(); g.position.set(x, y, z);
+  for (let i = 0; i < count; i++) {
+    const fx = (rng() - 0.5) * spread * 2, fz = (rng() - 0.5) * spread * 2;
+    const h = 0.18 + rng() * 0.16;
+    addMesh(g, new THREE.CylinderGeometry(0.014, 0.018, h, 5), propMat('stem', 0x4f8f48, { rough: 0.9 }), fx, h / 2, fz, false, false);
+    addMesh(g, new THREE.SphereGeometry(0.065 + rng() * 0.035, 8, 6), propMat('flower' + (i % 5), cols[i % cols.length], { rough: 0.68, emissive: cols[i % cols.length], ei: 0.08 }), fx, h + 0.05, fz, false, false);
+  }
+  parent.add(g);
+  return g;
+}
+
+function addLittleSheep(parent, x, y, z, rot = 0, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; g.scale.setScalar(s);
+  const wool = propMat('sheepWool', 0xfffaf0, { rough: 0.92, emissive: 0xe6dcc4, ei: 0.08 });
+  const face = propMat('sheepFace', 0x4b3a32, { rough: 0.7 });
+  // 四只小短腿
+  [[-0.24, 0.2], [0.24, 0.2], [-0.24, -0.24], [0.24, -0.24]].forEach(([lx, lz]) => {
+    addMesh(g, new THREE.CylinderGeometry(0.06, 0.07, 0.34, 7), face, lx, 0.2, lz);
+  });
+  // 蓬松身体
+  [[0, 0.62, 0, 0.46], [0.28, 0.6, -0.18, 0.34], [-0.28, 0.61, -0.14, 0.35], [0.05, 0.7, 0.28, 0.36], [-0.06, 0.62, -0.38, 0.34], [0.02, 0.86, -0.05, 0.34]].forEach(([bx, by, bz, br]) => {
+    addMesh(g, new THREE.SphereGeometry(br, 12, 10), wool, bx, by, bz);
+  });
+  // 脑袋
+  addMesh(g, new THREE.SphereGeometry(0.26, 12, 10), face, 0, 0.82, 0.5).scale.set(0.92, 0.95, 1.02);
+  addMesh(g, new THREE.SphereGeometry(0.16, 8, 6), wool, 0, 1.02, 0.42);
+  for (const sd of [-1, 1]) {
+    addMesh(g, new THREE.SphereGeometry(0.11, 8, 6), face, sd * 0.25, 0.88, 0.46).scale.set(1, 0.55, 0.8);
+    addMesh(g, new THREE.SphereGeometry(0.045, 8, 6), propMat('eye', 0x1a1310, { rough: 0.4 }), sd * 0.09, 0.88, 0.73);
+  }
+  // 红围巾
+  addMesh(g, new THREE.TorusGeometry(0.22, 0.055, 8, 18), propMat('scarf', 0xd94a35, { rough: 0.7 }), 0, 0.66, 0.36).rotation.x = Math.PI / 2;
+  parent.add(g);
+  return g;
+}
+
+function addHayBale(parent, x, y, z, s = 1, rot = 0.3) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; g.scale.setScalar(s);
+  addMesh(g, new THREE.CylinderGeometry(0.46, 0.46, 0.8, 16), propMat('hay', 0xe4b758, { rough: 0.9 }), 0, 0.46, 0).rotation.z = Math.PI / 2;
+  for (const bx of [-0.25, 0, 0.25]) addMesh(g, new THREE.TorusGeometry(0.47, 0.025, 6, 20), propMat('hayBand', 0xb78634, { rough: 0.85 }), bx, 0.46, 0).rotation.y = Math.PI / 2;
+  parent.add(g);
+  return g;
+}
+
+function addSnowman(parent, x, y, z, s = 1, rot = 0.2) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; g.scale.setScalar(s);
+  const snow = propMat('snowCap', 0xf4faff, { rough: 0.62, emissive: 0xdfeeff, ei: 0.16 });
+  const coal = propMat('coal', 0x2d2b33, { rough: 0.65 });
+  addMesh(g, new THREE.SphereGeometry(0.42, 14, 12), snow, 0, 0.38, 0).scale.set(1, 0.92, 1);
+  addMesh(g, new THREE.SphereGeometry(0.31, 14, 12), snow, 0, 0.94, 0);
+  addMesh(g, new THREE.SphereGeometry(0.23, 14, 12), snow, 0, 1.38, 0);
+  addMesh(g, new THREE.ConeGeometry(0.06, 0.25, 8), propMat('carrot', 0xff9640, { rough: 0.6, emissive: 0x7a3608, ei: 0.14 }), 0, 1.38, 0.32).rotation.x = Math.PI / 2;
+  for (const sd of [-1, 1]) {
+    addMesh(g, new THREE.SphereGeometry(0.036, 8, 6), coal, sd * 0.085, 1.46, 0.2);
+    addMesh(g, new THREE.CylinderGeometry(0.022, 0.028, 0.62, 6), propMat('twig', 0x5a3a24, { rough: 0.85 }), sd * 0.42, 1.02, 0).rotation.z = sd * 1.0;
+  }
+  [1.12, 1.27, 1.42].forEach((by, i) => addMesh(g, new THREE.SphereGeometry(0.032, 6, 5), coal, 0, by, 0.29 + i * 0.005));
+  addMesh(g, new THREE.TorusGeometry(0.25, 0.06, 8, 18), propMat('scarf', 0xd94a35, { rough: 0.7 }), 0, 1.18, 0).rotation.x = Math.PI / 2;
+  addMesh(g, new THREE.ConeGeometry(0.34, 0.38, 14), propMat('snowHat', 0x3c4a78, { rough: 0.6 }), 0, 1.7, 0);
+  parent.add(g);
+  return g;
+}
+
+function addIceCrystal(parent, x, y, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s);
+  const ice = propMat('iceCrystal', 0xa9dcff, { rough: 0.18, metal: 0.15, emissive: 0x62b9ff, ei: 0.55, transparent: true, opacity: 0.88 });
+  [[0, 0.45, 0, 0.28, 0.9, 0.1], [0.24, 0.3, 0.1, 0.18, 0.6, -0.25], [-0.22, 0.26, -0.06, 0.15, 0.52, 0.3]].forEach(([cx, cy, cz, r, h, rz]) => {
+    const m = addMesh(g, new THREE.OctahedronGeometry(r, 0), ice, cx, cy + h * 0.32, cz);
+    m.scale.y = h / r * 0.78; m.rotation.z = rz;
+  });
+  parent.add(g);
+  return g;
+}
+
+function addPicketFence(parent, x1, z1, x2, z2, y) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const n = Math.max(2, Math.round(len / 1.05));
+  const g = new THREE.Group();
+  const wood = propMat('fenceWood', 0xd6b37a, { rough: 0.82 });
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, px = lerp(x1, x2, t), pz = lerp(z1, z2, t);
+    addMesh(g, new THREE.BoxGeometry(0.13, 0.86, 0.13), wood, px, y + 0.43, pz);
+    addMesh(g, new THREE.ConeGeometry(0.11, 0.14, 4), propMat('fenceCap', 0xfff2dc, { rough: 0.75 }), px, y + 0.9, pz).rotation.y = Math.PI / 4;
+  }
+  for (const ry of [0.32, 0.63]) {
+    const rail = addMesh(g, new THREE.BoxGeometry(0.07, 0.09, len), wood, (x1 + x2) / 2, y + ry, (z1 + z2) / 2);
+    rail.rotation.y = Math.atan2(x2 - x1, z2 - z1);
+  }
+  parent.add(g);
+  return g;
+}
+
+function addLanternPole(parent, x, y, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s);
+  addMesh(g, newRounded(0.46, 0.22, 0.46, 0.06, 2), propMat('poleBase', 0xe9dcc4, { rough: 0.72 }), 0, 0.11, 0);
+  addMesh(g, new THREE.CylinderGeometry(0.075, 0.1, 3.45, 10), propMat('lacquer', 0xc84330, { rough: 0.42, metal: 0.08 }), 0, 1.86, 0);
+  addMesh(g, new THREE.TorusGeometry(0.11, 0.028, 6, 16), propMat('goldTrim', 0xf2b646, { rough: 0.32, metal: 0.6, emissive: 0x5a3208, ei: 0.2 }), 0, 3.48, 0).rotation.x = Math.PI / 2;
+  addMesh(g, WGEO.finial, propMat('goldTrim', 0xf2b646, { rough: 0.32, metal: 0.6, emissive: 0x5a3208, ei: 0.2 }), 0, 3.72, 0).scale.setScalar(1.0);
+  parent.add(g);
+  return g;
+}
+
+function addLanternSpan(xL, xR, z, topY, count = 4, scale = 0.58) {
+  const root = shared.courseRoot || scene;
+  addLanternPole(root, xL, topY, z, 1.0);
+  addLanternPole(root, xR, topY, z, 1.0);
+  const a = new THREE.Vector3(xL, topY + 3.55, z), b = new THREE.Vector3(xR, topY + 3.55, z);
+  const mid = a.clone().add(b).multiplyScalar(0.5); mid.y -= 0.42;
+  const curve = new THREE.CatmullRomCurve3([a, mid, b]);
+  const rope = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.022, 6, false), MAT.rope);
+  root.add(rope);
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const p = curve.getPoint(t);
+    addHangingLantern(root, p.x, p.y - 0.02, z, { scale });
+  }
+}
+
+function addNightStall(parent, x, y, z, s = 1, rot = 0, tier = 1) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; g.scale.setScalar(s);
+  const wall = propMat('nightWall', 0xf2e2c6, { rough: 0.78 });
+  const dark = propMat('nightWood', 0x3a2520, { rough: 0.82 });
+  const roof = propMat('nightRoof', 0x34436f, { rough: 0.6, metal: 0.12 });
+  const gold = propMat('goldTrim', 0xf2b646, { rough: 0.32, metal: 0.6, emissive: 0x5a3208, ei: 0.2 });
+  const win = propMat('nightWindow', 0xffe4a8, { rough: 0.4, emissive: 0xffb45a, ei: 1.35 });
+  addMesh(g, newRounded(2.15, 1.55, 1.9, 0.08, 2), wall, 0, 0.95, 0);
+  addMesh(g, newRounded(2.25, 0.25, 2.0, 0.06, 2), dark, 0, 0.25, 0);
+  // 暖窗与门
+  addMesh(g, new THREE.PlaneGeometry(0.68, 0.62), win, 0, 1.06, 0.965, false, false);
+  addMesh(g, new THREE.PlaneGeometry(0.4, 0.92), dark, -0.72, 0.66, 0.966, false, false);
+  addMesh(g, new THREE.PlaneGeometry(0.5, 0.62), win, 0.74, 1.06, 0.966, false, false);
+  // 两坡瓦檐
+  addMesh(g, newRounded(2.85, 0.2, 2.5, 0.07, 2), roof, 0, 1.86, 0);
+  addMesh(g, newRounded(2.45, 0.2, 2.1, 0.07, 2), dark, 0, 2.08, 0);
+  addMesh(g, newRounded(2.95, 0.1, 0.16, 0.03, 2), gold, 0, 1.96, 1.22);
+  // 上层小楼
+  if (tier > 1) {
+    addMesh(g, newRounded(1.35, 1.0, 1.25, 0.06, 2), wall, 0, 2.65, -0.05);
+    addMesh(g, new THREE.PlaneGeometry(0.44, 0.42), win, 0, 2.7, 0.575, false, false);
+    addMesh(g, newRounded(2.0, 0.17, 1.85, 0.06, 2), roof, 0, 3.28, -0.05);
+    addMesh(g, newRounded(1.55, 0.16, 1.45, 0.06, 2), dark, 0, 3.47, -0.05);
+    addMesh(g, newRounded(2.1, 0.08, 0.14, 0.03, 2), gold, 0, 3.35, 0.86);
+  }
+  // 檐下红灯笼
+  addHangingLantern(g, -0.92, 2.05, 1.02, { scale: 0.5 });
+  addHangingLantern(g, 0.92, 2.05, 1.02, { scale: 0.5 });
+  parent.add(g);
+  return g;
+}
+
+function addThemeIslet(parent, cfg, kind) {
+  const { x, y, z, w, d, seed = 1, prop = 'trees' } = cfg;
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = (seed % 2 ? 1 : -1) * 0.06;
+  const snowMat = propMat('snowCap', 0xf4faff, { rough: 0.62, emissive: 0xdfeeff, ei: 0.16 });
+  if (kind === 'snow') {
+    addMesh(g, newRounded(w, 0.42, d, 0.08, 2), propMat('rock', 0x5d6b86, { rough: 0.86 }), 0, -0.25, 0);
+    addMesh(g, newRounded(w * 0.98, 0.24, d * 0.98, 0.08, 2), snowMat, 0, 0.08, 0);
+    addMesh(g, new THREE.ConeGeometry(w * 0.34, 2.8, 7), propMat('rockDark', 0x44506b, { rough: 0.9 }), 0, -1.7, 0).rotation.x = Math.PI;
+    addPineTree(g, -w * 0.22, 0.2, -0.2, 0.92 + (seed % 3) * 0.08);
+    addPineTree(g, w * 0.2, 0.2, 0.3, 0.72 + (seed % 2) * 0.1);
+    if (prop === 'crystal' || seed % 2 === 0) addIceCrystal(g, w * 0.26, 0.16, -d * 0.26, 0.8);
+  } else if (kind === 'lantern') {
+    addMesh(g, newRounded(w, 0.5, d, 0.08, 2), propMat('nightWood', 0x3a2520, { rough: 0.82 }), 0, -0.28, 0);
+    addMesh(g, newRounded(w * 0.97, 0.2, d * 0.97, 0.07, 2), propMat('nightRoof', 0x34436f, { rough: 0.6, metal: 0.12 }), 0, 0.06, 0);
+    addMesh(g, new THREE.ConeGeometry(w * 0.3, 2.6, 6), propMat('rockDark', 0x2a2c45, { rough: 0.9 }), 0, -1.6, 0).rotation.x = Math.PI;
+    addNightStall(g, 0, 0.16, 0, 0.84 + (seed % 3) * 0.05, 0, seed % 2 ? 2 : 1);
+    addLanternPole(g, -w * 0.36, 0.16, d * 0.24, 0.72);
+    addLanternPole(g, w * 0.36, 0.16, -d * 0.24, 0.72);
+  } else {
+    addMesh(g, newRounded(w, 0.52, d, 0.08, 2), propMat('trunk', 0x5a3a24, { rough: 0.85 }), 0, -0.3, 0);
+    addMesh(g, newRounded(w * 0.98, 0.24, d * 0.98, 0.07, 2), MAT.courseTop, 0, 0.08, 0);
+    addMesh(g, new THREE.CylinderGeometry(w * 0.32, w * 0.1, 2.7, 7), propMat('meadowEarth', 0x7c5b39, { rough: 0.92 }), 0, -1.62, 0);
+    if (prop === 'windmill') {
+      const wm = new THREE.Group(); wm.position.set(-w * 0.1, 0.2, 0);
+      addMesh(wm, new THREE.CylinderGeometry(0.62, 0.9, 3.0, 12), propMat('millWall', 0xf6ead3, { rough: 0.78 }), 0, 1.5, 0);
+      addMesh(wm, new THREE.ConeGeometry(0.92, 0.95, 12), propMat('millRoof', 0xc86342, { rough: 0.65 }), 0, 3.45, 0);
+      const blades = new THREE.Group(); blades.position.set(0, 2.95, 0.92);
+      addMesh(blades, new THREE.SphereGeometry(0.17, 10, 8), propMat('goldTrim', 0xf2b646, { rough: 0.32, metal: 0.6, emissive: 0x5a3208, ei: 0.2 }), 0, 0, 0);
+      for (let i = 0; i < 4; i++) {
+        const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2;
+        addMesh(arm, newRounded(0.1, 1.75, 0.08, 0.03, 1), propMat('nightWood', 0x3a2520, { rough: 0.82 }), 0, 0.9, 0);
+        addMesh(arm, newRounded(0.38, 1.15, 0.04, 0.03, 1), propMat('millSail', 0xfff5e2, { rough: 0.82 }), 0.22, 1.02, 0.02);
+        blades.add(arm);
+      }
+      wm.add(blades);
+      g.add(wm);
+      shared.animated.push({ type: 'windmill', mesh: blades, speed: 0.85 });
+      addRoundTree(g, w * 0.27, 0.2, d * 0.2, 0.6, 1);
+      addHayBale(g, -w * 0.3, 0.2, d * 0.24, 0.6, 0.4);
+    } else {
+      addRoundTree(g, -w * 0.22, 0.2, -0.2, 0.88 + (seed % 3) * 0.08, seed);
+      addRoundTree(g, w * 0.22, 0.2, 0.32, 0.68 + (seed % 2) * 0.1, seed + 1);
+      addFlowerPatch(g, 0, 0.2, d * 0.2, 5, 0.55, seed);
+      if (seed % 2 === 0) addLittleSheep(g, w * 0.1, 0.2, -d * 0.22, -0.7, 0.72);
+    }
+  }
+  parent.add(g);
+  shared.animated.push({ type: 'float', mesh: g, baseY: y, amp: 0.1 + (seed % 3) * 0.035, speed: 0.52 + (seed % 4) * 0.06, phase: seed * 1.3 });
+  return g;
+}
+
+function addSkyLantern(parent, x, y, z, s = 1, phase = 0) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s);
+  addMesh(g, new THREE.CylinderGeometry(0.2, 0.14, 0.4, 10), propMat('skyLantern', 0xffd27d, { rough: 0.5, emissive: 0xff9d45, ei: 1.5 }), 0, 0, 0, false, false);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb866, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.scale.set(1.7, 1.7, 1); g.add(halo);
+  parent.add(g);
+  shared.animated.push({ type: 'float', mesh: g, baseY: y, amp: 0.3, speed: 0.42, phase });
+  return g;
+}
+
+/* 只在课程切换时重建，经典路线保持原版陈设 */
+function decorateFestivalCourse(finishTop) {
+  const lamps = [
+    [-4.42, -10.4, 0], [4.42, -10.4, 0],
+    [-4.42, 10.9, 0], [4.42, 10.9, 0],
+    [-3.6, 30.2, 0], [3.6, 30.2, 0],
+    [-2.8, 55.1, 0.7], [3.8, 55.1, 0.7],
+    [-4.8, 72.7, 1.6], [2.7, 72.7, 1.6],
+    [0.5, 95.1, 2.4], [-4.1, 95.1, 2.4],
+    [-4.2, 99.4, 3.0], [4.2, 99.4, 3.0],
+    [-5.5, 120.5, 3.05], [5.5, 120.5, 3.05],
+    [-5.5, 133.8, 3.05], [5.5, 133.8, 3.05],
+  ];
+  lamps.forEach(([x, z, y]) => addLampPost(x, z, y, { scale: 1.0 }));
+  addCrateStack(shared.courseRoot, -4.15, -8.8, 0, 2, 1.16, 0.14);
+  addCrateStack(shared.courseRoot, 4.12, -9.4, 0, 3, 1.08, -0.2);
+  addCrateStack(shared.courseRoot, -4.12, 8.9, 0, 1, 1.05, 0.28);
+  addCrateStack(shared.courseRoot, 4.12, 9.7, 0, 2, 1.0, -0.1);
+  addCrateStack(shared.courseRoot, 3.45, 38.75, 0, 2, 0.95, 0.22);
+  addCrateStack(shared.courseRoot, -2.55, 54.55, 0.7, 1, 0.92, 0.18);
+  addCrateStack(shared.courseRoot, -4.55, 72.25, 1.6, 2, 0.84, -0.15);
+  addCrateStack(shared.courseRoot, 0.42, 88.4, 2.4, 1, 0.82, 0.25);
+  addCrateStack(shared.courseRoot, -5.05, 120.2, 3.05, 2, 1.0, 0.15);
+  addCrateStack(shared.courseRoot, 5.08, 131.6, 3.05, 2, 1.0, -0.18);
+  addCrateStack(shared.courseRoot, -4.9, 137.2, 3.05, 1, 1.06, 0.2);
+  addBannerPole(-5.55, 131.8, 3.05, '羊年大吉', 'red', 1);
+  addBannerPole(5.55, 131.8, 3.05, '福气满满', 'teal', -1);
+  addBannerPole(-3.52, -11.25, 0, '云上羊年', 'teal', 1);
+  addBannerPole(3.52, -11.25, 0, '万事顺羊', 'red', -1);
+  addPennants(shared.courseRoot, 4.42, 3.92, -10.4, 4.12, 3.7, -5.5, 5, 0.35);
+  addPennants(shared.courseRoot, -4.42, 3.92, 10.9, -4.42, 3.65, 5.6, 6, 0.3);
+  addPennants(shared.courseRoot, -4.2, 6.2, 99.4, -4.2, 6.1, 105.0, 6, 0.3);
+  addPennants(shared.courseRoot, 4.2, 6.2, 99.4, 4.2, 6.1, 105.0, 6, 0.3);
+  addRemoteIslands();
+  const mistMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false });
+  for (const [x, y, z, sc] of [[-8, -5, 20, 12], [9, -6, 58, 14], [-10, -4, 92, 13], [10, -5, 132, 15]]) {
+    const mist = new THREE.Sprite(mistMat);
+    mist.position.set(x, y, z); mist.scale.set(sc, sc * 0.42, 1);
+    addToCourse(mist);
+  }
+}
+
+function decorateMeadowCourse(course, finishTop) {
+  const root = shared.courseRoot;
+  addBannerPole(-5.7, 125.3, finishTop, course.banners[0], 'teal', 1);
+  addBannerPole(5.7, 125.3, finishTop, course.banners[1], 'red', -1);
+  addBannerPole(-3.55, -11.3, 0, course.startBanners[0], 'teal', 1);
+  addBannerPole(3.55, -11.3, 0, course.startBanners[1], 'red', -1);
+  const lamps = [
+    [-4.3, 8.8, 0], [4.3, 8.8, 0], [-3.6, 14.4, 0], [3.6, 26.0, 0], [4.4, 32.0, 0.55], [-1.6, 42.4, 0.55],
+    [-4.0, 48.6, 0.9], [1.6, 58.8, 0.9], [-2.4, 63.6, 1.5], [2.2, 71.0, 1.5], [-5.0, 77.2, 1.1], [2.0, 85.2, 1.1],
+    [-4.0, 91.4, 0.85], [4.0, 104.0, 0.85], [-5.6, 117.0, 0.55], [5.6, 132.2, 0.55],
+  ];
+  lamps.forEach(([x, z, y]) => addLampPost(x, z, y, { scale: 0.95 }));
+  // 牧场小岛：树、风车、羊群
+  const islets = [
+    { x: -9.0, y: 0.0, z: -7, w: 7.2, d: 5.6, seed: 1 },
+    { x: 9.6, y: 0.1, z: 16, w: 7.6, d: 5.6, seed: 2 },
+    { x: -9.8, y: 0.4, z: 34, w: 7.2, d: 5.2, seed: 3 },
+    { x: 9.8, y: 0.7, z: 53, w: 7.6, d: 5.6, seed: 4 },
+    { x: 10.2, y: 1.4, z: 70, w: 8.8, d: 6.2, seed: 5, prop: 'windmill' },
+    { x: -9.8, y: 1.0, z: 92, w: 8.0, d: 6.0, seed: 6 },
+    { x: 9.8, y: 0.8, z: 111, w: 7.6, d: 5.6, seed: 7 },
+    { x: -9.6, y: 0.6, z: 127, w: 8.2, d: 6.2, seed: 8 },
+    { x: -17, y: 6.0, z: -58, w: 12, d: 8, seed: 9 },
+    { x: 17, y: 4.2, z: 86, w: 11, d: 8, seed: 10 },
+  ];
+  islets.forEach((c) => addThemeIslet(root, c, 'meadow'));
+  // 羊圈：小栅栏 + 干草垛 + 一圈乖乖等牧归的小羊
+  addPicketFence(root, -5.55, 117.2, -5.55, 132.2, finishTop);
+  addPicketFence(root, 5.55, 117.2, 5.55, 132.2, finishTop);
+  addPicketFence(root, -5.55, 132.2, 5.55, 132.2, finishTop);
+  addHayBale(root, -4.5, finishTop, 116.8, 0.86, 0.25);
+  addHayBale(root, 4.5, finishTop, 118.2, 0.86, -0.3);
+  addHayBale(root, 4.35, finishTop, 131.2, 0.8, 0.5);
+  addHayBale(root, -4.3, finishTop, 131.6, 0.8, -0.2);
+  const sheepSpots = [
+    [-3.9, 122.2, 0.5, 0.9], [3.8, 124.0, -0.6, 0.92], [-4.3, 126.8, 0.2, 0.84],
+    [4.25, 128.0, -0.4, 0.86], [-2.9, 132.0, 0.6, 0.8], [2.9, 131.6, -0.5, 0.82],
+  ];
+  sheepSpots.forEach(([x, z, r, sc]) => addLittleSheep(root, x, finishTop, z, r, sc));
+  addFlowerPatch(root, -4.25, finishTop, 119.2, 7, 0.55, 11);
+  addFlowerPatch(root, 4.2, finishTop, 120.8, 7, 0.55, 12);
+  addFlowerPatch(root, -4.2, finishTop, 128.8, 6, 0.5, 13);
+  addFlowerPatch(root, 4.15, finishTop, 126.4, 6, 0.5, 14);
+  addFlowerPatch(root, -3.4, 0, 6.6, 5, 0.55, 15);
+  addFlowerPatch(root, 3.4, 0, 7.4, 5, 0.55, 16);
+  // 草垛与彩旗
+  addHayBale(root, -4.2, 0, -8.2, 0.9, 0.35);
+  addHayBale(root, 4.1, 0, -8.8, 0.9, -0.25);
+  addPennants(root, -4.2, 3.9, 4.4, -3.4, 3.5, 10.5, 6, 0.3);
+  addPennants(root, 4.2, 3.9, 4.4, 3.4, 3.5, 10.5, 6, 0.3);
+}
+
+function decorateSnowCourse(course, finishTop) {
+  const root = shared.courseRoot;
+  addBannerPole(-5.5, 116.7, finishTop, course.banners[0], 'teal', 1);
+  addBannerPole(5.5, 116.7, finishTop, course.banners[1], 'red', -1);
+  addBannerPole(-3.55, -11.3, 0, course.startBanners[0], 'teal', 1);
+  addBannerPole(3.55, -11.3, 0, course.startBanners[1], 'red', -1);
+  const lamps = [
+    [-4.1, 8.6, 0], [4.1, 8.6, 0], [-3.0, 13.2, 0], [3.0, 22.6, 0], [-1.8, 28.2, 0.2], [3.8, 39.8, 0.2],
+    [-2.8, 44.6, 0.6], [0.6, 52.0, 0.6], [-5.0, 57.2, 1.3], [0.8, 68.0, 1.3], [-3.7, 72.8, 2.1], [1.7, 82.6, 2.1],
+    [-3.4, 88.2, 2.8], [3.4, 97.0, 2.8], [-5.2, 108.8, 2.55], [5.2, 125.5, 2.55],
+  ];
+  lamps.forEach(([x, z, y]) => addLampPost(x, z, y, { scale: 0.95 }));
+  const islets = [
+    { x: -8.8, y: 0.0, z: -7, w: 7.2, d: 5.6, seed: 1, prop: 'crystal' },
+    { x: 9.6, y: 0.0, z: 16, w: 7.6, d: 5.6, seed: 2 },
+    { x: -9.6, y: 0.3, z: 34, w: 7.4, d: 5.4, seed: 3, prop: 'crystal' },
+    { x: 9.8, y: 0.6, z: 54, w: 7.2, d: 5.6, seed: 4 },
+    { x: -9.8, y: 1.2, z: 72, w: 7.6, d: 5.6, seed: 5, prop: 'crystal' },
+    { x: 9.8, y: 1.8, z: 90, w: 8.0, d: 6.0, seed: 6 },
+    { x: -9.8, y: 1.8, z: 108, w: 7.6, d: 5.8, seed: 7, prop: 'crystal' },
+    { x: 9.6, y: 1.9, z: 125, w: 8.2, d: 6.0, seed: 8 },
+    { x: -16, y: 6.4, z: -62, w: 12, d: 8, seed: 9 },
+    { x: 17, y: 5.0, z: 88, w: 11, d: 8, seed: 10 },
+  ];
+  islets.forEach((c) => addThemeIslet(root, c, 'snow'));
+  addSnowman(root, -4.15, 0, -7.4, 0.92, 0.35);
+  addSnowman(root, 4.35, finishTop, 122.4, 0.98, -0.35);
+  addSnowman(root, -4.5, 1.3, 67.6, 0.8, 0.2);
+  // 栈道边角的积雪堆
+  DECKS.forEach((dk, di) => {
+    const pad = 0.55;
+    for (const sd of [-1, 1]) {
+      const sx = dk.x + sd * (dk.w / 2 - pad * 0.7);
+      const zz = sd < 0 ? dk.z0 + 0.8 : dk.z1 - 0.8;
+      addMesh(root, new THREE.SphereGeometry(0.38, 12, 8), propMat('snowCap', 0xf4faff, { rough: 0.62, emissive: 0xdfeeff, ei: 0.16 }), sx, dk.top + 0.05, zz, false, true).scale.set(1.25, 0.42, 1.1);
+    }
+    if (di === 1 || di === 4 || di === 6) addIceCrystal(root, dk.x - dk.w / 2 + 0.45, dk.top, dk.z0 + 2.2, 0.56);
+  });
+  addPennants(root, -4.05, 3.72, 4.4, -3.3, 3.35, 10.4, 6, 0.3);
+  addPennants(root, 4.05, 3.72, 4.4, 3.3, 3.35, 10.4, 6, 0.3);
+  addPennants(root, -5.0, 6.3, 108.8, -4.1, 6.2, 113.5, 5, 0.28);
+  addPennants(root, 5.0, 6.3, 108.8, 4.1, 6.2, 113.5, 5, 0.28);
+}
+
+function decorateLanternCourse(course, finishTop) {
+  const root = shared.courseRoot;
+  addBannerPole(-5.55, 110.6, finishTop, course.banners[0], 'red', 1);
+  addBannerPole(5.55, 110.6, finishTop, course.banners[1], 'teal', -1);
+  addBannerPole(-3.55, -11.3, 0, course.startBanners[0], 'teal', 1);
+  addBannerPole(3.55, -11.3, 0, course.startBanners[1], 'red', -1);
+  // 每段屋脊上方横一串红灯笼
+  const spans = [
+    { id: 'alley', z: 18.4, count: 4, scale: 0.52 },
+    { id: 'roof1', z: 33.4, count: 4, scale: 0.56 },
+    { id: 'eaves', z: 45.4, count: 3, scale: 0.46 },
+    { id: 'court', z: 58.2, count: 5, scale: 0.6 },
+    { id: 'roof2', z: 73.2, count: 4, scale: 0.54 },
+    { id: 'moonDeck', z: 89.6, count: 5, scale: 0.62 },
+    { id: 'finish', z: 110.4, count: 6, scale: 0.66 },
+  ];
+  for (const sp of spans) {
+    const dk = DECKS.find((d) => d.id === sp.id);
+    if (!dk) continue;
+    addLanternSpan(dk.x - dk.w / 2 - 0.38, dk.x + dk.w / 2 + 0.38, sp.z, dk.top, sp.count, sp.scale);
+  }
+  // 灯坊夜街：楼阁与小铺
+  const islets = [
+    { x: -9.0, y: 0.2, z: -7, w: 7.6, d: 6.0, seed: 1 },
+    { x: 9.8, y: 0.4, z: 16, w: 7.6, d: 6.0, seed: 2 },
+    { x: -9.8, y: 0.7, z: 34, w: 8.0, d: 6.2, seed: 3 },
+    { x: 9.8, y: 0.9, z: 55, w: 7.6, d: 6.0, seed: 4 },
+    { x: -9.8, y: 1.4, z: 74, w: 7.8, d: 6.2, seed: 5 },
+    { x: 9.8, y: 1.8, z: 92, w: 8.2, d: 6.4, seed: 6 },
+    { x: -9.8, y: 1.9, z: 109, w: 8.2, d: 6.4, seed: 7 },
+    { x: 9.8, y: 2.2, z: 126, w: 8.0, d: 6.2, seed: 8 },
+    { x: 0, y: 6.8, z: -76, w: 13, d: 9, seed: 9 },
+  ];
+  islets.forEach((c) => addThemeIslet(root, c, 'lantern'));
+  // 放飞的孔明灯
+  const skyL = [
+    [-14, 7.2, 6, 0.9, 0.2], [13, 8.4, 22, 0.8, 1.1], [-16, 9.2, 44, 1.0, 2.2], [15, 9.8, 66, 0.9, 0.6],
+    [-13, 10.6, 82, 0.84, 1.7], [14, 11.4, 102, 0.95, 2.9], [2, 12.2, 128, 0.9, 1.4], [-4, 11.0, 142, 0.8, 0.4],
+  ];
+  skyL.forEach(([x, y, z, s, ph]) => addSkyLantern(root, x, y, z, s, ph));
+  addLampPost(-4.0, 8.5, 0, { scale: 0.92 });
+  addLampPost(4.0, 8.5, 0, { scale: 0.92 });
+  addLampPost(-5.2, 112.5, finishTop, { scale: 0.95 });
+  addLampPost(5.2, 112.5, finishTop, { scale: 0.95 });
+  addPennants(root, -4.05, 3.6, 4.2, -3.25, 3.3, 10.2, 5, 0.3);
+  addPennants(root, 4.05, 3.6, 4.2, 3.25, 3.3, 10.2, 5, 0.3);
+}
+
+/* ------------------------------ 组装世界（可按赛道重建） ------------------------------ */
+function buildWorld(course = getCourse(currentCourseId)) {
+  if (shared.courseRoot) scene.remove(shared.courseRoot);
+  shared.courseRoot = new THREE.Group();
+  shared.courseRoot.name = 'courseRoot';
+  scene.add(shared.courseRoot);
+  shared.decks = []; shared.ramps = []; shared.surfaces = [];
+  shared.bells = []; shared.checkpoints = []; shared.flags = []; shared.animated = [];
+  shared.cloudPuffs = null; shared.monument = null;
+
+  if (!WHEEL_MAT.cheese) buildWheelMaterials();
 
   WGEO.post = new THREE.CylinderGeometry(0.075, 0.1, 1.0, 10);
   WGEO.postBase = new THREE.CylinderGeometry(0.125, 0.145, 0.09, 10);
@@ -3558,76 +4390,36 @@ function buildWorld() {
   WGEO.lanternRib = new THREE.TorusGeometry(0.325, 0.016, 6, 22);
   WGEO.lanternRib.rotateY(Math.PI / 2);
 
-  MAT.lampHalo = new THREE.SpriteMaterial({ map: glowTex, color: 0xffbc6c, transparent: true, opacity: 0.54, blending: THREE.AdditiveBlending, depthWrite: false });
-  MAT.lanternHalo = new THREE.SpriteMaterial({ map: glowTex, color: 0xff8a4a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  MAT.lampHalo = new THREE.SpriteMaterial({ map: glowTex, color: course.theme.id === 'lantern' ? 0xffb066 : 0xffbc6c, transparent: true, opacity: 0.54, blending: THREE.AdditiveBlending, depthWrite: false });
+  MAT.lanternHalo = new THREE.SpriteMaterial({ map: glowTex, color: 0xff8a4a, transparent: true, opacity: course.theme.id === 'lantern' ? 0.62 : 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
 
   // 主赛道
   DECKS.forEach(addDeck);
   RAMPS.forEach(addRamp);
   DECKS.forEach(addDeckRails);
 
-  // 路灯
-  const lamps = [
-    [-4.42, -10.4, 0], [4.42, -10.4, 0],
-    [-4.42, 10.9, 0], [4.42, 10.9, 0],
-    [-3.6, 30.2, 0], [3.6, 30.2, 0],
-    [-2.8, 55.1, 0.7], [3.8, 55.1, 0.7],
-    [-4.8, 72.7, 1.6], [2.7, 72.7, 1.6],
-    [0.5, 95.1, 2.4], [-4.1, 95.1, 2.4],
-    [-4.2, 99.4, 3.0], [4.2, 99.4, 3.0],
-    [-5.5, 120.5, 3.05], [5.5, 120.5, 3.05],
-    [-5.5, 133.8, 3.05], [5.5, 133.8, 3.05],
-  ];
-  lamps.forEach(([x, z, y]) => addLampPost(x, z, y, { scale: 1.0 }));
-
-  // 牌楼
-  addGate({ z: 0.9, topY: 0, span: 6.6, height: 6.35, plaqueTex: TEX.plaqueStart, theme: 'teal', big: false });
-  addGate({ z: FINISH_Z, topY: 3.05, span: 7.4, height: 6.25, plaqueTex: TEX.plaqueFinish, theme: 'red', big: true });
-
-  // 福箱堆
-  addCrateStack(scene, -4.15, -8.8, 0, 2, 1.16, 0.14);
-  addCrateStack(scene, 4.12, -9.4, 0, 3, 1.08, -0.2);
-  addCrateStack(scene, -4.12, 8.9, 0, 1, 1.05, 0.28);
-  addCrateStack(scene, 4.12, 9.7, 0, 2, 1.0, -0.1);
-  addCrateStack(scene, 3.45, 38.75, 0, 2, 0.95, 0.22);
-  addCrateStack(scene, -2.55, 54.55, 0.7, 1, 0.92, 0.18);
-  addCrateStack(scene, -4.55, 72.25, 1.6, 2, 0.84, -0.15);
-  addCrateStack(scene, 0.42, 88.4, 2.4, 1, 0.82, 0.25);
-  addCrateStack(scene, -5.05, 120.2, 3.05, 2, 1.0, 0.15);
-  addCrateStack(scene, 5.08, 131.6, 3.05, 2, 1.0, -0.18);
-  addCrateStack(scene, -4.9, 137.2, 3.05, 1, 1.06, 0.2);
-
-  // 终点两侧福幡
-  addBannerPole(-5.55, 131.8, 3.05, '羊年大吉', 'red', 1);
-  addBannerPole(5.55, 131.8, 3.05, '福气满满', 'teal', -1);
-  // 起点后方两杆彩幡
-  addBannerPole(-3.52, -11.25, 0, '云上羊年', 'teal', 1);
-  addBannerPole(3.52, -11.25, 0, '万事顺羊', 'red', -1);
-
-  // 彩旗绳：牌楼到路灯 / 路灯之间
-  addPennants(scene, 4.42, 3.92, -10.4, 4.12, 3.7, -5.5, 5, 0.35);
-  addPennants(scene, -4.42, 3.92, 10.9, -4.42, 3.65, 5.6, 6, 0.3);
-  addPennants(scene, -4.2, 6.2, 99.4, -4.2, 6.1, 105.0, 6, 0.3);
-  addPennants(scene, 4.2, 6.2, 99.4, 4.2, 6.1, 105.0, 6, 0.3);
+  // 牌楼（每条赛道自己的匾额）
+  const startPlaque = course.id === 'festival' ? TEX.plaqueStart : makePlaqueTexture(course.startPlaque, course.finishTheme === 'red' ? 'teal' : 'red');
+  const finishPlaque = course.id === 'festival' ? TEX.plaqueFinish : makePlaqueTexture(course.finishPlaque, course.finishTheme || 'red');
+  addGate({ z: 0.9, topY: 0, span: 6.6, height: 6.35, plaqueTex: startPlaque, theme: 'teal', big: false });
+  const finishDeck = DECKS.reduce((bestD, d) => (d.z0 <= FINISH_Z && d.z1 >= FINISH_Z ? d : bestD), DECKS[DECKS.length - 1]);
+  const finishTop = finishDeck ? finishDeck.top : 0;
+  addGate({ z: FINISH_Z, topY: finishTop, span: 7.4, height: 6.25, plaqueTex: finishPlaque, theme: course.finishTheme || 'red', big: true });
 
   // 关卡物件
   addBumpers();
   addCheckpoints();
   addCollectibleBells();
-  addFinishMonument(3.05);
-
-  // 云与远景
+  addFinishMonument(finishTop, FINISH_Z);
   addCloudPuffs();
-  addRemoteIslands();
 
-  // 云海上的几缕低雾（给平台下方一点层次）
-  const mistMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false });
-  for (const [x, y, z, sc] of [[-8, -5, 20, 12], [9, -6, 58, 14], [-10, -4, 92, 13], [10, -5, 132, 15]]) {
-    const mist = new THREE.Sprite(mistMat);
-    mist.position.set(x, y, z); mist.scale.set(sc, sc * 0.42, 1);
-    scene.add(mist);
-  }
+  // 场景陈设
+  if (course.id === 'festival') decorateFestivalCourse(finishTop);
+  else if (course.id === 'meadow') decorateMeadowCourse(course, finishTop);
+  else if (course.id === 'snow') decorateSnowCourse(course, finishTop);
+  else decorateLanternCourse(course, finishTop);
 }
+
 
 /* ===== 03_character.js ===== */
 /* ==========================================================================
@@ -4442,6 +5234,18 @@ class AudioEngine {
     this._tone(2349.32, 1.8, { type: 'sine', vol: 0.05, when: 0.86 });
     this._tone(1760.0, 1.9, { type: 'sine', vol: 0.05, when: 1.02 });
   }
+  /* 限时到点：三声铜锣般的下行提示，不打断 BGM 只短暂压低 */
+  timeUp() {
+    if (!this.ctx) return;
+    this._duckBgm(0.5, 1500);
+    const notes = [523.25, 392.0, 293.66];
+    notes.forEach((f, i) => {
+      this._tone(f, 0.42, { type: 'triangle', vol: 0.105, to: f * 0.86, when: i * 0.22, lp: 2400 });
+      this._tone(f * 0.5, 0.5, { type: 'sine', vol: 0.085, when: i * 0.22 });
+    });
+    this._tone(196, 0.8, { type: 'sine', vol: 0.07, to: 130, when: 0.66 });
+    this._noise(0.5, { type: 'bandpass', freq: 1200, toFreq: 500, vol: 0.04, q: 1.1, when: 0.64 });
+  }
   fall() {
     if (!this.ctx) return;
     this._duckBgm(0.58, 650);
@@ -4814,16 +5618,18 @@ const P = {
 const IDLE_INPUT = { throttle: 0, steer: 0, lean: 0 };
 
 const BEST_KEY = 'rolly_sheep_best_v1';
-function loadBest() {
+function bestKeyFor(id = currentCourseId) { return id === 'festival' ? BEST_KEY : `${BEST_KEY}_${id}`; }
+function loadBest(id = currentCourseId) {
   try {
-    const raw = localStorage.getItem(BEST_KEY);
+    const raw = localStorage.getItem(bestKeyFor(id));
     if (!raw) return null;
     const o = JSON.parse(raw);
     if (o && typeof o.time === 'number' && isFinite(o.time) && o.time > 0) return o;
   } catch (e) {}
   return null;
 }
-function saveBest(b) { try { localStorage.setItem(BEST_KEY, JSON.stringify(b)); } catch (e) {} }
+function saveBest(b, id = currentCourseId) { try { localStorage.setItem(bestKeyFor(id), JSON.stringify(b)); } catch (e) {} }
+function currentCourse() { return getCourse(currentCourseId); }
 
 const run = {
   time: 0, bells: 0, falls: 0, resets: 0, cps: new Set(), zone: 0, result: null,
@@ -4856,7 +5662,14 @@ const COACH_STEPS_TOUCH = [
   { tag: '入门 · 03', title: '按住「跳」蓄力，松开起跳', body: '对准木栈，按住左下大圆钮 <kbd>跳</kbd> 抱轮蓄力，松开起跳；腾空也能滑动摇杆修正落点。', keys: ['跳'], hint: '按住蓄力 · 松开起跳', duration: 1500 },
   { tag: '云上赛道', title: '点亮羊铃，冲向「羊年大吉」', body: '点亮 3 枚羊铃、顺路收 5 枚金铃，冲过「羊年大吉」拱门。暂停时可换轮子，金铃越多、用时越短评级越高。', keys: ['跳', '◀', '▶'], hint: '左手单手也能稳稳到家', duration: 1700 },
 ];
-function coachSteps() { return IS_TOUCH_UI() ? COACH_STEPS_TOUCH : COACH_STEPS; }
+function coachSteps() {
+  const base = IS_TOUCH_UI() ? COACH_STEPS_TOUCH : COACH_STEPS;
+  const c = currentCourse();
+  if (!c || c.id === 'festival') return base;
+  const out = base.map((s) => ({ ...s }));
+  out[3] = { ...out[3], tag: c.name, title: c.objectiveTitle, body: c.objectiveBody, duration: 2600 };
+  return out;
+}
 
 /* ==========================================================================
    DOM 小工具：弹窗、提示、横幅、教学卡
@@ -5010,7 +5823,8 @@ function updateWorldAnim(dt, t) {
   if (typeof skyUniforms !== 'undefined' && skyUniforms.uTime) skyUniforms.uTime.value = t;
   if (shared.cloudUniforms && shared.cloudUniforms.uTime) shared.cloudUniforms.uTime.value = t;
   if (shared.celestialDisc) {
-    shared.celestialDisc.position.y = 13.6 + Math.sin(t * 0.34) * 0.22;
+    const cbase = shared.celestialDisc.userData.baseY ?? 13.6;
+    shared.celestialDisc.position.y = cbase + Math.sin(t * 0.34) * 0.22;
     shared.celestialDisc.rotation.z = Math.sin(t * 0.11) * 0.035;
   }
   for (const a of shared.animated) {
@@ -5022,6 +5836,8 @@ function updateWorldAnim(dt, t) {
       a.mesh.rotation.z = Math.sin(t * a.speed * 0.6 + a.phase) * 0.006;
     } else if (a.type === 'monumentWheel' && a.mesh) {
       a.mesh.rotation.z = t * a.speed;
+    } else if (a.type === 'windmill' && a.mesh) {
+      a.mesh.rotation.z = -t * a.speed;
     }
   }
   for (const f of shared.flags) {
@@ -5110,7 +5926,7 @@ function resetChargeUI() {
 
 function resetRun() {
   run.time = 0; run.bells = 0; run.falls = 0; run.resets = 0; run.cps.clear();
-  run.zone = 0; run.result = null; run.tumbles = 0; run.flags = { bumpToast: false, balanceToast: false, tumbleToast: false };
+  run.zone = 0; run.result = null; run.tumbles = 0; run.flags = { bumpToast: false, balanceToast: false, tumbleToast: false, needMoreAt: -99 };
   run.lastCP = { id: 0, x: START_POS.x, z: START_POS.z, top: 0, yaw: 0, name: '云栈起点' };
   STATE.finishT = 0; STATE.finishAngle = 0; STATE.resultShown = false; STATE.paused = false;
   respawn.active = false; respawn.t = 0; respawn.restored = false; respawn.manual = false;
@@ -5124,6 +5940,7 @@ function resetRun() {
   if (dom.rushLines) dom.rushLines.style.opacity = '0';
   dom.bellCount.textContent = '0';
   ui.lastMotion = ''; ui.lastBalState = '';
+  refreshCourseRunHud();
   updateZone(false, true);
   updateBellHud(false);
   updateHudLive(0, true);
@@ -5168,12 +5985,12 @@ function updateRespawn(dt) {
    ========================================================================== */
 function updateZone(force = false, silent = false) {
   let zi = 0;
-  if (P.z >= 97) zi = 2; else if (P.z >= 42) zi = 1;
+  for (let i = 1; i < ZONES.length; i++) if (P.z >= ZONES[i].minZ) zi = i;
   if (zi !== run.zone || force) {
     const changed = zi !== run.zone;
     run.zone = zi;
     dom.zoneName.textContent = ZONES[zi].name;
-    dom.progressStage.textContent = `${ZONES[zi].idx} / 共 3 程`;
+    dom.progressStage.textContent = `${ZONES[zi].idx} / 共 ${ZONES.length} 程`;
     if (!silent && (changed || force) && STATE.mode === 'playing') {
       showBanner(`${ZONES[zi].idx} · ${ZONES[zi].en}`, ZONES[zi].name, ZONES[zi].sub, 1050, true);
     }
@@ -5209,12 +6026,28 @@ function collectBell(b) {
   audio.bell();
   fxSparkBurst(b.x, b.group.position.y, b.z, { count: 28, speed: 2.5, up: 1.7, spread: 0.22, life: 0.95 });
   fxDustBurst(b.x, b.groundY + 0.12, b.z, 6, 0.6, 0.8);
-  showToast(run.bells >= 5 ? `五铃齐聚！拾得${b.name} · 金铃 5/5` : `拾得${b.name} · 金铃 ${run.bells}/5`, 'gold', '铃', 2200);
+  const c = currentCourse(), total = c.bells.length;
+  if (c.id === 'festival') {
+    showToast(run.bells >= 5 ? `五铃齐聚！拾得${b.name} · 金铃 5/5` : `拾得${b.name} · 金铃 ${run.bells}/5`, 'gold', '铃', 2200);
+  } else if (c.needBells && run.bells === c.needBells) {
+    showToast(`集齐 ${c.needBells} 枚啦！${b.name}已点亮，冲向终点吧`, 'gold', '铃', 2300);
+  } else if (c.needBells) {
+    showToast(`拾得${b.name} · 金铃 ${run.bells}/${total}（需 ${c.needBells} 枚）`, 'gold', '铃', 2100);
+  } else {
+    showToast(`拾得${b.name} · 金铃 ${run.bells}/${total}`, 'gold', '铃', 2100);
+  }
 }
 
 function updateBellHud(pop = false) {
   if (!dom.bellCount) return;
+  const c = currentCourse(), total = c.bells.length;
   dom.bellCount.textContent = String(run.bells);
+  if (dom.bellTotal) dom.bellTotal.textContent = c.needBells ? `/${total}·需${c.needBells}` : `/${total}`;
+  const pill = document.querySelector('.bell-pill');
+  if (pill) {
+    pill.classList.toggle('goal-done', !!c.needBells && run.bells >= c.needBells);
+    pill.title = c.needBells ? (run.bells >= c.needBells ? '金铃已集齐，可以冲线啦' : `本关需要集齐 ${c.needBells} 枚金铃再冲线`) : `已收集金铃（共 ${total} 枚）`;
+  }
   if (pop) {
     const pill = document.querySelector('.bell-pill');
     if (pill) {
@@ -5240,7 +6073,9 @@ function updateTutorial() {
     if (P.charging) hideCoach(true); // 一开始蓄力就收起说明书，让出赛道视野
     if (P.jumpedOnce || P.z > 29.4) setCoach(3, false);
   } else if (st === 3) {
-    if (P.z > 54) hideCoach();
+    const c = currentCourse();
+    const hideAt = c.id === 'festival' ? 54 : START_Z + TOTAL_LEN * 0.48;
+    if (P.z > hideAt) hideCoach();
   }
 }
 
@@ -5519,7 +6354,8 @@ function triggerTumble() {
 
 function stepPhysics(dt, live) {
   const mods = currentWheel().mods;
-  const wheelMax = MAX_SPEED * mods.maxSpeed;
+  const cm = currentCourse().physics || {};
+  const wheelMax = MAX_SPEED * mods.maxSpeed * (cm.maxSpeed ?? 1);
   const wheelRev = REV_MAX * mods.maxSpeed;
   // 左手单手模式（触屏 / 窄屏）：自动踩轮前进，不需要一直按住加速键
   const fwdHeld = live && (physicalDown.has('KeyW') || physicalDown.has('ArrowUp') || IS_TOUCH_UI());
@@ -5564,14 +6400,14 @@ function stepPhysics(dt, live) {
   /* ---------- 前进 / 倒踩 / 阻力（倍率随轮子变化） ---------- */
   if (P.grounded) {
     if (throttleInput !== 0) {
-      P.speed += throttleInput * ACCEL * mods.accel * dt * (P.tumbleT > 0 ? 0.1 : P.charging ? 0.28 : 1);
+      P.speed += throttleInput * ACCEL * mods.accel * (cm.accel ?? 1) * dt * (P.tumbleT > 0 ? 0.1 : P.charging ? 0.28 : 1);
       P.accelKick = damp(P.accelKick, P.charging ? 0.15 : 1, 8, dt);
     } else {
       P.accelKick = damp(P.accelKick, 0, 8, dt);
     }
     const sgn = Math.sign(P.speed);
-    const coast = throttleInput === 0 ? 0.85 : 0.22;
-    const brake = P.charging ? 1.75 * mods.brake : 0;
+    const coast = throttleInput === 0 ? 0.85 * (cm.coast ?? 1) : 0.22 * (cm.holdCoast ?? 1);
+    const brake = P.charging ? 175 / 100 * mods.brake * (cm.brake ?? 1) : 0;
     P.speed -= sgn * Math.min(Math.abs(P.speed), (coast + brake) * dt);
     if (P.stumbleT > 0) P.speed -= sgn * Math.min(Math.abs(P.speed), 1.6 * dt);
     if (P.tumbleT > 0) P.speed -= sgn * Math.min(Math.abs(P.speed), 1.1 * dt);
@@ -5593,7 +6429,7 @@ function stepPhysics(dt, live) {
 
   /* ---------- 转向与侧倾 ---------- */
   const spdN = clamp(Math.abs(P.speed) / 6.2, 0, 1);
-  let turnRate = 1.95 * mods.steer * (0.34 + 0.66 * spdN);
+  let turnRate = 1.95 * mods.steer * (cm.steer ?? 1) * (0.34 + 0.66 * spdN);
   if (!P.grounded) turnRate *= 0.38;
   if (P.charging) turnRate *= 0.5;
   if (P.tumbleT > 0) turnRate *= 0.3;
@@ -5750,10 +6586,19 @@ function postPhysics() {
   // 区域切换
   updateZone(false, false);
 
-  // 冲线
+  // 冲线：集铃关卡先检查金铃是否达标
+  const cc = currentCourse();
   if (!P.finished && P.z >= FINISH_Z && Math.abs(P.x) < 6.6) {
-    triggerFinish();
-    return;
+    if (cc.needBells && run.bells < cc.needBells) {
+      if (run.time - (run.flags.needMoreAt ?? -99) > 2.4) {
+        run.flags.needMoreAt = run.time;
+        showToast(`还差 ${cc.needBells - run.bells} 枚金铃，点亮后再回来冲线`, 'red', '铃', 2100);
+        audio.bump();
+      }
+    } else {
+      triggerFinish();
+      return;
+    }
   }
   // 跌落云海
   if (P.y < -5.2) {
@@ -5774,8 +6619,8 @@ function pauseGame() {
   if (P.charging) { P.charging = false; P.charge = 0; audio.stopCharge(); }
   resetChargeUI();
   dom.pauseTime.textContent = fmtTime(run.time);
-  dom.pauseBells.textContent = `${run.bells} / 5`;
-  dom.pauseCps.textContent = `${run.cps.size} / 3`;
+  dom.pauseBells.textContent = `${run.bells} / ${currentCourse().bells.length}`;
+  dom.pauseCps.textContent = `${run.cps.size} / ${currentCourse().checkpoints.length}`;
   refreshWheelUI();
   openModal('pauseModal');
   audio.click();
@@ -5792,6 +6637,157 @@ function resumeGame() {
 function togglePause() {
   if (activeModal === 'pauseModal') resumeGame();
   else pauseGame();
+}
+
+/* ==========================================================================
+   主题赛道系统：切赛道、换天空灯光与场景、刷新界面
+   ========================================================================== */
+function applyCourseTheme(course) {
+  const th = course.theme;
+  COURSE_THEME = th; COURSE_THEME_ID = th.id || course.id;
+  if (typeof skyUniforms !== 'undefined' && skyUniforms) {
+    skyUniforms.uTopColor.value.set(th.sky.top);
+    skyUniforms.uMidColor.value.set(th.sky.mid);
+    skyUniforms.uHorizonColor.value.set(th.sky.horizon);
+    skyUniforms.uSunColor.value.set(th.sky.sun);
+  }
+  if (scene.fog) {
+    scene.fog.color.set(th.fog.color);
+    scene.fog.near = th.fog.near; scene.fog.far = th.fog.far;
+  }
+  if (shared.cloudUniforms) {
+    shared.cloudUniforms.uLit.value.set(th.cloud.lit);
+    shared.cloudUniforms.uShade.value.set(th.cloud.shade);
+    shared.cloudUniforms.uHorizon.value.set(th.cloud.horizon);
+    shared.cloudUniforms.uSunColor.value.set(th.cloud.sun);
+  }
+  hemiLight.color.setHex(th.light.hemiSky); hemiLight.groundColor.setHex(th.light.hemiGround); hemiLight.intensity = th.light.hemiInt;
+  sunLight.color.setHex(th.light.sun); sunLight.intensity = th.light.sunInt;
+  fillLight.color.setHex(th.light.fill); fillLight.intensity = th.light.fillInt;
+  bounceLight.color.setHex(th.light.bounce); bounceLight.intensity = th.light.bounceInt;
+  renderer.toneMappingExposure = th.light.exposure;
+  const cel = th.celestial, dg = shared.celestialDisc;
+  if (dg) {
+    const sc = cel.scale || 1;
+    dg.scale.setScalar(sc);
+    dg.position.x = cel.x; dg.position.z = cel.z; dg.position.y = cel.y;
+    dg.userData.baseY = cel.y;
+    const halo = dg.children[0], disc = dg.children[1], ring1 = dg.children[2], ring2 = dg.children[3];
+    if (disc) disc.material.color.set(cel.color).multiplyScalar(th.id === 'lantern' ? 1.06 : 1.25);
+    if (halo) { halo.material.color.set(cel.halo); halo.material.opacity = cel.haloOpacity; }
+    if (ring1) { ring1.material.color.set(cel.ring); ring1.material.opacity = 0.44; }
+    if (ring2) { ring2.material.color.set(cel.ring); ring2.material.opacity = 0.24; }
+  }
+  if (MAT.courseTop) {
+    MAT.courseTop.color.set(th.topColor || '#83b95f');
+    MAT.courseTop.roughness = th.topRough ?? 0.82;
+    MAT.courseTop.metalness = th.topMetal ?? 0.02;
+  }
+  document.body.dataset.course = course.id;
+  const appEl = document.getElementById('app'); if (appEl) appEl.dataset.course = course.id;
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) themeMeta.setAttribute('content', th.id === 'lantern' ? '#121a3d' : (th.id === 'snow' ? '#6d90c4' : (th.id === 'meadow' ? '#6aa6c8' : '#4577b8')));
+}
+
+function refreshCourseRunHud() {
+  const c = currentCourse();
+  if (dom.timerPill) dom.timerPill.classList.remove('limit-low');
+  if (dom.timerLabel) dom.timerLabel.textContent = c.timeLimit ? '限时' : '用时';
+  updateBellHud(false);
+}
+
+function updateCourseUI() {
+  const c = currentCourse();
+  const picker = document.getElementById('coursePicker');
+  if (picker) {
+    picker.querySelectorAll('.course-tab').forEach((btn) => {
+      const on = btn.dataset.course === c.id;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+  if (dom.progressStartName) dom.progressStartName.textContent = c.startLabel;
+  if (dom.progressFinishName) dom.progressFinishName.textContent = c.finishLabel;
+  const startLabel = dom.startBtn ? dom.startBtn.querySelector('span') : null;
+  if (startLabel) startLabel.textContent = c.id === 'festival' ? '开始滑行' : `出发 · ${c.short}`;
+  const briefName = document.getElementById('courseBriefName');
+  const briefMode = document.getElementById('courseBriefMode');
+  const briefDesc = document.getElementById('courseBriefDesc');
+  const briefBest = document.getElementById('courseBest');
+  if (briefName) briefName.textContent = c.name;
+  if (briefMode) briefMode.textContent = c.mode;
+  if (briefDesc) briefDesc.textContent = `${c.brief}`;
+  if (briefBest) briefBest.textContent = run.best ? `最佳 ${fmtTime(run.best.time)} · ${run.best.rank} 级` : '暂无纪录，等你踏出第一程';
+  if (dom.zoneName) dom.zoneName.textContent = ZONES[0].name;
+  if (dom.progressStage) dom.progressStage.textContent = `${ZONES[0].idx} / 共 ${ZONES.length} 程`;
+  const finishFlag = document.querySelector('.progress-finish');
+  if (finishFlag) finishFlag.title = c.finishLabel;
+}
+
+function initCourseUI() {
+  const picker = document.getElementById('coursePicker');
+  if (!picker) return;
+  picker.innerHTML = COURSES.map((c) => `
+    <button class="course-tab" type="button" role="tab" data-course="${c.id}" aria-selected="false" style="--cc:${c.sealColor}">
+      <span class="course-seal">${c.seal}</span>
+      <span class="course-tab-copy"><strong>${c.name}</strong><small>${c.mode}</small></span>
+      <em class="course-tab-best" data-best="${c.id}"></em>
+    </button>`).join('');
+  picker.querySelectorAll('.course-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.course;
+      audio.init(); audio.resume();
+      if (id === currentCourseId) { audio.click(); return; }
+      applyCourse(id, { fromUI: true });
+      audio.click();
+    });
+  });
+  updateCourseBestBadges();
+}
+
+function updateCourseBestBadges() {
+  document.querySelectorAll('.course-tab-best').forEach((el) => {
+    const b = loadBest(el.dataset.best);
+    el.textContent = b ? `${fmtTime(b.time)} · ${b.rank}` : '未挑战';
+  });
+}
+
+function applyCourse(id, opts = {}) {
+  const c = getCourse(id);
+  if (!c) return false;
+  currentCourseId = c.id;
+  COURSE_THEME = c.theme; COURSE_THEME_ID = c.theme.id || c.id;
+  ZONES = c.zones; DECKS = c.decks; RAMPS = c.ramps; BUMPERS = c.bumpers;
+  BELL_DEFS = c.bells; CHECKPOINT_DEFS = c.checkpoints;
+  START_Z = c.startZ; FINISH_Z = c.finishZ; TOTAL_LEN = FINISH_Z - START_Z;
+  START_POS = { x: c.startPos?.x || 0, z: c.startPos?.z ?? START_Z, top: c.startPos?.top || 0, yaw: 0 };
+  applyCourseTheme(c);
+  if (typeof buildWorld === 'function') buildWorld(c);
+  run.best = loadBest(c.id);
+  run.lastCP = { id: 0, x: START_POS.x, z: START_POS.z, top: START_POS.top, yaw: 0, name: c.startLabel };
+  run.time = 0; run.bells = 0; run.falls = 0; run.cps.clear(); run.result = null; run.zone = 0; run.tumbles = 0;
+  run.flags = { bumpToast: false, balanceToast: false, tumbleToast: false, needMoreAt: -99 };
+  if (typeof avatar !== 'undefined' && avatar) {
+    resetPlayerAt({ x: START_POS.x, z: START_POS.z, top: START_POS.top, yaw: 0 });
+    resetWorldObjects();
+    if (!opts.boot) { resetMenuCamera(); updateHudLive(0, true); }
+  }
+  if (typeof updateWorldAnim === 'function') updateWorldAnim(0.016, 0);
+  // 进度点与存档位置
+  const dots = Array.from(document.querySelectorAll('.progress-dot'));
+  dots.forEach((d, i) => {
+    const cp = CHECKPOINT_DEFS[i];
+    if (!cp) { d.style.display = 'none'; return; }
+    d.style.display = '';
+    d.style.setProperty('--pos', clamp((cp.z - START_Z) / TOTAL_LEN, 0.02, 0.98).toFixed(3));
+    d.title = `${cp.name} · 羊铃存档 ${i + 1}`;
+  });
+  if (!opts.noPersist) saveCourseId(c.id);
+  updateCourseUI();
+  updateCourseBestBadges();
+  refreshCourseRunHud();
+  if (opts.announce && STATE.mode === 'menu') audio.click();
+  return true;
 }
 
 function startGame() {
@@ -5839,19 +6835,58 @@ function goHome() {
   dom.toastLayer.innerHTML = '';
   dom.fadeOverlay.classList.remove('show');
   run.time = 0; run.bells = 0; run.falls = 0; run.cps.clear(); run.result = null;
-  run.flags = { bumpToast: false, balanceToast: false }; run.zone = 0;
+  run.flags = { bumpToast: false, balanceToast: false, tumbleToast: false, needMoreAt: -99 }; run.zone = 0;
   ui.lastBalState = '';
-  run.lastCP = { id: 0, x: START_POS.x, z: START_POS.z, top: 0, yaw: 0, name: '云栈起点' };
+  run.lastCP = { id: 0, x: START_POS.x, z: START_POS.z, top: 0, yaw: 0, name: currentCourse().startLabel };
   resetPlayerAt({ x: START_POS.x, z: START_POS.z, top: 0, yaw: 0 });
   resetWorldObjects();
+  refreshCourseRunHud();
   updateBellHud(false);
   dom.zoneName.textContent = ZONES[0].name;
-  dom.progressStage.textContent = '第一程 / 共 3 程';
+  dom.progressStage.textContent = `${ZONES[0].idx} / 共 ${ZONES.length} 程`;
   dom.timerText.textContent = fmtTime(0);
+  refreshCourseRunHud();
+  updateCourseUI();
+  updateCourseBestBadges();
   dom.progressCard.style.setProperty('--p', '0');
   if (dom.rushLines) dom.rushLines.style.opacity = '0';
   resetMenuCamera();
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+
+function computeRank(c, time, bells, falls) {
+  if (c.id === 'festival') {
+    if (time <= 36 && bells >= 4 && falls <= 1) return { rank: 'S', name: '金羊踏云', note: '速度与福气，一样没落下', headline: '金羊踏云，福气拉满！', sub: '奶轮生风、金铃相伴，你把这趟云上滑行踩成了教科书。' };
+    if (time <= 52 && bells >= 3) return { rank: 'A', name: '云上得意', note: '节奏漂亮，多收几枚金铃就是 S', headline: '羊年大吉，稳稳到家！', sub: '奶轮滚过「羊年大吉」拱门，节奏漂亮，福气已经装进口袋。' };
+    if (time <= 80 && bells >= 1) return { rank: 'B', name: '福气到家', note: '顺利完赛，再练练转身与蓄力跳', headline: '羊年大吉，稳稳到家！', sub: '稳稳当当冲过拱门，下一次试试收集更多金铃、跑得更快。' };
+    return { rank: 'C', name: '再滚一程', note: '慢一点也没关系，羊铃会一直亮着', headline: '到家啦，再来一程更顺！', sub: '先熟悉抱轮蓄力与掉头减速，下一程一定更稳、更快、更福气。' };
+  }
+  const R = c.rank;
+  const books = {
+    meadow: {
+      S: { name: '牧歌嘹亮', note: '五铃齐聚，风一样把羊群赶回圈', headline: '青丘牧归，五铃齐鸣！', sub: '坡道、溪石、风车跳台一气呵成，羊群跟着你乖乖回了羊圈。' },
+      A: { name: '牧野得意', note: '四铃达标，再收一枚就是 S', headline: '青丘牧归，稳稳到家！', sub: '金铃凑齐、风也顺路，羊圈里的小羊都在朝你咩咩叫好。' },
+      B: { name: '稳稳归圈', note: '顺利回圈，多收金铃还能更高', headline: '牧归到家，草香满身！', sub: '一路稳稳当当把羊群带回了青丘，下一趟再顺手多摘几枚金铃。' },
+      C: { name: '再牧一程', note: '熟悉坡道后，下一趟把铃收齐', headline: '到家啦，再牧一程更顺！', sub: '青丘的坡道值得再滚一遍，把风车跳台借好力，金铃会更好收。' },
+    },
+    snow: {
+      S: { name: '踏雪无痕', note: '风雪里也能踩出教科书节奏', headline: '雪岭登顶，金铃响彻云端！', sub: '冰面滑而不乱、坡道飞得漂亮，整座雪岭都听见了你的铃声。' },
+      A: { name: '雪岭飞羊', note: '借坡起跳漂亮，再快一点冲 S', headline: '雪岭金顶，稳稳抵达！', sub: '顶着风雪按时冲上金顶，下一次再把节奏收紧一点就是 S。' },
+      B: { name: '登顶成功', note: '按时到达金顶，试试更快更稳', headline: '风雪到站，金顶见！', sub: '赶在风雪关门之前冲上金顶，下一趟试试少松油门、多借坡。' },
+      C: { name: '风雪兼程', note: '踩稳冰面，下一趟一定更快', headline: '顶风到站，也是一趟好汉！', sub: '冰面比想象中更滑吧？稳住重心、少急刹，下一趟会更顺。' },
+    },
+    lantern: {
+      S: { name: '华灯初上', note: '五盏夜灯全亮，飞檐如履平地', headline: '灯火通明，五灯全亮！', sub: '飞檐连跳一气呵成，把整条灯巷的夜色都点亮成了金色。' },
+      A: { name: '灯月同辉', note: '四灯达标，再点一盏就是 S', headline: '灯火团圆，稳稳到家！', sub: '四盏夜灯照亮门楼，灯坊屋檐上的红灯笼都在为你喝彩。' },
+      B: { name: '夜行到家', note: '稳稳冲过门楼，再多逛一盏灯', headline: '灯巷到家，月色正好！', sub: '一路平安穿过飞檐与灯巷，下一趟再多收一盏夜灯铃。' },
+      C: { name: '再逛一程', note: '灯坊夜景值得再看一遍', headline: '到家啦，再逛一程灯坊！', sub: '月下灯坊还有几盏灯没来得及点亮，回头再逛一圈吧。' },
+    },
+  };
+  const book = books[c.id] || books.meadow;
+  if (time <= R.sTime && bells >= (R.sBells ?? 0) && falls <= 1) return { rank: 'S', ...book.S };
+  if (time <= R.aTime && bells >= (R.aBells ?? 0)) return { rank: 'A', ...book.A };
+  if (time <= R.bTime && bells >= (R.bBells ?? 0)) return { rank: 'B', ...book.B };
+  return { rank: 'C', ...book.C };
 }
 
 function triggerFinish() {
@@ -5862,36 +6897,23 @@ function triggerFinish() {
   P.finished = true; P.charging = false; P.charge = 0;
   audio.stopCharge(); resetChargeUI();
   hideCoach();
-  physicalDown.clear(); refreshKeyChips();
+  physicalDown.clear(); refreshKeyChips(); clearTouchHeld();
   if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
   dom.stageBanner.classList.remove('show');
 
+  const c = currentCourse();
   const time = run.time, bells = run.bells, falls = run.falls, cps = run.cps.size;
-  let rank, name, note, headline, sub;
-  if (time <= 36 && bells >= 4 && falls <= 1) {
-    rank = 'S'; name = '金羊踏云'; note = '速度与福气，一样没落下';
-    headline = '金羊踏云，福气拉满！';
-    sub = '奶轮生风、金铃相伴，你把这趟云上滑行踩成了教科书。';
-  } else if (time <= 52 && bells >= 3) {
-    rank = 'A'; name = '云上得意'; note = '节奏漂亮，多收几枚金铃就是 S';
-    headline = '羊年大吉，稳稳到家！';
-    sub = '奶轮滚过「羊年大吉」拱门，节奏漂亮，福气已经装进口袋。';
-  } else if (time <= 80 && bells >= 1) {
-    rank = 'B'; name = '福气到家'; note = '顺利完赛，再练练转身与蓄力跳';
-    headline = '羊年大吉，稳稳到家！';
-    sub = '稳稳当当冲过拱门，下一次试试收集更多金铃、跑得更快。';
-  } else {
-    rank = 'C'; name = '再滚一程'; note = '慢一点也没关系，羊铃会一直亮着';
-    headline = '到家啦，再来一程更顺！';
-    sub = '先熟悉抱轮蓄力与掉头减速，下一程一定更稳、更快、更福气。';
-  }
+  const ranked = computeRank(c, time, bells, falls);
   let newBest = false;
   if (!run.best || time < run.best.time) {
     newBest = true;
-    run.best = { time, bells, falls, rank };
-    saveBest(run.best);
+    run.best = { time, bells, falls, rank: ranked.rank };
+    saveBest(run.best, c.id);
   }
-  run.result = { time, bells, falls, cps, rank, name, note, headline, sub, newBest, wheel: currentWheelId, wheelName: currentWheel().name };
+  run.result = {
+    failed: false, course: c.id, time, bells, falls, cps, total: c.bells.length, needBells: c.needBells,
+    ...ranked, newBest, wheel: currentWheelId, wheelName: currentWheel().name,
+  };
 
   audio.finish();
   shakeV = Math.max(shakeV, 0.2);
@@ -5899,25 +6921,65 @@ function triggerFinish() {
   fxSparkBurst(P.x, P.y + 0.6, FINISH_Z + 2.4, { count: 40, speed: 3.6, up: 3.2, spread: 1.8, life: 1.2, colors: [FX.colors.gold, FX.colors.cream] });
   fxDustBurst(P.x, P.y - R + 0.1, P.z, 16, 1.3, 1.9);
   launchConfetti(130);
-  showBanner('冲线成功 · FINISH', '羊年大吉', '奶轮滚滚，福气到家', 1500, false);
+  const cheer = { meadow: '牧歌响起，羊群归圈', snow: '踏雪登顶，铃声响亮', lantern: '灯火通明，团圆到家' }[c.id] || '奶轮滚滚，福气到家';
+  showBanner('冲线成功 · FINISH', c.finishPlaque, cheer, 1500, false);
   setTimeout(() => { if (STATE.mode === 'finish' && !STATE.resultShown) hideBanner(); }, 1950);
 }
+
+/* 限时赛道超时：不结算冲线纪录，弹出「再来一程」结算 */
+function triggerTimeUp() {
+  if (STATE.mode !== 'playing' || respawn.active) return;
+  STATE.mode = 'finish'; STATE.finishT = 0; STATE.resultShown = false;
+  syncAppState();
+  STATE.finishAngle = cam.yaw;
+  P.finished = true; P.charging = false; P.charge = 0;
+  audio.stopCharge(); resetChargeUI();
+  hideCoach();
+  physicalDistClear();
+  if (bannerTimer) { clearTimeout(bannerTimer); bannerTimer = null; }
+  dom.stageBanner.classList.remove('show');
+  const c = currentCourse();
+  run.result = {
+    failed: true, reason: 'timeout', course: c.id,
+    time: run.time, bells: run.bells, falls: run.falls, cps: run.cps.size,
+    total: c.bells.length, needBells: c.needBells,
+    rank: 'C', name: '风雪超时', note: `限时 ${c.timeLimit} 秒内冲上金顶，下次再快一点`,
+    headline: '时间到，羊铃还在等你！', sub: `只差一点点就赶上啦；${c.name}的冰面再滑顺一点，下一趟一定行。`,
+    newBest: false, wheel: currentWheelId, wheelName: currentWheel().name,
+  };
+  audio.timeUp();
+  showBanner('时间到 · TIME UP', '再滚一程', '风雪不等人，下一趟一定赶得上', 1400, false);
+}
+function physicalDistClear() { physicalDown.clear(); refreshKeyChips(); clearTouchHeld(); }
 
 function showResult() {
   if (STATE.resultShown || !run.result) return;
   STATE.resultShown = true;
   const r = run.result;
-  dom.resultKicker.textContent = `金羊祭台 · 冲线成功${r.newBest ? ' · 新纪录' : ''}`;
+  const c = getCourse(r.course || currentCourseId);
+  const failed = !!r.failed;
+  dom.resultRibbon.textContent = failed ? '再来一次' : (c.id === 'festival' ? '福气到家' : c.name);
+  dom.resultKicker.textContent = `${c.finishLabel} · ${failed ? '挑战超时' : '冲线成功'}${r.newBest ? ' · 新纪录' : ''}`;
   dom.resultTitle.textContent = r.headline;
   dom.resultSub.textContent = r.sub;
+  dom.resultTimeLabel.textContent = c.timeLimit ? '挑战用时' : '完赛用时';
   dom.resultTime.textContent = fmtTime(r.time);
-  dom.resultBest.textContent = r.newBest ? '刷新个人最佳纪录！' : (run.best ? `个人最佳 ${fmtTime(run.best.time)}` : '首战即纪录');
-  dom.resultBells.textContent = `${r.bells} / 5`;
-  dom.resultFalls.textContent = `${r.falls} 次`;
-  dom.resultCheckpoints.textContent = `点亮羊铃 ${r.cps} / 3`;
+  dom.resultBest.textContent = failed ? `限时 ${c.timeLimit} 秒内冲线` : (r.newBest ? '刷新个人最佳纪录！' : (run.best ? `个人最佳 ${fmtTime(run.best.time)}` : '首战即纪录'));
+  dom.resultBells.textContent = String(r.bells);
+  dom.resultBellsTotal.textContent = ` / ${r.total ?? c.bells.length}`;
+  dom.resultBellsNote.textContent = `${c.bellsLabel} · ${c.bellsNote}`;
+  dom.resultCheckpoints.textContent = `点亮羊铃 ${r.cps} / ${c.checkpoints.length}`;
   dom.rankLetter.textContent = r.rank;
   dom.rankName.textContent = r.name;
   dom.rankNote.textContent = r.note;
+  const R = c.rank;
+  if (c.id === 'festival') {
+    dom.resultFoot.innerHTML = '<span><i class="dot gold"></i>S：36 秒内 · 至少 4 枚金铃 · 至多失足 1 次</span><span><i class="dot red"></i>A：52 秒内 · 至少 3 枚金铃</span><span><i class="dot teal"></i>B：80 秒内 · 至少 1 枚金铃</span>';
+  } else if (c.id === 'snow') {
+    dom.resultFoot.innerHTML = `<span><i class="dot gold"></i>S：${R.sTime} 秒内 · 至少 ${R.sBells} 枚金铃 · 至多失足 1 次</span><span><i class="dot red"></i>A：${R.aTime} 秒内 · 至少 ${R.aBells} 枚金铃</span><span><i class="dot teal"></i>限时通关：${c.timeLimit} 秒内冲上金顶</span>`;
+  } else {
+    dom.resultFoot.innerHTML = `<span><i class="dot gold"></i>S：${R.sTime} 秒内 · 五铃全收 · 至多失足 1 次</span><span><i class="dot red"></i>A：${R.aTime} 秒内 · 至少 ${R.aBells} 枚金铃</span><span><i class="dot teal"></i>通关条件：集齐 ${c.needBells} 枚金铃并冲线</span>`;
+  }
   openModal('resultModal');
 }
 
@@ -6050,7 +7112,18 @@ function updateHudLive(dt, force = false) {
   if (STATE.paused && !force) return;
   const progress = clamp((P.z - START_Z) / TOTAL_LEN, 0, 1);
   dom.progressCard.style.setProperty('--p', progress.toFixed(4));
-  dom.timerText.textContent = fmtTime(STATE.mode === 'finish' && run.result ? run.result.time : run.time);
+  const cc = currentCourse();
+  if (cc.timeLimit) {
+    const elapsed = STATE.mode === 'finish' && run.result ? run.result.time : run.time;
+    const left = Math.max(0, cc.timeLimit - elapsed);
+    if (dom.timerLabel) dom.timerLabel.textContent = '限时';
+    dom.timerText.textContent = fmtTime(left);
+    if (dom.timerPill) dom.timerPill.classList.toggle('limit-low', STATE.mode === 'playing' && left <= 10);
+  } else {
+    if (dom.timerLabel) dom.timerLabel.textContent = '用时';
+    if (dom.timerPill) dom.timerPill.classList.remove('limit-low');
+    dom.timerText.textContent = fmtTime(STATE.mode === 'finish' && run.result ? run.result.time : run.time);
+  }
   const sp = Math.abs(P.speed);
   const wheelMax = MAX_SPEED * currentWheel().mods.maxSpeed;
   dom.speedValue.textContent = sp.toFixed(1);
@@ -6236,9 +7309,12 @@ function onBlurWindow() {
 
 function initUI() {
   // 教学小点
-  if (dom.coachDots) dom.coachDots.innerHTML = COACH_STEPS.map(() => '<i></i>').join('');
+  if (dom.coachDots) dom.coachDots.innerHTML = coachSteps().map(() => '<i></i>').join('');
   // 轮子工坊：生成 5 款轮子的菜单卡片、暂停小按钮与详情面板
   initWheelUI();
+  // 主题赛道选择器
+  initCourseUI();
+  updateCourseUI();
 
   dom.startBtn.addEventListener('click', startGame);
   dom.howBtn.addEventListener('click', () => {
@@ -6414,11 +7490,15 @@ function simulate(dt, t) {
   } else if (STATE.mode === 'playing') {
     if (!STATE.paused) {
       run.time += dt;
-      if (respawn.active) {
-        updateRespawn(dt);
-      } else {
-        stepPhysics(dt, true);
-        postPhysics();
+      const cRun = currentCourse();
+      if (cRun.timeLimit && !respawn.active && run.time >= cRun.timeLimit) triggerTimeUp();
+      if (STATE.mode === 'playing') {
+        if (respawn.active) {
+          updateRespawn(dt);
+        } else {
+          stepPhysics(dt, true);
+          postPhysics();
+        }
       }
       if (STATE.mode === 'playing') {
         if (!respawn.active) updateTutorial();
@@ -6475,8 +7555,9 @@ async function boot() {
     await waitFonts();
     initMaterials();
     buildSky();
-    setLoading('搭建云上木栈与金羊祭台……');
-    if (typeof buildWorld === 'function') buildWorld();
+    setLoading('搭建主题赛道与云上世界……');
+    const bootCourse = loadCourseId();
+    applyCourse(bootCourse, { noPersist: true, boot: true });
     createSheepMaterials();
     buildPlayer();
     initEffects();
@@ -6486,14 +7567,17 @@ async function boot() {
     // 初始菜单态
     STATE.mode = 'menu'; STATE.paused = false;
     document.body.classList.remove('in-game');
-    run.best = loadBest();
-    resetPlayerAt({ x: START_POS.x, z: START_POS.z, top: 0, yaw: 0 });
+    run.best = loadBest(currentCourseId);
+    resetPlayerAt({ x: START_POS.x, z: START_POS.z, top: START_POS.top, yaw: 0 });
     resetWorldObjects();
     resetMenuCamera();
     dom.zoneName.textContent = ZONES[0].name;
-    dom.progressStage.textContent = '第一程 / 共 3 程';
+    dom.progressStage.textContent = `${ZONES[0].idx} / 共 ${ZONES.length} 程`;
     dom.timerText.textContent = fmtTime(0);
+    refreshCourseRunHud();
     updateBellHud(false);
+    updateCourseUI();
+    updateCourseBestBadges();
     updateSun();
     // 预热一帧
     updateWorldAnim(0.016, 0);
@@ -6522,6 +7606,11 @@ window.__ROLLY_TEST__ = {
   state() {
     return {
       mode: STATE.mode, paused: STATE.paused, activeModal,
+      course: currentCourseId, courseName: currentCourse().name, failed: !!(run.result && run.result.failed),
+      timeLimit: currentCourse().timeLimit || 0,
+      timeLeft: currentCourse().timeLimit ? Math.max(0, currentCourse().timeLimit - run.time) : null,
+      bellsTotal: currentCourse().bells.length, needBells: currentCourse().needBells || 0,
+      startZ: START_Z, finishZ: FINISH_Z, totalLen: TOTAL_LEN,
       time: run.time, bells: run.bells, falls: run.falls, cps: Array.from(run.cps), zone: run.zone,
       x: P.x, y: P.y, z: P.z, yaw: P.yaw, facing: P.facing, speed: P.speed, vy: P.vy,
       grounded: P.grounded, charging: P.charging, charge: P.charge, result: run.result,
@@ -6579,6 +7668,34 @@ window.__ROLLY_TEST__ = {
       armL: +sh.armL.rotation.x.toFixed(2), armR: +sh.armR.rotation.x.toFixed(2),
       legLx: +sh.legL.rotation.x.toFixed(2), legLz: +sh.legL.rotation.z.toFixed(2),
       eyeL: +sh.eyes[0].scale.y.toFixed(2), earL: +sh.ears[0].rotation.z.toFixed(2),
+    };
+  },
+  courses() { return COURSES.map((c) => ({ id: c.id, name: c.name, short: c.short, seal: c.seal, sealColor: c.sealColor, mode: c.mode, desc: c.desc, brief: c.brief, needBells: c.needBells || 0, timeLimit: c.timeLimit || 0, startZ: c.startZ, finishZ: c.finishZ, startLabel: c.startLabel, finishLabel: c.finishLabel, objectiveShort: c.objectiveShort, best: loadBest(c.id) })); },
+  courseInfo() {
+    const c = currentCourse();
+    return {
+      id: c.id, name: c.name, mode: c.mode, needBells: c.needBells || 0, timeLimit: c.timeLimit || 0,
+      startZ: START_Z, finishZ: FINISH_Z, startPos: { ...START_POS }, totalLen: TOTAL_LEN, physics: { ...(c.physics || {}) },
+      zones: ZONES.map((z) => ({ ...z })), decks: DECKS.map((d) => ({ ...d })), ramps: RAMPS.map((r) => ({ ...r })),
+      bumpers: BUMPERS.map((b) => ({ ...b })), bells: BELL_DEFS.map((b) => ({ ...b })), checkpoints: CHECKPOINT_DEFS.map((p) => ({ ...p })),
+      rank: { ...c.rank }, themeId: COURSE_THEME_ID, best: run.best,
+    };
+  },
+  setCourse(id, opts = {}) { const ok = applyCourse(id, { noPersist: opts.persist !== true, silent: true }); return { ok, course: currentCourseId, startZ: START_Z, finishZ: FINISH_Z, totalLen: TOTAL_LEN, mode: STATE.mode }; },
+  startCourse(id) { applyCourse(id, { noPersist: true, silent: true }); startGame(); return { course: currentCourseId, mode: STATE.mode }; },
+  worldInfo() {
+    const dg = shared.celestialDisc;
+    return {
+      course: currentCourseId, themeId: COURSE_THEME_ID,
+      fog: scene.fog ? { color: '#' + scene.fog.color.getHexString(), near: scene.fog.near, far: scene.fog.far } : null,
+      skyTop: '#' + skyUniforms.uTopColor.value.getHexString(), skyHorizon: '#' + skyUniforms.uHorizonColor.value.getHexString(),
+      lights: { hemi: hemiLight.intensity, hemiSky: '#' + hemiLight.color.getHexString(), sun: sunLight.intensity, sunColor: '#' + sunLight.color.getHexString(), fill: fillLight.intensity, bounce: bounceLight.intensity, exposure: renderer.toneMappingExposure },
+      topColor: MAT.courseTop ? '#' + MAT.courseTop.color.getHexString() : null,
+      rootChildren: shared.courseRoot ? shared.courseRoot.children.length : 0,
+      decks: DECKS.length, ramps: RAMPS.length, bumpers: BUMPERS.length, bells: shared.bells.length, checkpoints: shared.checkpoints.length,
+      animated: shared.animated.length, mats: Object.keys(WHEEL_MAT).filter((k) => WHEEL_MAT[k]).length,
+      celestial: dg ? { x: +dg.position.x.toFixed(2), yBase: dg.userData.baseY, z: +dg.position.z.toFixed(2), scale: dg.scale.x } : null,
+      bodyCourse: document.body.dataset.course, plaqueStart: TEX.plaqueStart ? 'ok' : 'none',
     };
   },
   ready: () => !!window.__ROLLY_READY__,
