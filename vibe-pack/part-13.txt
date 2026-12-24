@@ -123,3 +123,245 @@ boot();
 
 /* 调试入口：控制台里用 __vibe 查看状态 */
 window.__vibe = { S, G, store, BG, openWork, autoTear, nextPack, burst, dealPack, closeViewer, buildSite, tick, setPackHidden, setTopHidden, showBg, exportManifest, importManifest, parseLink, loadAutoWorks, ghTarget, recStart, recStop, recPaint, get REC() { return REC; } };
+
+/* =========================================================
+   92 · 全局静音：顶栏喇叭按钮 = 整个页面的声音开关
+   - 自带音效：sfx.on 闸门 + sfx.master 增益（已播放的尾音也会立刻收声）
+   - 页内 iframe（网页程序背景 / 页内运行器，同源时）：
+       · audio / video 元素逐个 muted（记下原值，取消静音时还原）
+       · 拦截 AudioContext 和 AudioNode.connect，把接向 ctx.destination 的输出统一串到静音增益上
+         （在频谱分析节点之后才静音，所以静音时背景程序的音乐可视化照常跳动）
+   - 跨域 iframe 浏览器不允许父页访问其文档，无法静音（会保持原声）
+   ========================================================= */
+function soundFrames() { return [$('#bgFrame'), $('#vFrame')].filter(Boolean); }
+function soundIsEngineAudio(win, el) {
+  try { const app = win.__app; return !!(app && app.audio && app.audio === el && app.AudioEngine); } catch (e) { return false; }
+}
+function soundPatchMedia(win, st, el) {
+  if (!el || el.__vibeMuteHooked) return;
+  el.__vibeMuteHooked = true;
+  try {
+    el.addEventListener('volumechange', () => {
+      try {
+        if (st.muted && !el.muted && !soundIsEngineAudio(win, el)) {
+          if (!st.saved.has(el)) st.saved.set(el, false);
+          el.muted = true;
+        }
+      } catch (e) {}
+    });
+  } catch (e) {}
+}
+function soundHookEngine(win, st) {
+  /* 「声波之城」这类页面会在脚本里先建好 AudioContext 并暴露 window.__app.AudioEngine：
+     如果它的上下文早于钩子建好，就把它原本 master → destination 这一跳改接静音增益。 */
+  try {
+    const app = win.__app, ae = app && app.AudioEngine;
+    if (!ae || !ae.ctx || !ae.master || !ae.ctx.createGain) return;
+    const ctx = ae.ctx;
+    if (ctx.__vibeMuteGain) return;
+    const mg = ctx.createGain();
+    mg.gain.value = st.muted ? 0 : 1;
+    try { ae.master.disconnect(); } catch (e) {}
+    ctx.__vibeMuteGain = mg;
+    st.gains.push(mg);
+    try { ae.master.connect(mg); mg.connect(ctx.destination); }
+    catch (e) { try { ae.master.connect(ctx.destination); } catch (e2) {} }
+  } catch (e) {}
+}
+function soundSyncWin(win) {
+  let st = null;
+  try { st = win && win.__vibeMuteState; } catch (e) {}
+  if (!st) return;
+  st.muted = !sfx.on;
+  try { win.__vibeMuted = st.muted; } catch (e) {}
+  try { soundHookEngine(win, st); } catch (e) {}
+  st.gains.forEach(g => { try { g.gain.value = st.muted ? 0 : 1; } catch (e) {} });
+  let els = [];
+  try { els = Array.from(win.document.querySelectorAll('audio, video')); } catch (e) {}
+  if (st.muted) {
+    els.forEach(el => {
+      try {
+        if (soundIsEngineAudio(win, el)) return;
+        soundPatchMedia(win, st, el);
+        if (!st.saved.has(el)) st.saved.set(el, !!el.muted);
+        if (!el.muted) el.muted = true;
+      } catch (e) {}
+    });
+  } else {
+    st.saved.forEach((m, el) => { try { el.muted = m; } catch (e) {} });
+    st.saved.clear();
+  }
+}
+function soundPatchWin(win) {
+  if (!win) return null;
+  try { if (!win.document) return null; } catch (e) { return null; }   // 跨域 iframe：拿不到 document
+  let st = null;
+  try { st = win.__vibeMuteState; } catch (e) {}
+  if (st) return st;
+  st = { muted: !sfx.on, saved: new Map(), gains: [] };
+  try { win.__vibeMuteState = st; } catch (e) { return null; }
+  /* 1) 拦截 AudioNode.connect：连向 ctx.destination 的线改接 ctx.__vibeMuteGain */
+  try {
+    const proto = win.AudioNode && win.AudioNode.prototype;
+    if (proto && !proto.__vibeMuteHooked) {
+      const nativeConnect = proto.connect;
+      const autoGain = ctx => {
+        if (ctx.__vibeMuteGain) return ctx.__vibeMuteGain;
+        const g = ctx.createGain();
+        g.gain.value = st.muted ? 0 : 1;
+        ctx.__vibeMuteGain = g;
+        st.gains.push(g);
+        nativeConnect.call(g, ctx.destination);
+        return g;
+      };
+      st.autoGain = autoGain;
+      proto.connect = function(dest, ...rest) {
+        try {
+          const ctx = this && this.context;
+          if (dest && ctx && dest === ctx.destination) {
+            const g = autoGain(ctx);
+            if (this !== g) return nativeConnect.call(this, g, ...rest);
+          }
+        } catch (e) {}
+        return nativeConnect.call(this, dest, ...rest);
+      };
+      proto.__vibeMuteHooked = true;
+    }
+  } catch (e) {}
+  /* 2) 包一层 AudioContext / webkitAudioContext：之后新建的上下文自动挂静音增益 */
+  try {
+    const AC0 = win.AudioContext || win.webkitAudioContext;
+    if (AC0 && !AC0.__vibeMuteWrapped) {
+      const Wrapped = function(...args) {
+        const ctx = new AC0(...args);
+        try { if (st.autoGain) st.autoGain(ctx); } catch (e) {}
+        return ctx;
+      };
+      Wrapped.prototype = AC0.prototype;
+      try { Object.setPrototypeOf(Wrapped, AC0); } catch (e) {}
+      Wrapped.__vibeMuteWrapped = true;
+      try { win.AudioContext = Wrapped; } catch (e) {}
+      try { if (win.webkitAudioContext) win.webkitAudioContext = Wrapped; } catch (e) {}
+    }
+  } catch (e) {}
+  /* 3) media 元素：play 前自动套用静音；新增的媒体节点由 MutationObserver 兜住 */
+  try {
+    const mp = win.HTMLMediaElement && win.HTMLMediaElement.prototype;
+    if (mp && !mp.__vibeMutePlayHooked) {
+      const origPlay = mp.play;
+      mp.play = function(...args) {
+        try {
+          if (st.muted && !soundIsEngineAudio(win, this)) {
+            soundPatchMedia(win, st, this);
+            if (!st.saved.has(this)) st.saved.set(this, !!this.muted);
+            this.muted = true;
+          }
+        } catch (e) {}
+        const p = origPlay.apply(this, args);
+        try { if (st.muted && !soundIsEngineAudio(win, this)) this.muted = true; } catch (e) {}
+        return p;
+      };
+      mp.__vibeMutePlayHooked = true;
+    }
+  } catch (e) {}
+  try {
+    if (!st.observer && win.MutationObserver) {
+      st.observer = new win.MutationObserver(muts => {
+        for (const m of muts) {
+          for (const n of m.addedNodes) {
+            if (!n || n.nodeType !== 1) continue;
+            let list = [];
+            try {
+              if (n.matches && n.matches('audio,video')) list.push(n);
+              if (n.querySelectorAll) list.push(...n.querySelectorAll('audio,video'));
+            } catch (e) {}
+            if (st.muted) list.forEach(el => {
+              try {
+                if (soundIsEngineAudio(win, el)) return;
+                soundPatchMedia(win, st, el);
+                if (!st.saved.has(el)) st.saved.set(el, !!el.muted);
+                el.muted = true;
+              } catch (e) {}
+            });
+          }
+        }
+      });
+      st.observer.observe(win.document.documentElement || win.document, { childList: true, subtree: true });
+    }
+  } catch (e) {}
+  try { soundHookEngine(win, st); } catch (e) {}
+  soundSyncWin(win);
+  return st;
+}
+function soundHookFrame(frame) {
+  if (!frame) return;
+  let win = null;
+  try { win = frame.contentWindow; if (!win || !win.document) return; } catch (e) { return; }
+  let st = null;
+  try { st = win.__vibeMuteState; } catch (e) {}
+  if (!st) { try { st = soundPatchWin(win); } catch (e) {} }
+  else { try { soundHookEngine(win, st); soundSyncWin(win); } catch (e) {} }
+}
+function soundApplyAll() {
+  if (sfx.master) { try { sfx.master.gain.value = sfx.on ? 0.5 : 0; } catch (e) {} }
+  soundFrames().forEach(frame => {
+    let win = null;
+    try { win = frame.contentWindow; if (!win || !win.document) return; } catch (e) { return; }
+    try {
+      let st = win.__vibeMuteState;
+      if (!st) st = soundPatchWin(win);
+      if (st) soundSyncWin(win);
+    } catch (e) {}
+  });
+}
+function soundSetTitle() {
+  const b = $('#btnSound'); if (!b) return;
+  b.title = sfx.on ? '静音开关：当前有声音（点击静音全部声音）' : '静音开关：已静音全部声音（点击恢复声音）';
+  b.setAttribute('aria-label', '静音开关（全部声音）');
+}
+function soundSet(on) {
+  on = !!on;
+  sfx.on = store.sound = on;
+  updateSoundBtn();
+  saveMeta('sound', on);
+  if (on) { sfxResume(); SFX.open(); }
+  soundApplyAll();
+  soundSetTitle();
+}
+function soundStartPoll(frame) {
+  soundStopPoll(frame);
+  let n = 0;
+  frame.__vibeSoundTimer = setInterval(() => {
+    n++;
+    try {
+      const w = frame.contentWindow;
+      if (w && w.document && w.location.href !== 'about:blank') soundHookFrame(frame);
+    } catch (e) {}
+    if (n > 160) soundStopPoll(frame);                 // 约 4.8 秒还没加载完就不再轮询
+  }, 30);
+}
+function soundStopPoll(frame) { if (frame.__vibeSoundTimer) { clearInterval(frame.__vibeSoundTimer); frame.__vibeSoundTimer = 0; } }
+function soundInit() {
+  updateSoundBtn = function() {
+    $('#btnSound').setAttribute('aria-pressed', String(sfx.on));
+    $('#sndOn').style.display = sfx.on ? '' : 'none'; $('#sndOff').style.display = sfx.on ? 'none' : '';
+    soundSetTitle();
+  };
+  setSound = soundSet;
+  soundFrames().forEach(frame => {
+    if (frame.__vibeSoundWatched) return;
+    frame.__vibeSoundWatched = true;
+    frame.addEventListener('load', () => { soundStopPoll(frame); soundHookFrame(frame); });
+    try {
+      new MutationObserver(() => { soundHookFrame(frame); soundStartPoll(frame); })
+        .observe(frame, { attributes: true, attributeFilter: ['src', 'srcdoc'] });
+    } catch (e) {}
+    soundHookFrame(frame);
+  });
+  soundApplyAll();
+  soundSetTitle();
+}
+soundInit();
+if (window.__vibe) {
+  try { Object.assign(window.__vibe, { sfx, soundSet, soundApplyAll, soundSyncWin, soundHookFrame }); } catch (e) {}
+}
