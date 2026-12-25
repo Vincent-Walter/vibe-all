@@ -1,0 +1,36 @@
+name: Import MAGIC CHRISTMAS latest build
+
+on:
+  push:
+    paths:
+      - '.github/import-mc.trigger'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download and verify latest build
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --retry-delay 3 -o "MAGIC-CHRISTMAS-魔法圣诞树回忆.html" "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/OWJ6b2VjJoY0LxxM578c5LQHned"
+          echo "b520aefd62732affdcded9f949b2bddb45aa8e649af58edeb6cd8d0162803492  MAGIC-CHRISTMAS-魔法圣诞树回忆.html" | sha256sum -c -
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "Vincent-Walter"
+          git config user.email "80312336+Vincent-Walter@users.noreply.github.com"
+          git add "MAGIC-CHRISTMAS-魔法圣诞树回忆.html"
+          if git diff --cached --quiet; then
+            echo "already up to date"
+          else
+            git commit -m "chore: update MAGIC CHRISTMAS to latest build (GIF memory cards, CanvasRecorder, empty-tree state, Expansion showcase)"
+            git push origin HEAD:main
+          fi
