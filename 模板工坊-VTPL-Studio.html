@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模板工坊 · VTPL 视频模板引擎</title>
+<meta name="description" content="网页视频模板工坊：套用模板 → AI 提示词批量生图 → 一键导入素材 → 换 BGM 自动按拍重排 → 提取片段自由合成新模板 → 浏览器内一键导出 MP4。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c8ff3e'/%3E%3Cpath d='M10 46 L26 20 L36 36 L42 27 L54 46 Z' fill='%230b120c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Anton&family=Bebas+Neue&family=Permanent+Marker&family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap">
+</head>
+<body>
+<div id="app">
+  <!-- ================= 顶栏 ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><path d="M6 50 L24 18 L36 38 L43 26 L58 50 Z" fill="#0b120c"/><path d="M30 50 L40 33 L47 42 L51 36 L60 50 Z" fill="#ff7a2f"/></svg>
+      </div>
+      <div class="brand-txt"><b>模板工坊</b><small>VTPL STUDIO</small></div>
+    </div>
+    <div class="tpl-pick">
+      <label for="tplSelect">模板</label>
+      <select id="tplSelect"></select>
+    </div>
+    <div class="spacer"></div>
+    <div class="top-actions">
+      <button class="btn ghost" id="btnImportTpl" title="导入由大模型分析视频产出的模板包（.vtpl.zip）"><span class="ic">◈</span>导入模板</button>
+      <button class="btn ghost" id="btnExportTpl" title="把当前模板导出为可分享的 .vtpl.zip 模板包"><span class="ic">⬡</span>导出模板包</button>
+      <button class="btn ghost" id="btnMixer" title="把模板里任意一截效果抽成片段，自由组合成新模板"><span class="ic">✂</span>片段合成台<span class="badge" id="blockCount">0</span></button>
+      <button class="btn ghost" id="btnGoPrompt" title="查看并复制素材提示词文档"><span class="ic">☰</span>提示词 MD</button>
+    </div>
+  </header>
+
+  <!-- ================= 主区域 ================= -->
+  <main class="main">
+    <!-- 左：素材槽位 -->
+    <aside class="panel" id="leftPanel">
+      <div class="p-head">
+        <div class="p-title"><b>素材槽位</b><span>SLOTS</span></div>
+        <span class="count-chip" id="slotCount">0/0</span>
+      </div>
+      <div class="dropzone" id="dropZone">
+        <button class="btn primary" id="btnImportAssets"><span class="ic">⬆</span>一键导入素材</button>
+        <small>选中 / 拖入 <code>.zip</code> 或一堆图片、BGM；文件名含槽位 id 就自动对号入座</small>
+        <input type="file" id="assetInput" multiple hidden accept="image/*,audio/*,.zip,.vtpl">
+      </div>
+      <div class="slot-scroll" id="slotList"></div>
+      <div class="left-tip" id="leftTip">悬停槽位：<b>?</b> 看提示词 · <b>⇄</b> 单独换图 · <b>×</b> 移除当前素材（回到占位/演示）</div>
+    </aside>
+
+    <!-- 中：舞台 -->
+    <section class="center">
+      <div class="stage-wrap" id="stageWrap">
+        <canvas id="stage" width="1280" height="720"></canvas>
+        <div class="stage-badge sb-tl"><b>PREVIEW</b><span id="sbTplName">—</span></div>
+        <div class="stage-badge sb-tr" id="sbRes">1920×1080 · 30fps</div>
+        <div class="stage-badge sb-bl"><span class="dot-live"></span><span id="sbScene">S00</span></div>
+        <div class="stage-badge sb-br" id="sbHint">空格 播放/暂停 · ← → 逐帧</div>
+      </div>
+      <div class="steps" id="stepsRow">
+        <span class="step"><i>1</i><b>选模板</b></span><span class="arrow">›</span>
+        <span class="step"><i>2</i><b>看提示词 MD</b>去 AI 批量生图</span><span class="arrow">›</span>
+        <span class="step"><i>3</i><b>一键导入素材</b>zip / 多选</span><span class="arrow">›</span>
+        <span class="step"><i>4</i><b>微调文案</b></span><span class="arrow">›</span>
+        <span class="step"><i>5</i><b>一键导出 MP4</b></span>
+      </div>
+      <div class="transport">
+        <button class="play-btn" id="btnPlay" title="播放 / 暂停（空格）" aria-label="播放">
+          <svg id="icPlay" viewBox="0 0 16 16"><path d="M4 2.2v11.6L13.6 8z" fill="currentColor"/></svg>
+          <svg id="icPause" viewBox="0 0 16 16" style="display:none"><rect x="3" y="2.2" width="3.6" height="11.6" fill="currentColor"/><rect x="9.4" y="2.2" width="3.6" height="11.6" fill="currentColor"/></svg>
+        </button>
+        <div class="timecode"><span id="tcNow">00.00</span><span class="dur">/ <span id="tcDur">00.00</span>s</span></div>
+        <div class="tp-info" id="tpInfo"></div>
+        <button class="toggle" id="btnLoop" title="循环播放"><span>↻</span>循环</button>
+        <button class="toggle" id="btnMute" title="静音 / 取消静音"><span id="muteIc">♪</span><span id="muteTxt">声音</span></button>
+      </div>
+      <div class="beatbar" id="beatBar">
+        <label class="bb-chk" title="导入新 BGM 后，按检测到的 BPM 把全部镜头等比伸缩，并把第一拍对齐新音乐"><input type="checkbox" id="beatFollow" checked><span>跟随 BGM 重排节奏</span></label>
+        <span class="bb-pill">模板 <b id="beatOrig">—</b> BPM</span>
+        <span class="bb-arrow">→</span>
+        <label class="bb-bpm">当前 <input id="beatBpm" type="number" min="40" max="240" step="0.01" value="120"> BPM</label>
+        <span class="bb-x" id="beatTime">—</span>
+        <span class="bb-status" id="beatStatus">—</span>
+        <span class="grow"></span>
+        <button class="btn sm ghost" id="btnBeatDetect" title="重新分析当前 BGM 的 BPM 与第一拍位置">重新检测</button>
+        <button class="btn sm ghost" id="btnBeatReset" title="恢复模板原始 BPM、时长与音画相位">恢复模板节拍</button>
+      </div>
+      <div class="timeline" id="timeline" title="点击或拖动定位时间">
+        <div class="tl-beats" id="tlBeats"></div>
+        <div class="tl-blocks" id="tlBlocks"></div>
+        <div class="tl-playhead" id="tlPlayhead" style="left:0%"></div>
+      </div>
+      <div class="scene-chips" id="sceneChips"></div>
+      <div class="export-row">
+        <div class="ex-label"><b>一键导出视频</b><span id="exHint">Canvas 逐帧渲染 · H.264 + AAC · 直接在浏览器里编码</span></div>
+        <select id="exportScale" title="导出分辨率">
+          <option value="1">1080p 原始尺寸</option>
+          <option value="0.66667">720p 更省时</option>
+        </select>
+        <button class="btn orange" id="btnExport"><span class="ic">⬇</span>一键导出视频 MP4</button>
+      </div>
+    </section>
+
+    <!-- 右：提示词 / 文案 / 说明 -->
+    <aside class="panel" id="rightPanel">
+      <div class="tabs">
+        <button class="tab cur" data-tab="prompt">提示词 MD <small>PROMPTS</small></button>
+        <button class="tab" data-tab="texts">文案 <small>TEXTS</small></button>
+        <button class="tab" data-tab="info">说明 <small>INFO</small></button>
+      </div>
+      <div class="tab-body" id="tabBody">
+        <div class="tab-pane cur" id="panePrompt">
+          <div class="md-tools">
+            <button class="btn sm primary" id="btnCopyMd">复制全文</button>
+            <button class="btn sm" id="btnDlMd">下载 .md</button>
+            <span class="grow" id="mdStat"></span>
+          </div>
+          <div class="md" id="mdView"></div>
+        </div>
+        <div class="tab-pane" id="paneTexts">
+          <div class="form" id="textsForm"></div>
+        </div>
+        <div class="tab-pane" id="paneInfo"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ================= 状态栏 ================= -->
+  <footer class="statusbar">
+    <span class="st-dot"></span>
+    <span class="grow" id="stStatus">正在初始化…</span>
+    <span class="sep">|</span>
+    <span id="stRender">—</span>
+    <span class="sep">|</span>
+    <span>VTPL v1 · 纯前端 · 零上传</span>
+  </footer>
+</div>
+
+<!-- ================= 导出进度弹窗 ================= -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h3><span class="m-ic" id="mIc">⬇</span><span id="mTitle">导出视频</span></h3>
+    <div class="m-desc" id="mDesc"></div>
+    <div class="m-warn" id="mWarn" style="display:none"></div>
+    <div id="mProgressWrap">
+      <div class="m-pct">
+        <div class="num"><span id="mPct">0</span><small>%</small></div>
+        <div class="eta" id="mEta"></div>
+      </div>
+      <div class="m-bar"><i id="mBar"></i></div>
+      <div class="m-stats"><span id="mFrames">帧 0 / 0</span><span id="mElapsed">已用 0.0s</span></div>
+      <div class="m-stage" id="mStage"></div>
+    </div>
+    <div class="m-result" id="mResult"></div>
+    <div class="m-acts" id="mActs">
+      <button class="btn ghost" id="mBtnCancel">取消</button>
+      <button class="btn primary" id="mBtnGo" style="display:none">开始导出</button>
+      <button class="btn primary" id="mBtnAgain" style="display:none">⬇ 再次保存</button>
+      <button class="btn" id="mBtnClose" style="display:none">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 片段合成台 ================= -->
+<div class="modal-mask" id="mixMask">
+  <div class="mix-modal" role="dialog" aria-modal="true">
+    <div class="mix-head">
+      <h3><span class="m-ic">✂</span>片段合成台 <small>把模板里可复用的效果抽成"一小截"，自由拼成新模板</small></h3>
+      <button class="btn sm ghost" id="mixClose">关闭</button>
+    </div>
+    <div class="mix-body">
+      <aside class="mix-lib">
+        <div class="mix-h">片段库 <span class="count-chip" id="blockCount2">0</span></div>
+        <div class="mix-hint">在下方时间轴的镜头上点 <b>✂</b> 就能把这一截存进片段库（带它用到的素材槽位、文案、画幅和拍数）。</div>
+        <div id="blockList" class="block-list"></div>
+      </aside>
+      <section class="mix-mid">
+        <div class="mix-stage-wrap"><canvas id="mixStage" width="960" height="540"></canvas><div class="mix-badge" id="mixStageMeta">—</div></div>
+        <div class="mix-ctrl">
+          <button class="play-btn" id="mixPlay" title="预览播放" style="width:34px;height:34px"><span id="mixPlayIc">▶</span></button>
+          <span class="timecode" style="font-size:18px;min-width:112px"><span id="mixTc">00.00</span> <span class="dur">/ <span id="mixDur">00.00</span>s</span></span>
+          <span class="mix-info" id="mixInfo">—</span>
+        </div>
+        <div class="mix-seq-wrap"><div class="mix-h" style="margin:0 0 6px">合成序列 <span class="mix-info" id="mixSeqInfo"></span></div><div id="mixSeq" class="mix-seq"></div></div>
+      </section>
+      <aside class="mix-set">
+        <div class="mix-h">合成设置</div>
+        <label>合成名称<input id="mixName" type="text" value="我的混剪" maxlength="30"></label>
+        <label>目标画幅<select id="mixAspect"><option value="1920x1080">16:9 · 1920×1080</option><option value="1080x1920">9:16 · 1080×1920</option><option value="1080x1080">1:1 · 1080×1080</option></select></label>
+        <label>目标节拍<div class="mix-bpm-row"><input id="mixBpm" type="number" min="40" max="240" step="0.01" value="143.55"><span>BPM</span></div></label>
+        <label class="mix-chk"><input type="checkbox" id="mixBpmAuto" checked> 按 BGM 自动检测 BPM</label>
+        <label>背景音乐<select id="mixBgm"><option value="none">无（静音）</option><option value="current">当前模板的 BGM</option><option value="import">导入新 BGM…</option></select><input type="file" id="mixBgmFile" accept="audio/*" hidden></label>
+        <div class="mix-tip" id="mixTip">片段会按拍数对齐到目标 BPM；跨画幅片段自动按 cover 铺满。</div>
+        <button class="btn orange" id="mixBuild"><span class="ic">⚡</span>生成合成模板并套用</button>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 演示素材预加载（<img src> 由发布链路托管，JS 只读取已加载的元素） ================= -->
+<div id="demoPreload" hidden>
+  <img data-tpl="pop-sticker-amv" data-slot="hero_a" data-file="hero_a.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Rh4rb9v73oqsayxlf7oc7Uq3nUe" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="hero_b" data-file="hero_b.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/VgoWbrSw3oUXLExutwgcdvkenQg" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="lineart_1" data-file="lineart_1.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/JzK2bXtY1opA44xHi31c8nlNn7g" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="lineart_2" data-file="lineart_2.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ZhjibbUReoEwuIxFIMvcH9c5npg" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="manga_char" data-file="manga_char.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/JSn3buhaJoZDo0x7Ye6cipUjntg" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="chibi_a" data-file="chibi_a.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ObDVbMcytonESNxAPfKcW3UVnSc" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="chibi_b" data-file="chibi_b.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/KgcSbWWk7oIAYLxoirFcSNslnKg" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="chibi_big_red" data-file="chibi_big_red.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/WglKbuTt0oLgIdxh4tXcoEJmntb" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="chibi_big_cyan" data-file="chibi_big_cyan.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/CChKbj8t7oI6YhxTWiWclJx8nyg" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="sticker_tile" data-file="sticker_tile.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/B95Zb33bzoSSIMxETWdc9lPtnIg" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="eye_slice" data-file="eye_slice.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/GHxdbmFnGosPJyxoLBWcANeAnMh" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="memorial_portrait" data-file="memorial_portrait.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ONsgbBc4co1bhAxRzKkc5V2Qn1U" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="scene_1" data-file="scene_1.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Ej1GbknHfozzumxJaxJcN1qOnch" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="scene_2" data-file="scene_2.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/WBZNbVIzYoAqQLxTjAhcZ191nPe" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="scene_3" data-file="scene_3.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/EeAnbyn02otXzvxoUAwcyKAenAd" crossorigin="anonymous" alt="">
+  <img data-tpl="pop-sticker-amv" data-slot="scene_4" data-file="scene_4.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/C1GfbN0vsoCJnuxrZr2cBtZHnAf" crossorigin="anonymous" alt="">
+  <audio data-tpl="pop-sticker-amv" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/S1Y6bOppvoRANuxIAmocp9HXnrv" preload="auto"></audio>
+  <img data-tpl="outdoor-summit" data-slot="cover_hero" data-file="cover_hero.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/Y53fbaEOQoBaVtxzKdtcXNLGn5f" crossorigin="anonymous" alt="">
+  <img data-tpl="outdoor-summit" data-slot="peak_pano" data-file="peak_pano.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ZZ9QbPIplouX9wxzWBtcArF1npd" crossorigin="anonymous" alt="">
+  <img data-tpl="outdoor-summit" data-slot="summit_flag" data-file="summit_flag.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ZqvtbdAwio3tnoxGKHFch2FonWc" crossorigin="anonymous" alt="">
+  <img data-tpl="outdoor-summit" data-slot="trail_detail_1" data-file="trail_detail_1.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/IFfib64OComC9HxvodYcpDqqnee" crossorigin="anonymous" alt="">
+  <img data-tpl="outdoor-summit" data-slot="trail_detail_2" data-file="trail_detail_2.jpg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/UpiIbtRIBoxT8ax8VTzczo00nhc" crossorigin="anonymous" alt="">
+  <img data-tpl="outdoor-summit" data-slot="map_stamp" data-file="map_stamp.png" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/OEMjbAuKWoD3c8xvtRpcPhaInag" crossorigin="anonymous" alt="">
+
+</div>
+
+
+<!-- ================= GitHub Pages 瘦身版加载器（由 app/build_repo.mjs 生成） =================
+     体积限制说明：GitHub 写入接口单次只能带 ~20-30KB 文本，2.2MB 的全内联单文件装不下。
+     做法：① 引擎依赖（mediabunny / aac-encoder / fflate）走 jsDelivr（cdn → unpkg → fastly 三级回退）；
+           ② 页面样式、界面标记与程序本体（模板 JSON + 节拍引擎 + 模板引擎 + 导出器 + UI）一起 gzip -9 → base64，
+              切成同目录 vtpl-pack/part-01..06.txt；加载器取回 → 解压 → 注入 <script>。
+     与仓库首页 VIBE PACK 的 vibe-pack/part-XX.txt 分段同款做法；完整单文件版见豆包在线版。 -->
+<style id="bootCss">#bootErr,#bootTip{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;white-space:pre-wrap;font:14px/1.9 'Noto Sans SC',system-ui,sans-serif;background:#090f0c}#bootErr{color:#ffb27a;display:none}#bootTip{color:#c8ff3e}</style>
+<div id="bootErr"></div>
+<div id="bootTip">正在加载 模板工坊 …
+首次打开需要拉取引擎依赖与 6 个程序分片（视网络约 3~15 秒）</div>
+<script>
+(async () => {
+  const VENDORS = [["Mediabunny","fetch",["https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.cjs","https://unpkg.com/mediabunny@1.66.8/dist/bundles/mediabunny.min.cjs","https://fastly.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.cjs"]],["MediabunnyAacEncoder","script",["https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.8/dist/bundles/mediabunny-aac-encoder.min.js","https://unpkg.com/@mediabunny/aac-encoder@1.66.8/dist/bundles/mediabunny-aac-encoder.min.js","https://fastly.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.8/dist/bundles/mediabunny-aac-encoder.min.js"]],["fflate","script",["https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js","https://unpkg.com/fflate@0.8.2/umd/index.js","https://fastly.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"]]];
+  const PARTS = 6;
+  const PART = k => 'vtpl-pack/part-' + String(k).padStart(2, '0') + '.txt';
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const tip = document.getElementById('bootTip');
+  const fail = msg => {
+    if (tip) tip.remove();
+    let el = document.getElementById('bootErr');
+    if (!el) { el = document.createElement('div'); el.id = 'bootErr'; el.setAttribute('style', 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px;white-space:pre-wrap;font:14px/1.9 "Noto Sans SC",system-ui,sans-serif;background:#090f0c;color:#ffb27a'); document.body.appendChild(el); }
+    el.style.display = 'flex';
+    el.textContent = '模板工坊加载失败：' + msg + '\n请检查网络（依赖 cdn.jsdelivr.net / unpkg.com 与同目录 vtpl-pack/ 分片）后刷新重试。';
+  };
+  async function loadText(urls) {
+    let err;
+    for (const u of urls) { try { const r = await fetch(u); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return await r.text(); } catch (e) { err = e; } }
+    throw err;
+  }
+  function loadScript(urls) {
+    return new Promise((res, rej) => {
+      let i = 0;
+      (function next() {
+        if (i >= urls.length) return rej(new Error('脚本加载失败：' + urls[0]));
+        const s = document.createElement('script'); s.src = urls[i++];
+        s.onload = () => res(s.src);
+        s.onerror = () => { s.remove(); next(); };
+        document.head.appendChild(s);
+      })();
+    });
+  }
+  async function loadPart(k) {
+    let err;
+    for (let i = 0; i < 4; i++) {
+      try { const r = await fetch(PART(k), { cache: 'no-cache' }); if (!r.ok) throw new Error(PART(k) + ' HTTP ' + r.status); return (await r.text()).trim(); }
+      catch (e) { err = e; if (i < 3) await sleep(400 * (i + 1)); }
+    }
+    throw err;
+  }
+  try {
+    for (const [name, mode, urls] of VENDORS) {
+      if (window[name]) continue;
+      if (mode === 'fetch') { const txt = await loadText(urls); const vs = document.createElement('script'); vs.textContent = txt + '\n//# sourceURL=' + name + '.vendor.js'; document.head.appendChild(vs); }
+      else await loadScript(urls);
+      if (!window[name]) throw new Error('依赖未挂载：' + name);
+    }
+    const chunks = await Promise.all(Array.from({ length: PARTS }, (_, k) => loadPart(k + 1)));
+    const bin = atob(chunks.join(''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const code = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    if (tip) tip.remove();
+    const s = document.createElement('script');
+    s.textContent = code + '\n//# sourceURL=vtpl-app.bundle.js';
+    document.body.appendChild(s);
+  } catch (err) {
+    console.error('[vtpl] 加载失败', err);
+    fail((err && err.message) || String(err));
+  }
+})();
+</script>
+</body>
+</html>
