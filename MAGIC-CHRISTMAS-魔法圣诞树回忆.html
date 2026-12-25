@@ -275,6 +275,12 @@ body.greeting-on .greet-bar{opacity:1;visibility:visible;transform:translateX(-5
 /* ============ background-music hint & equalizer ============ */
 .music-hint{position:fixed;left:50%;bottom:252px;transform:translateX(-50%) translateY(6px);z-index:40;display:flex;align-items:center;gap:8px;padding:8px 16px 8px 11px;border-radius:999px;background:rgba(8,26,21,.74);border:1px solid rgba(233,203,130,.52);color:#f3e4bd;font-size:12.5px;letter-spacing:.03em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,transform .4s,visibility .4s;white-space:nowrap;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .music-hint.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0);animation:mhPulse 2.4s ease-in-out infinite}
+/* empty-tree hint: invites the user to upload their own photos (clickable) */
+.empty-hint{position:fixed;left:50%;bottom:186px;transform:translateX(-50%) translateY(8px);z-index:38;display:flex;align-items:center;gap:8px;padding:9px 18px 9px 12px;border-radius:999px;background:rgba(8,26,21,.74);border:1px solid rgba(233,203,130,.5);color:#f3e4bd;font-size:12.5px;letter-spacing:.03em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;visibility:hidden;pointer-events:none;white-space:nowrap;transition:opacity .45s ease,transform .45s ease,visibility .45s,background .2s,border-color .2s}
+.empty-hint.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0);pointer-events:auto;cursor:pointer;animation:mhPulse 2.4s ease-in-out infinite}
+.empty-hint:hover{background:rgba(16,42,34,.88);border-color:rgba(233,203,130,.8)}
+body.greeting-on .empty-hint{opacity:0;visibility:hidden;pointer-events:none}
+.pill-btn.dim{opacity:.4}
 .mh-ico{display:inline-flex;width:20px;height:20px;border-radius:50%;align-items:center;justify-content:center;background:rgba(233,203,130,.2);color:#f6dc9d;font-size:12px;line-height:1}
 @keyframes mhPulse{0%,100%{box-shadow:0 0 0 0 rgba(233,203,130,0)}50%{box-shadow:0 0 0 7px rgba(233,203,130,.09)}}
 @keyframes sndWave{0%,100%{opacity:.45}50%{opacity:1}}
@@ -323,6 +329,7 @@ body.greeting-on .greet-bar{opacity:1;visibility:visible;transform:translateX(-5
   .action-btn .t{font-size:11.5px}
   .sq-btn{width:32px;height:32px}
   .music-hint{bottom:226px;font-size:11.5px;padding:7px 13px 7px 9px}
+  .empty-hint{bottom:168px;font-size:11.5px;padding:8px 14px 8px 10px}
   .show-cap{left:12px;bottom:82px;transform:translate(0,10px);align-items:flex-start;text-align:left;max-width:64vw}
   .show-cap::before{left:0;top:50%;width:78vw;height:120px;transform:translate(-12%,-50%);background:radial-gradient(closest-side,rgba(3,16,12,.66),rgba(3,16,12,.3) 55%,rgba(3,16,12,0))}
   .show-cap.show{transform:translate(0,0)}
@@ -380,7 +387,7 @@ body.greeting-on .greet-bar{opacity:1;visibility:visible;transform:translateX(-5
     </button>
     <div class="memcount">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="10" r="1.6"/><path d="M4 17l5.2-5 4.2 4 2.8-2.6L20 17"/></svg>
-      <span id="memCount">10 memories</span>
+      <span id="memCount">0 memories</span>
     </div>
   </div>
 </header>
@@ -440,7 +447,11 @@ body.greeting-on .greet-bar{opacity:1;visibility:visible;transform:translateX(-5
   </button>
   <button class="action-btn" id="btnUpload">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="10" r="1.6"/><path d="M4 17l5.2-5 4.2 4 2.8-2.6L20 17"/></svg>
-    <span class="ab-text"><span class="t" data-i18n="uploadPhotos">Upload photos</span><span class="s" data-i18n="uploadSub">JPG, PNG or WebP</span></span>
+    <span class="ab-text"><span class="t" data-i18n="uploadPhotos">Upload photos</span><span class="s" data-i18n="uploadSub">JPG, PNG, WebP or GIF</span></span>
+  </button>
+  <button class="action-btn" id="btnRecord" aria-haspopup="dialog" aria-label="Record video" title="Record video">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="6.4" width="12.4" height="11.2" rx="2.6"/><path d="M15.2 10.6l5.4-3.1v9l-5.4-3.1z"/><circle cx="9" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>
+    <span class="ab-text"><span class="t" data-i18n="recordBtn">Record video</span><span class="s" data-i18n="recordSub">Export clip + music</span></span>
   </button>
   <div class="icon-row">
     <button class="sq-btn" id="btnReset" aria-label="Reset view" title="Reset view">
@@ -454,7 +465,7 @@ body.greeting-on .greet-bar{opacity:1;visibility:visible;transform:translateX(-5
     </button>
   </div>
 </aside>
-<input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/*" multiple hidden>
+<input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/*" multiple hidden>
 
 <!-- ===== Guide bar ===== -->
 <footer class="guide" aria-hidden="false">
@@ -496,7 +507,7 @@ body.greeting-on .greet-bar{opacity:1;visibility:visible;transform:translateX(-5
   <div class="mem-stage">
     <div class="mem-frame">
       <span class="mem-corner tl"></span><span class="mem-corner tr"></span><span class="mem-corner bl"></span><span class="mem-corner br"></span>
-      <div class="mem-photo-wrap" id="memWrap"><img id="memImg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/JydmbK68mokGwgxGXYacy95FnSf" alt="Winter at the cabin" draggable="false"></div>
+      <div class="mem-photo-wrap" id="memWrap"><img id="memImg" alt="" draggable="false"></div>
       <div class="mem-cap-row">
         <span class="mem-cap-deco">❦</span>
         <div class="mem-cap" id="memCap" contenteditable="true" spellcheck="false" role="textbox" aria-label="Memory caption"></div>
@@ -549,11 +560,687 @@ body.greeting-on .greet-bar{opacity:1;visibility:visible;transform:translateX(-5
 
 <div class="show-cap" id="showCap" aria-live="polite"><span class="sc-count" id="showCount"></span><span class="sc-title" id="showTitle"></span></div>
 <div class="music-hint" id="musicHint" role="status" aria-live="polite"><span class="mh-ico">♪</span><span data-i18n="musicHint">Tap anywhere to play music</span></div>
+<button class="empty-hint" id="emptyHint" type="button" role="status" aria-live="polite"><span class="mh-ico">✦</span><span data-i18n="emptyHint">Upload your photos to decorate the tree</span></button>
 <div class="toast" id="toast" role="status"></div>
 <div class="drop-overlay" id="dropOverlay"><div class="drop-box" data-i18n="dropHint">Drop photos to add memories</div></div>
 
 <script type="importmap">
 {"imports":{"three":"https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script>
+/* ==== CanvasRecorder v1.0.1 — inlined unmodified (per its header instructions) ==== */
+/*!
+ * ══════════════════════════════════════════════════════════════════════════
+ *  给 AI 的接入指令 —— 收到本文件，就按这里把录制功能接进目标页面
+ * ══════════════════════════════════════════════════════════════════════════
+ *  1. 内联：把本文件全文粘进页面里的一个 script 标签，不要用 src 外链。
+ *  2. 挂载：在页面脚本里加一处（canvas / audio / beforeStart 按页面实际代码替换）：
+ *       const rec = CanvasRecorder.attach({
+ *         canvas: <页面主画布：renderer.domElement 或 '#stage' 对应的元素>,
+ *         audio: () => ({ ctx: <页面的 AudioContext>, node: <走 Web Audio 的节点，如 analyser> }),  // 页面没声音就删掉这行
+ *         beforeStart: () => { <AudioContext.resume() / 启动播放或合成器> },                            // 页面没声音就删掉这行
+ *         filename: '<页面英文名>'
+ *       });
+ *     省略 canvas 时组件会自动选同屏面积最大的可见 canvas；audio 也可以直接返回一个 AudioNode。
+ *  3. 界面：默认用组件自带的 Shadow DOM 界面（右上角「录制」→ 选时长 → 停止后「下载视频」），不用写任何 HTML/CSS。
+ *     页面已有导出按钮：加 trigger: <该按钮元素>；想完全自绘界面：传 ui:false，再调 rec.begin(10) / rec.stop()。
+ *  4. 声音：组件只录 Web Audio 节点。页面若只有 audio 标签，先用 createMediaElementSource 接到
+ *     AnalyserNode 再传给 audio；纯画面页面不传 audio（录出来是无声视频）。
+ *  5. 约束：不要改写本文件，不要另写一套 captureStream / MediaRecorder。
+ *     接完自检：连续录两次都应有画面 + 音轨，且时长可拖动。
+ * ══════════════════════════════════════════════════════════════════════════
+ * CanvasRecorder v1.0.1 — 把「Canvas 画面 + Web Audio 声音」录成视频的零依赖单文件组件
+ * ---------------------------------------------------------------------------
+ * 从《声波之城》的录制功能拆出：保留 captureStream + MediaStreamDestination + MediaRecorder
+ * + WebM 时长修补的完整链路，去掉所有业务耦合，并补上原版的两个隐患：
+ *   1) 连续录第二次不再丢音轨（每次录制新建独立的 MediaStreamAudioDestinationNode）
+ *   2) 不再依赖页面现有的 HTML / CSS（界面在 Shadow DOM 里自建，样式互不影响）
+ *
+ * ── 最简用法（页面已有 canvas 和 AudioContext）──────────────────────────────
+ *   ① 用 <script src="canvas-recorder.js"> 引入本文件；
+ *      （单文件 HTML 直接把本文件全部内容粘进页面里的一个 script 标签即可）
+ *   ② 在页面脚本里：
+ *     const rec = CanvasRecorder.attach({
+ *       canvas: document.querySelector('canvas'),          // 或 () => renderer.domElement；省略=自动取最大的可见 canvas
+ *       audio: () => ({ ctx: audioCtx, node: analyser }),  // 要录进视频的声音节点（也可直接返回 AudioNode）
+ *       beforeStart: () => { audioCtx.resume(); },         // 开始前钩子：初始化 / 自动起播
+ *       filename: 'my-scene',                              // 下载文件名前缀，默认 capture
+ *     });
+ *   → 右上角出现「录制」按钮：点开选 10 秒 / 20 秒 / 手动，停止后出现「下载视频」。
+ *
+ * ── 纯代码控制（ui:false，自绘界面）───────────────────────────────────────
+ *   const rec = CanvasRecorder.attach({ ui: false, canvas, audio, beforeStart,
+ *     onDone(blob, info){ ... } });   // info: { url, filename, ext, mime, size, durationMs }
+ *   rec.begin(10);   // 10 秒后自动停；0 = 手动（上限 maxSeconds，默认 300 秒）
+ *   rec.stop();
+ *   rec.destroy();
+ *
+ * ── 挂到页面已有按钮上（不注入悬浮按钮，其余界面照旧）────────────────────
+ *   CanvasRecorder.attach({ trigger: document.getElementById('myBtn'), canvas, audio });
+ *
+ * ── 选项 ────────────────────────────────────────────────────────────────
+ *   canvas               HTMLCanvasElement | () => Element | null   默认自动挑同屏面积最大的可见 canvas
+ *   audio                {ctx, node} | AudioNode | () => 上述         tap 点建议放在总音量/静音增益之前（如 analyser）
+ *   beforeStart(rec)     开始录制前调用（init AudioContext / 自动起播），可返回 Promise
+ *   filename             'capture'       下载名：前缀-YYYYMMDD-HHMMSS.webm / .mp4
+ *   fps                  60              canvas.captureStream(fps)
+ *   videoBitsPerSecond   7000000
+ *   audioBitsPerSecond   192000
+ *   mimeCandidates       [...]           依次用 MediaRecorder.isTypeSupported 取第一个可用的
+ *   durations            [10, 20, 0]     浮层里的快捷时长（秒），0 = 手动
+ *   maxSeconds           300             手动录制上限（秒）；0 = 不限
+ *   timeslice            1000            recorder.start(timeslice)
+ *   ui                   true | false | { position, label, title, hint, accent, zIndex }
+ *                        position: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'
+ *   trigger              HTMLElement     用页面已有按钮开合浮层
+ *   autoDownload         false           生成后自动触发下载
+ *   onStart(limit) / onDone(blob, info) / onError(message)
+ *
+ * ── 控制器与静态方法 ────────────────────────────────────────────────────
+ *   rec.begin(seconds) · rec.stop() · rec.destroy()
+ *   rec.state（idle | starting | recording | stopping | finishing | destroyed）· rec.blob · rec.filename
+ *   CanvasRecorder.supported() · pickMime(list) · fixWebmDuration(blob, ms) · download(blob, name)
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CanvasRecorder = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const VERSION = '1.0.1';
+  const MIME_CANDIDATES = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4'
+  ];
+
+  const pad2 = n => String(n).padStart(2, '0');
+  const fmtTime = sec => pad2(Math.floor(sec / 60)) + ':' + pad2(Math.floor(sec % 60));
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function stamp() {
+    const d = new Date();
+    return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
+      pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+  }
+
+  /* ---------- 能力检测 / 编码协商 ---------- */
+  function supported() {
+    return typeof window !== 'undefined' &&
+      typeof window.MediaRecorder !== 'undefined' &&
+      typeof HTMLCanvasElement !== 'undefined' &&
+      !!HTMLCanvasElement.prototype.captureStream;
+  }
+
+  function pickMime(list) {
+    if (!supported() || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+    const arr = (list && list.length) ? list : MIME_CANDIDATES;
+    for (let i = 0; i < arr.length; i++) {
+      if (MediaRecorder.isTypeSupported(arr[i])) return arr[i];
+    }
+    return '';
+  }
+
+  /* ---------- WebM 时长修补 ----------
+   * Chrome 的 MediaRecorder 产出 WebM 时不写 Segment/Info 里的 Duration，
+   * 播放器里表现为「时长未知、不能拖动进度条」。这里直接在 EBML 里补上 / 改写 Duration。
+   * 单位与 TimecodeScale 对应（默认 1,000,000ns = 1ms），所以传入毫秒。 */
+  async function fixWebmDuration(blob, durationMs) {
+    if (!blob || blob.type.indexOf('webm') < 0) return blob;
+    if (!isFinite(durationMs) || durationMs <= 0) return blob;
+    try {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      const view = new DataView(buf.buffer);
+
+      const readId = p => {
+        const b = buf[p];
+        let len = 1, mask = 0x80;
+        while (len <= 4 && !(b & mask)) { mask >>= 1; len++; }
+        if (len > 4) return null;
+        let v = 0;
+        for (let i = 0; i < len; i++) v = v * 256 + buf[p + i];
+        return { v, len };
+      };
+      const readSize = p => {
+        const b = buf[p];
+        let len = 1, mask = 0x80;
+        while (len <= 8 && !(b & mask)) { mask >>= 1; len++; }
+        if (len > 8) return null;
+        let val = b & (mask - 1);
+        let unknown = val === (mask - 1);
+        for (let i = 1; i < len; i++) {
+          val = val * 256 + buf[p + i];
+          if (buf[p + i] !== 0xff) unknown = false;
+        }
+        return { v: val, len, unknown };
+      };
+
+      /* 1. 找 Segment（0x18538067）；长度已知的 Segment 不动 */
+      let p = 0, segStart = -1, segKnown = false;
+      while (p < buf.length) {
+        const id = readId(p); if (!id) return blob;
+        const sz = readSize(p + id.len); if (!sz) return blob;
+        if (id.v === 0x18538067) { segStart = p + id.len + sz.len; segKnown = !sz.unknown; break; }
+        p += id.len + sz.len + sz.v;
+      }
+      if (segStart < 0 || segKnown) return blob;
+
+      /* 2. 在 Segment 子元素里找 Info（0x1549A966） */
+      let q = segStart, infoSizePos = -1, infoSize = null;
+      while (q < buf.length) {
+        const id = readId(q); if (!id) return blob;
+        const sz = readSize(q + id.len); if (!sz) return blob;
+        if (id.v === 0x1549A966) { infoSizePos = q + id.len; infoSize = sz; break; }
+        if (sz.unknown) return blob;
+        q += id.len + sz.len + sz.v;
+      }
+      if (infoSizePos < 0) return blob;
+
+      const dataStart = infoSizePos + infoSize.len;
+      const dataEnd = dataStart + infoSize.v;
+
+      /* 3. Info 里已有 Duration（0x4489）就地改写 */
+      let dq = dataStart;
+      while (dq < dataEnd) {
+        const id = readId(dq); if (!id) break;
+        const sz = readSize(dq + id.len); if (!sz) break;
+        if (id.v === 0x4489) {
+          if (sz.v === 8) view.setFloat64(dq + id.len + sz.len, durationMs, false);
+          else if (sz.v === 4) view.setFloat32(dq + id.len + sz.len, durationMs, false);
+          return new Blob([buf], { type: blob.type });
+        }
+        dq += id.len + sz.len + sz.v;
+      }
+
+      /* 4. 没有就追加一个 8 字节浮点的 Duration，并把 Info 的长度改写为已知的 8 字节 vint */
+      const dur = new Uint8Array(11);
+      dur[0] = 0x44; dur[1] = 0x89; dur[2] = 0x88;
+      new DataView(dur.buffer).setFloat64(3, durationMs, false);
+
+      const sizeBytes = new Uint8Array(8);
+      sizeBytes[0] = 0x01;
+      let rest = infoSize.v + dur.length;
+      for (let i = 7; i >= 1; i--) { sizeBytes[i] = rest & 0xff; rest = Math.floor(rest / 256); }
+
+      const out = new Uint8Array(buf.length - infoSize.len + 8 + dur.length);
+      let o = 0;
+      out.set(buf.subarray(0, infoSizePos), o); o += infoSizePos;
+      out.set(sizeBytes, o); o += 8;
+      out.set(buf.subarray(dataStart, dataEnd), o); o += infoSize.v;
+      out.set(dur, o); o += dur.length;
+      out.set(buf.subarray(dataEnd), o);
+      return new Blob([out], { type: blob.type });
+    } catch (err) {
+      return blob;
+    }
+  }
+
+  /* ---------- 触发一次浏览器下载 ---------- */
+  function download(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'capture.webm';
+    a.style.display = 'none';
+    (document.body || document.documentElement).appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  /* ---------- 默认界面（Shadow DOM，自带样式，不影响宿主页面） ---------- */
+  function createUI(opts, controller) {
+    const u = (opts.ui && typeof opts.ui === 'object') ? opts.ui : {};
+    const position = u.position || 'top-right';
+    const accent = u.accent || '#3fe7d4';
+    const label = u.label == null ? '录制' : String(u.label);
+    const title = u.title || '导出视频';
+    const hint = u.hint || '录制当前画面与声音，界面不会入镜。';
+    const durations = Array.isArray(opts.durations) ? opts.durations : [10, 20, 0];
+
+    const host = document.createElement('div');
+    host.setAttribute('data-canvas-recorder', '');
+    if (u.zIndex != null) host.style.zIndex = String(u.zIndex);
+    const root = host.attachShadow({ mode: 'open' });
+
+    root.innerHTML = `
+<style>
+:host{ all:initial; position:fixed; inset:0; z-index:2147483000; pointer-events:none;
+  --accent:${esc(accent)};
+  --ink:#e9f4f7;
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif; }
+*,*::before,*::after{ box-sizing:border-box; }
+button{ font-family:inherit; }
+
+.fab{ position:absolute; pointer-events:auto; display:inline-flex; align-items:center; gap:7px;
+  height:32px; padding:0 13px 0 11px; border-radius:999px; cursor:pointer; user-select:none;
+  color:var(--ink); font-size:12px; letter-spacing:.06em; line-height:1;
+  background:rgba(10,16,24,.74); border:1px solid rgba(255,255,255,.15);
+  -webkit-backdrop-filter:blur(16px) saturate(130%); backdrop-filter:blur(16px) saturate(130%);
+  box-shadow:0 8px 26px rgba(0,0,0,.42);
+  transition:border-color .18s ease, color .18s ease, transform .18s ease, background .18s ease; }
+.fab:hover{ border-color:var(--accent); color:#e6fffb; transform:translateY(-1px); }
+.fab:active{ transform:translateY(0); }
+.fab svg{ width:14px; height:14px; flex:none; color:var(--accent); }
+.fab.pos-top-right{ top:16px; right:16px; }
+.fab.pos-top-left{ top:16px; left:16px; }
+.fab.pos-bottom-right{ bottom:16px; right:16px; }
+.fab.pos-bottom-left{ bottom:16px; left:16px; }
+
+.pop{ position:absolute; left:0; top:0; width:232px; padding:14px 14px 12px; pointer-events:auto;
+  background:linear-gradient(180deg, rgba(15,24,35,.96), rgba(7,12,19,.98));
+  border:1px solid rgba(255,255,255,.11); border-radius:12px;
+  -webkit-backdrop-filter:blur(20px) saturate(130%); backdrop-filter:blur(20px) saturate(130%);
+  box-shadow:0 22px 60px rgba(0,0,0,.6);
+  opacity:0; visibility:hidden; transform:translateY(6px);
+  transition:opacity .2s ease, transform .2s ease, visibility .2s; }
+.pop.on{ opacity:1; visibility:visible; transform:none; }
+.pop-h{ font-size:11px; letter-spacing:.16em; color:rgba(233,244,247,.74); margin-bottom:11px; }
+.pop-row{ display:flex; gap:6px; }
+.pop-opt{ flex:1; height:30px; cursor:pointer; border-radius:7px; background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.10); color:rgba(233,244,247,.84); font-size:11px; transition:.16s ease; }
+.pop-opt:hover{ border-color:var(--accent); color:#e6fffb; background:rgba(255,255,255,.09); }
+.pop-p{ margin:10px 0 0; font-size:10px; line-height:1.6; color:rgba(233,244,247,.42); }
+
+.bar{ position:absolute; top:22px; left:50%; transform:translateX(-50%) translateY(-8px);
+  display:flex; align-items:center; gap:11px; padding:7px 8px 7px 14px; border-radius:999px;
+  pointer-events:auto; white-space:nowrap;
+  background:rgba(12,8,10,.88); border:1px solid rgba(255,90,90,.4);
+  -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); box-shadow:0 12px 34px rgba(0,0,0,.55);
+  opacity:0; visibility:hidden; transition:.22s ease; }
+.bar.on{ opacity:1; visibility:visible; transform:translateX(-50%); }
+.bar-dot{ width:7px; height:7px; border-radius:50%; background:#ff5a5a; box-shadow:0 0 12px #ff5a5a;
+  animation:cr-pulse 1.1s infinite; }
+@keyframes cr-pulse{ 50%{ opacity:.25; transform:scale(.85); } }
+.bar-time{ font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:11px;
+  letter-spacing:.12em; color:#ffd9d9; min-width:36px; }
+.bar-stop{ height:26px; padding:0 12px; border-radius:999px; cursor:pointer; background:rgba(255,90,90,.16);
+  border:1px solid rgba(255,90,90,.45); color:#ffd9d9; font-size:11px; letter-spacing:.06em; }
+.bar-stop:hover{ background:rgba(255,90,90,.3); }
+
+.res{ position:absolute; left:50%; bottom:32px; transform:translateX(-50%) translateY(8px);
+  display:flex; align-items:center; gap:14px; padding:11px 12px 11px 16px; border-radius:10px;
+  pointer-events:auto; white-space:nowrap;
+  background:rgba(10,16,24,.94); border:1px solid rgba(63,231,212,.32);
+  -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); box-shadow:0 18px 45px rgba(0,0,0,.55);
+  opacity:0; visibility:hidden; transition:.22s ease; }
+.res.on{ opacity:1; visibility:visible; transform:translateX(-50%); }
+.res-info{ font-size:11px; color:rgba(233,244,247,.74); letter-spacing:.04em; }
+.res-dl{ height:28px; padding:0 14px; border-radius:7px; display:inline-flex; align-items:center;
+  font-size:11px; color:#04120f; font-weight:600; text-decoration:none; cursor:pointer;
+  background:linear-gradient(120deg,#6ff3e2,#3fe7d4 55%,#4fd0ff); }
+.res-close{ height:28px; padding:0 10px; border-radius:7px; cursor:pointer; font-size:11px;
+  background:transparent; border:1px solid rgba(255,255,255,.14); color:rgba(233,244,247,.62); }
+.res-close:hover{ border-color:rgba(255,255,255,.3); color:#e9f4f7; }
+
+.toast{ position:absolute; left:50%; top:72px; transform:translateX(-50%) translateY(-6px);
+  padding:9px 16px; border-radius:8px; font-size:12px; color:#e9f4f7; white-space:nowrap;
+  background:rgba(12,20,30,.95); border:1px solid rgba(255,255,255,.13);
+  box-shadow:0 14px 40px rgba(0,0,0,.5);
+  opacity:0; visibility:hidden; transition:.2s ease; pointer-events:none; }
+.toast.on{ opacity:1; visibility:visible; transform:translateX(-50%); }
+</style>
+${opts.trigger ? '' : `<button class="fab pos-${esc(position)}" type="button" aria-label="${esc(title)}" title="${esc(title)}">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l5-3v9l-5-3"/></svg>
+  ${label ? `<span>${esc(label)}</span>` : ''}
+</button>`}
+<div class="pop" role="dialog" aria-label="${esc(title)}">
+  <div class="pop-h">${esc(title)}</div>
+  <div class="pop-row"></div>
+  <p class="pop-p">${esc(hint)}</p>
+</div>
+<div class="bar"><i class="bar-dot"></i><span class="bar-time">00:00</span><button class="bar-stop" type="button">停止并保存</button></div>
+<div class="res"><span class="res-info">视频已生成</span><a class="res-dl" download>下载视频</a><button class="res-close" type="button">关闭</button></div>
+<div class="toast"></div>`;
+
+    const $ = s => root.querySelector(s);
+    const fab = $('.fab'), pop = $('.pop'), popRow = $('.pop-row');
+    const bar = $('.bar'), timeEl = $('.bar-time');
+    const res = $('.res'), infoEl = $('.res-info'), dlEl = $('.res-dl');
+    const toastEl = $('.toast');
+
+    durations.forEach(sec => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pop-opt';
+      b.dataset.sec = String(sec);
+      b.textContent = sec > 0 ? sec + ' 秒' : '手动';
+      b.addEventListener('click', () => { hidePop(); controller.begin(sec); });
+      popRow.appendChild(b);
+    });
+
+    /* 浮层定位：贴着按钮（或 trigger）弹出；下方放不下就翻到上方 */
+    function placePop() {
+      const anchor = (opts.trigger && opts.trigger.getBoundingClientRect) ? opts.trigger : fab;
+      if (!anchor || !anchor.getBoundingClientRect) return;
+      const r = anchor.getBoundingClientRect();
+      const w = pop.offsetWidth || 232;
+      const h = pop.offsetHeight || 120;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const left = Math.min(vw - w - 12, Math.max(12, r.left + r.width / 2 - w / 2));
+      let top;
+      if (r.bottom + 10 + h <= vh - 8) top = r.bottom + 10;
+      else if (r.top - 10 - h >= 8) top = r.top - 10 - h;
+      else top = Math.max(8, vh - h - 12);
+      pop.style.left = Math.round(left) + 'px';
+      pop.style.top = Math.round(top) + 'px';
+    }
+    function showPop() { placePop(); pop.classList.add('on'); }
+    function hidePop() { pop.classList.remove('on'); }
+    function togglePop() {
+      if (pop.classList.contains('on')) hidePop();
+      else { hideRes(); showPop(); }
+    }
+
+    let onTrigger = null;
+    if (opts.trigger) {
+      onTrigger = e => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (controller.state !== 'idle') return;
+        togglePop();
+      };
+      opts.trigger.addEventListener('click', onTrigger);
+    } else if (fab) {
+      fab.addEventListener('click', e => {
+        e.stopPropagation();
+        if (controller.state !== 'idle') return;
+        togglePop();
+      });
+    }
+
+    function onDocClick(e) {
+      if (!pop.classList.contains('on')) return;
+      const path = (e.composedPath && e.composedPath()) || [];
+      if (path.indexOf(pop) > -1 || path.indexOf(host) > -1) return;
+      if (opts.trigger && opts.trigger.contains && opts.trigger.contains(e.target)) return;
+      hidePop();
+    }
+    function onKey(e) { if (e.key === 'Escape') hidePop(); }
+    function onResize() { if (pop.classList.contains('on')) placePop(); }
+    document.addEventListener('click', onDocClick, true);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+
+    dlEl.addEventListener('click', e => e.stopPropagation());
+    $('.res-close').addEventListener('click', e => { e.stopPropagation(); hideRes(); });
+    $('.bar-stop').addEventListener('click', e => { e.stopPropagation(); controller.stop(); });
+
+    let toastTimer = 0;
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('on');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('on'), 2400);
+    }
+    function showBar() { timeEl.textContent = '00:00'; bar.classList.add('on'); }
+    function hideBar() { bar.classList.remove('on'); }
+    function setTime(sec) { timeEl.textContent = fmtTime(Math.max(0, sec)); }
+    function hideRes() { res.classList.remove('on'); }
+    function showResult(size, url, name) {
+      infoEl.textContent = '视频已生成 · ' + (size / 1048576).toFixed(1) + ' MB';
+      dlEl.href = url;
+      dlEl.download = name;
+      res.classList.add('on');
+    }
+    function destroy() {
+      clearTimeout(toastTimer);
+      document.removeEventListener('click', onDocClick, true);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      if (opts.trigger && onTrigger) opts.trigger.removeEventListener('click', onTrigger);
+      hidePop();
+      host.remove();
+    }
+
+    (document.body || document.documentElement).appendChild(host);
+    return { hidePop, showPop, togglePop, showBar, hideBar, setTime, hideRes, showResult, toast, destroy, host };
+  }
+
+  /* ---------- 核心控制器 ---------- */
+  function attach(options) {
+    const opts = Object.assign({
+      canvas: null, audio: null, beforeStart: null, filename: 'capture',
+      fps: 60, videoBitsPerSecond: 7000000, audioBitsPerSecond: 192000,
+      mimeCandidates: MIME_CANDIDATES, timeslice: 1000, maxSeconds: 300,
+      durations: [10, 20, 0], ui: true, trigger: null, autoDownload: false,
+      onStart: null, onDone: null, onError: null
+    }, options || {});
+
+    let state = 'idle';          // idle | starting | recording | stopping | finishing | destroyed
+    let dead = false;
+    let recorder = null, stream = null, chunks = [];
+    let tapNode = null, dest = null;
+    let stopTimer = 0, tickTimer = 0;
+    let t0 = 0, durationMs = 0;
+    let mime = '', ext = 'webm';
+    let url = '', lastBlob = null, lastName = '';
+    let ui = null;
+
+    const resolveOpt = v => (typeof v === 'function' ? v() : v);
+
+    /* canvas：显式传入（元素或函数）优先；没传就自动挑同屏面积最大的可见 canvas */
+    function pickCanvas() {
+      if (opts.canvas != null) {
+        let cv = null;
+        try { cv = resolveOpt(opts.canvas); } catch (e) { cv = null; }
+        return (cv && typeof cv.captureStream === 'function') ? cv : null;
+      }
+      let best = null, bestArea = 0;
+      const list = document.querySelectorAll('canvas');
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        if (typeof c.captureStream !== 'function') continue;
+        const r = c.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2) continue;
+        const cs = window.getComputedStyle ? getComputedStyle(c) : null;
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) continue;
+        const area = r.width * r.height;
+        if (area > bestArea) { best = c; bestArea = area; }
+      }
+      return best;
+    }
+
+    /* audio：支持 {ctx, node}、直接一个 AudioNode、或返回它们的函数；解析不到就只录画面 */
+    function resolveAudio() {
+      let a = null;
+      try { a = resolveOpt(opts.audio); } catch (e) { return null; }
+      if (!a) return null;
+      let ctx = null, node = null;
+      if (typeof a.connect === 'function' && a.context) { ctx = a.context; node = a; }
+      else if (a.ctx && a.node) { ctx = a.ctx; node = a.node; }
+      else if (a.context && a.node) { ctx = a.context; node = a.node; }
+      if (!ctx || !node) return null;
+      if (typeof ctx.createMediaStreamDestination !== 'function' || typeof node.connect !== 'function') return null;
+      return { ctx, node };
+    }
+
+    function releaseTracks() {
+      if (tapNode && dest) { try { tapNode.disconnect(dest); } catch (e) {} }
+      tapNode = null; dest = null;
+      if (stream) {
+        try { stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} }); } catch (e) {}
+      }
+      stream = null;
+    }
+
+    function fail(msg) {
+      if (ui) ui.toast(msg);
+      try {
+        if (typeof opts.onError === 'function') opts.onError(msg);
+        else if (typeof console !== 'undefined') console.warn('[CanvasRecorder] ' + msg);
+      } catch (e) {}
+    }
+
+    function begin(seconds) {
+      if (state !== 'idle') return false;
+      if (!supported()) { fail('当前浏览器不支持录制，请用 Chrome / Edge 打开'); return false; }
+      if (ui) { ui.hideRes(); ui.hidePop(); }
+      state = 'starting';
+      let pre = null;
+      try {
+        if (typeof opts.beforeStart === 'function') pre = opts.beforeStart(controller);
+      } catch (e) {
+        state = 'idle'; fail('录制初始化失败'); return false;
+      }
+      if (pre && typeof pre.then === 'function') {
+        pre.then(() => start(seconds), () => { state = 'idle'; fail('录制初始化失败'); });
+      } else {
+        start(seconds);
+      }
+      return true;
+    }
+
+    function start(seconds) {
+      if (state !== 'starting' || dead) return;
+
+      const cv = pickCanvas();
+      if (!cv) { state = 'idle'; fail('未找到可录制的画布'); return; }
+      try { stream = cv.captureStream(opts.fps || 60); }
+      catch (e) { state = 'idle'; fail('无法捕获画布'); return; }
+
+      /* 音频：每次录制新建一个 MediaStreamAudioDestinationNode。
+       * 原版复用一个 dest，收尾时 stop() 把它的音轨也永久结束了 —— 第二次录制就没有声音。
+       * 这里每次独立建、独立停，既能连续录，也不会残留连接。 */
+      const a = resolveAudio();
+      if (a) {
+        try {
+          if (a.ctx.state === 'suspended' && typeof a.ctx.resume === 'function') a.ctx.resume();
+          dest = a.ctx.createMediaStreamDestination();
+          tapNode = a.node;
+          a.node.connect(dest);
+          const at = dest.stream.getAudioTracks()[0];
+          if (at) stream.addTrack(at);
+        } catch (e) {
+          if (tapNode && dest) { try { tapNode.disconnect(dest); } catch (e2) {} }
+          tapNode = null; dest = null;   // 音频挂接失败 → 退化为纯画面录制
+        }
+      }
+
+      mime = pickMime(opts.mimeCandidates);
+      const recOpts = {
+        videoBitsPerSecond: opts.videoBitsPerSecond || 7000000,
+        audioBitsPerSecond: opts.audioBitsPerSecond || 192000
+      };
+      if (mime) recOpts.mimeType = mime;
+      let rec = null;
+      try { rec = new MediaRecorder(stream, recOpts); }
+      catch (e1) {
+        try { rec = new MediaRecorder(stream); }
+        catch (e2) { releaseTracks(); state = 'idle'; fail('录制初始化失败'); return; }
+      }
+      recorder = rec;
+      mime = rec.mimeType || mime || 'video/webm';
+      ext = mime.indexOf('mp4') > -1 ? 'mp4' : 'webm';
+      chunks = [];
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => { finish(); };
+      rec.onerror = () => { finish(); };
+      try { rec.start(opts.timeslice || 1000); }
+      catch (e) { recorder = null; releaseTracks(); state = 'idle'; fail('录制初始化失败'); return; }
+
+      t0 = performance.now();
+      durationMs = 0;
+      state = 'recording';
+      if (ui) ui.showBar();
+      tickTimer = setInterval(() => { if (ui) ui.setTime((performance.now() - t0) / 1000); }, 200);
+
+      const limit = (typeof seconds === 'number' && seconds > 0)
+        ? seconds
+        : (opts.maxSeconds > 0 ? opts.maxSeconds : 0);
+      if (limit > 0) stopTimer = setTimeout(stop, limit * 1000);
+      try { if (typeof opts.onStart === 'function') opts.onStart(limit || 0); } catch (e) {}
+    }
+
+    function stop() {
+      clearTimeout(stopTimer); stopTimer = 0;
+      if (state !== 'recording' || !recorder) return;
+      if (recorder.state === 'inactive') return;
+      durationMs = performance.now() - t0;   // 以「按下停止」的时刻为准，别把收尾耗时算进去
+      state = 'stopping';
+      try { recorder.stop(); } catch (e) { finish(); }
+    }
+
+    async function finish() {
+      if (state !== 'recording' && state !== 'stopping') return;
+      state = 'finishing';
+      clearInterval(tickTimer); tickTimer = 0;
+      clearTimeout(stopTimer); stopTimer = 0;
+      if (ui) ui.hideBar();
+
+      const elapsed = durationMs > 0 ? durationMs : (performance.now() - t0);
+      durationMs = Math.max(100, Math.round(elapsed));
+      const type = mime || 'video/webm';
+      const parts = chunks; chunks = [];
+      recorder = null;
+      releaseTracks();
+
+      let blob = new Blob(parts, { type });
+      if (type.indexOf('webm') > -1) {
+        try { blob = await fixWebmDuration(blob, durationMs); } catch (e) {}
+      }
+      if (dead) return;
+      if (!blob || !blob.size) { state = 'idle'; fail('录制失败，请重试'); return; }
+
+      if (url) { URL.revokeObjectURL(url); url = ''; }
+      url = URL.createObjectURL(blob);
+      lastBlob = blob;
+      lastName = (opts.filename || 'capture') + '-' + stamp() + '.' + ext;
+      state = 'idle';
+
+      if (ui) ui.showResult(blob.size, url, lastName);
+      if (opts.autoDownload) download(blob, lastName);
+      if (typeof opts.onDone === 'function') {
+        try {
+          opts.onDone(blob, { url, filename: lastName, ext, mime: type, size: blob.size, durationMs });
+        } catch (e) { console.error(e); }
+      }
+    }
+
+    function destroy() {
+      if (dead) return;
+      dead = true;
+      clearTimeout(stopTimer); stopTimer = 0;
+      clearInterval(tickTimer); tickTimer = 0;
+      if (recorder) {
+        try {
+          recorder.onstop = null; recorder.ondataavailable = null; recorder.onerror = null;
+          if (recorder.state !== 'inactive') recorder.stop();
+        } catch (e) {}
+        recorder = null;
+      }
+      chunks = [];
+      releaseTracks();
+      if (url) { URL.revokeObjectURL(url); url = ''; }
+      if (ui) { ui.destroy(); ui = null; }
+      state = 'destroyed';
+    }
+
+    const controller = {
+      begin, stop, destroy,
+      get state() { return state; },
+      get isRecording() { return state === 'recording'; },
+      get blob() { return lastBlob; },
+      get filename() { return lastName; },
+      options: opts
+    };
+
+    if (opts.ui !== false) ui = createUI(opts, controller);
+    return controller;
+  }
+
+  return {
+    version: VERSION,
+    attach,
+    supported,
+    pickMime,
+    fixWebmDuration,
+    download
+  };
+});
+//（注：内容由AI生成）
 </script>
 <script type="module">
 import * as THREE from 'three';
@@ -583,7 +1270,8 @@ const I18N = {
     tagline:'A Little Magic, A Lot of Memories.',
     privacy:'Controls & privacy', expansion:'Expansion',
     viewMemory:'View memory', expandTree:'Expand tree', gatherTree:'Gather tree',
-    uploadPhotos:'Upload photos', uploadSub:'JPG, PNG or WebP',
+    uploadPhotos:'Upload photos', uploadSub:'JPG, PNG, WebP or GIF',
+    recordBtn:'Record video', recordSub:'Export clip + music',
     greetBtn:'Greeting card', greetSub:'Open the warm wishes',
     editorKicker:'Greeting mode', editorTitle:'Edit wishes', addWish:'Add a wish',
     fTitle:'Card title', fStyle:'Card style', styleGreen:'Forest', styleCream:'Ivory', styleMini:'Mini ivory',
@@ -609,9 +1297,10 @@ const I18N = {
     pvReset:'Reset photos, wishes & settings', pvResetDone:'Everything is back to the beginning',
     dropHint:'Drop photos to add memories',
     addedN:'Added {n} photo(s) to your memories', limitReached:'Up to 30 memories — remove a custom photo to add more',
-    invalidFile:'Please choose an image file (JPG, PNG or WebP)', removedPhoto:'Photo removed', captionSaved:'Caption saved',
+    invalidFile:'Please choose an image file (JPG, PNG, WebP or GIF)', removedPhoto:'Photo removed', captionSaved:'Caption saved',
     sessionOnly:'Storage is full — new photos stay for this session only', savedPhoto:'Photo added to your memories',
     resetView:'View reset', soundOn:'Music on', soundOff:'Music off', wishesSaved:'Wishes saved', musicHint:'Tap anywhere to play music',
+    emptyHint:'Upload your photos to decorate the tree', needPhoto:'Upload a photo first — then view it as a memory',
     showcaseBtn:'Auto show', pvShowcase:'Auto showcase', showcaseOn:'Auto showcase on', showcaseOff:'Auto showcase paused', k9:'Auto showcase on / off',
     defaultWishTitle:'New Wish', defaultWishMsg:'May your days be bright\nand your nights be warm.', defaultWishSub:'With love, this Christmas.',
     captionTip:'Click to rename', zoomTip:'Zoom', closeTip:'Close', removeTip:'Remove photo'
@@ -620,7 +1309,8 @@ const I18N = {
     tagline:'一点魔法，一树回忆。',
     privacy:'控制与隐私', expansion:'展开度',
     viewMemory:'查看回忆', expandTree:'展开圣诞树', gatherTree:'收拢圣诞树',
-    uploadPhotos:'上传照片', uploadSub:'支持 JPG、PNG、WebP',
+    uploadPhotos:'上传照片', uploadSub:'支持 JPG、PNG、WebP、GIF 动图',
+    recordBtn:'录制视频', recordSub:'导出画面与音乐',
     greetBtn:'祝福贺卡', greetSub:'打开温暖祝福',
     editorKicker:'祝福模式', editorTitle:'编辑祝福语', addWish:'新增祝福卡',
     fTitle:'贺卡标题', fStyle:'贺卡样式', styleGreen:'墨绿金边', styleCream:'象牙米白', styleMini:'迷你书签',
@@ -646,9 +1336,10 @@ const I18N = {
     pvReset:'重置照片、祝福与设置', pvResetDone:'已恢复到最初的样子',
     dropHint:'松开鼠标，把照片放进回忆里',
     addedN:'已添加 {n} 张照片到你的回忆', limitReached:'最多 30 段回忆——删除一张自定义照片后再添加',
-    invalidFile:'请选择图片文件（JPG、PNG 或 WebP）', removedPhoto:'照片已移除', captionSaved:'标题已保存',
+    invalidFile:'请选择图片文件（JPG、PNG、WebP 或 GIF）', removedPhoto:'照片已移除', captionSaved:'标题已保存',
     sessionOnly:'本地存储已满——新照片仅在本次会话保留', savedPhoto:'照片已加入回忆',
     resetView:'视角已重置', soundOn:'背景音乐已开启', soundOff:'背景音乐已关闭', wishesSaved:'祝福已保存', musicHint:'点击任意处，播放背景音乐',
+    emptyHint:'上传你的照片，点亮圣诞树', needPhoto:'先上传照片，再查看这段回忆',
     showcaseBtn:'自动巡演', pvShowcase:'自动巡演', showcaseOn:'自动巡演已开启', showcaseOff:'自动巡演已暂停', k9:'开启 / 暂停自动巡演',
     defaultWishTitle:'新的祝福', defaultWishMsg:'愿你白天有光\n夜晚有暖', defaultWishSub:'这个圣诞，把爱装进口袋。',
     captionTip:'点击可修改标题', zoomTip:'缩放', closeTip:'关闭', removeTip:'移除照片'
@@ -660,19 +1351,8 @@ const t = k => { const d=I18N[lang]; if(d[k]!==undefined) return d[k]; return I1
 /* =====================================================================
    2. Persistent data
    ===================================================================== */
-const PHOTO_BASE = 'https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/';
-const DEFAULT_PHOTOS = [
-  {id:'m1',  title:'Winter at the cabin',   url:PHOTO_BASE+'JydmbK68mokGwgxGXYacy95FnSf'},
-  {id:'m2',  title:'Christmas market',      url:PHOTO_BASE+'IQ59btGKhoMu8sxs6uSc4u0DnKg'},
-  {id:'m3',  title:'Cozy by the fire',      url:PHOTO_BASE+'OisJbrhXQoCJ31xwqzIcK3MtnWe'},
-  {id:'m4',  title:'Snowy evening street',  url:PHOTO_BASE+'QOhxbbI1poexN1xcqjZcxc2Hnwc'},
-  {id:'m5',  title:'Waiting for Santa',     url:PHOTO_BASE+'BCBFbAzmIouxgWxvW3Zc7BSTnXJ'},
-  {id:'m6',  title:'Christmas morning',     url:PHOTO_BASE+'Anwrb8HOPoMEI9xWjDbcjLNInoe'},
-  {id:'m7',  title:'Frosted window',        url:PHOTO_BASE+'BHYYb0XysoTnHnxK3WrcfR4wnjg'},
-  {id:'m8',  title:'Sleigh bells',          url:PHOTO_BASE+'NFGgbEHwhoBa7Lxi7AEcuW8tnTA'},
-  {id:'m9',  title:'Warm cups',             url:PHOTO_BASE+'Ef9mbHG5aoeUHLxss5QceiGAnnI'},
-  {id:'m10', title:'Home for the holidays', url:PHOTO_BASE+'ASWFbYk74oDBEJx5vqBc8ZPJnic'}
-];
+/* no bundled default photos — every memory is uploaded by the user */
+const DEFAULT_PHOTOS = [];
 
 const DEFAULT_WISHES = [
   {title:'Warm Wishes', kind:'green', x:12.5, y:23, r:-6,
@@ -739,7 +1419,7 @@ const el = {
   expSlider:$('#expSlider'), expVal:$('#expVal'), expandCard:$('#expandCard'),
   btnExpand:$('#btnExpand'), btnExpandLabel:$('#btnExpandLabel'), btnMemory:$('#btnMemory'), btnShowcase:$('#btnShowcase'), btnShowcaseLabel:$('#btnShowcaseLabel'),
   btnZoomIn:$('#btnZoomIn'), btnZoomOut:$('#btnZoomOut'),
-  btnGreet:$('#btnGreet'), btnUpload:$('#btnUpload'), fileInput:$('#fileInput'),
+  btnGreet:$('#btnGreet'), btnUpload:$('#btnUpload'), btnRecord:$('#btnRecord'), fileInput:$('#fileInput'),
   btnReset:$('#btnReset'), btnSound:$('#btnSound'), btnFull:$('#btnFull'),
   btnPrivacy:$('#btnPrivacy'), privacyPop:$('#privacyPop'), privacyClose:$('#privacyClose'),
   swSound:$('#swSound'), swSnow:$('#swSnow'), swAuto:$('#swAuto'), swShowcase:$('#swShowcase'), btnResetData:$('#btnResetData'),
@@ -754,21 +1434,104 @@ const el = {
   wishDrawer:$('#wishDrawer'), wishChips:$('#wishChips'), wishAdd:$('#wishAdd'), wishTitle:$('#wishTitle'),
   wishKind:$('#wishKind'), wishMsg:$('#wishMsg'), wishSub:$('#wishSub'), wishDelete:$('#wishDelete'),
   wishReset:$('#wishReset'), wishDone:$('#wishDone'), wishClose:$('#wishClose'),
-  toast:$('#toast'), dropOverlay:$('#dropOverlay'), musicHint:$('#musicHint'), bgm:$('#bgm')
+  toast:$('#toast'), dropOverlay:$('#dropOverlay'), musicHint:$('#musicHint'), emptyHint:$('#emptyHint'), bgm:$('#bgm')
 };
 
 /* =====================================================================
    4. Three.js base
    ===================================================================== */
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:'high-performance'});
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
-renderer.setClearColor(0x000000, 0);
+renderer.setClearColor(0x051310, 1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 const scene = new THREE.Scene();
+
+/* ---- in-canvas gradient backdrop: mirrors the CSS #bg layers (base gradient, glows, beat halo, greeting wash + rays, grain, vignette)
+       so the visible backdrop lives inside the WebGL canvas and is captured by canvas recording ---- */
+const bgFx = { uAspect:{value:1}, uGreet:{value:0}, uRays:{value:0}, uRaysRot:{value:0}, uBeat:{value:0}, uBeatScale:{value:1} };
+const bgQuad = new THREE.Mesh(
+  new THREE.PlaneGeometry(2, 2),
+  new THREE.ShaderMaterial({
+    uniforms: bgFx, depthTest:false, depthWrite:false,
+    vertexShader:`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
+    fragmentShader:`
+      precision highp float;
+      varying vec2 vUv;
+      uniform float uAspect, uGreet, uRays, uRaysRot, uBeat, uBeatScale;
+      vec3 C(float r, float g, float b){ return vec3(r, g, b) / 255.0; }
+      float seg(float a, float b, float x){ return clamp((x - a) / (b - a), 0.0, 1.0); }
+      float rdist(vec2 p, vec2 c, vec2 r){ return length((p - c) / r); }
+      float hash21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+      void main(){
+        vec2 p = vec2(vUv.x, 1.0 - vUv.y);                        /* y down, box relative */
+        /* #bg base: radial-gradient(120% 92% at 50% 36%, ...) */
+        float d = rdist(p, vec2(0.50, 0.36), vec2(1.20, 0.92));
+        vec3 col;
+        if(d < 0.26)      col = mix(C(30.,81.,66.),  C(20.,63.,52.),  d / 0.26);
+        else if(d < 0.52) col = mix(C(20.,63.,52.),  C(13.,45.,37.),  (d - 0.26) / 0.26);
+        else if(d < 0.78) col = mix(C(13.,45.,37.),  C(8.,29.,24.),   (d - 0.52) / 0.26);
+        else              col = mix(C(8.,29.,24.),   C(5.,19.,16.),   seg(0.78, 1.0, d));
+        /* #bg::before top + center glows */
+        float a1 = 0.20 * clamp(1.0 - rdist(p, vec2(0.50, 0.00), vec2(0.46, 0.34)) / 0.70, 0.0, 1.0);
+        col = mix(col, C(140.,215.,175.), a1);
+        float a2 = 0.18 * clamp(1.0 - rdist(p, vec2(0.50, 0.48), vec2(0.30, 0.24)) / 0.72, 0.0, 1.0);
+        col = mix(col, C(90.,170.,130.), a2);
+        /* #bgGreet wash */
+        if(uGreet > 0.001){
+          vec3 gc;
+          if(p.y < 0.22)      gc = mix(C(104.,189.,153.), C(63.,165.,131.), p.y / 0.22);
+          else if(p.y < 0.44) gc = mix(C(63.,165.,131.),  C(42.,140.,109.), (p.y - 0.22) / 0.22);
+          else if(p.y < 0.68) gc = mix(C(42.,140.,109.),  C(24.,106.,83.),  (p.y - 0.44) / 0.24);
+          else                gc = mix(C(24.,106.,83.),   C(13.,76.,60.),   seg(0.68, 1.0, p.y));
+          float gd = rdist(p, vec2(0.50, 0.38), vec2(0.70, 0.55));
+          float ga; vec3 gcol;
+          if(gd < 0.35){ float k = gd / 0.35; ga = mix(0.35, 0.18, k); gcol = mix(C(214.,255.,228.), C(120.,210.,170.), k); }
+          else { ga = 0.18 * clamp(1.0 - (gd - 0.35) / 0.35, 0.0, 1.0); gcol = C(120.,210.,170.); }
+          col = mix(col, mix(gc, gcol, ga), uGreet);
+          /* #bgRays: rotating repeating-conic rays, screen blended, radially masked */
+          if(uRays > 0.001){
+            vec2 q = p - vec2(0.50, -0.06); q.x *= uAspect;
+            float ang = degrees(atan(q.x, -q.y));
+            float per = mod(mod(ang - 168.0 + uRaysRot, 360.0), 8.5);
+            float pat = per < 2.2 ? (1.0 - per / 2.2) : 0.0;
+            float md = rdist(p, vec2(0.50, 0.0), vec2(0.62, 0.86));
+            float mk = md < 0.55 ? mix(0.95, 0.25, md / 0.55) : mix(0.25, 0.0, clamp((md - 0.55) / 0.23, 0.0, 1.0));
+            float rays = pat * mk * 0.20 * uRays;
+            col = 1.0 - (1.0 - col) * (1.0 - C(255.,250.,214.) * rays);
+          }
+        }
+        /* #bgGrain */
+        col += (hash21(floor(p * vec2(1000.0 * uAspect, 1000.0))) - 0.5) * 0.028;
+        /* #bgBeat halo behind the tree (screen): two stacked radial gradients, scaled about (50%,53%) */
+        if(uBeat > 0.001){
+          vec2 pb = (p - vec2(0.5, 0.53)) / max(uBeatScale, 0.001) + vec2(0.5, 0.53);
+          float d1 = rdist(pb, vec2(0.50, 0.53), vec2(0.46, 0.50));
+          float d2 = rdist(pb, vec2(0.50, 0.60), vec2(0.70, 0.60));
+          float aB = 0.16 * clamp(1.0 - d2 / 0.70, 0.0, 1.0);
+          vec3 sB = C(64.,168.,128.) * aB;
+          float aA; vec3 cA;
+          if(d1 < 0.42){ float k = d1 / 0.42; aA = mix(0.30, 0.12, k); cA = mix(C(250.,224.,152.), C(150.,232.,196.), k); }
+          else { aA = 0.12 * clamp(1.0 - (d1 - 0.42) / 0.30, 0.0, 1.0); cA = C(150.,232.,196.); }
+          vec3 premul = cA * aA + sB * (1.0 - aA);
+          col = 1.0 - (1.0 - col) * (1.0 - premul * uBeat);
+        }
+        /* #bgVignette: soft edge darkening */
+        float ex = min(p.x, 1.0 - p.x) * uAspect;
+        float ey = min(p.y, 1.0 - p.y);
+        float edge = clamp(min(ex, ey) / 0.30, 0.0, 1.0);
+        col *= mix(0.56, 1.0, smoothstep(0.0, 1.0, edge));
+        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      }`
+  })
+);
+bgQuad.frustumCulled = false;
+bgQuad.renderOrder = -1000;
+scene.add(bgQuad);
+
 const FOV = 30;
 const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 220);
 camera.position.set(0, 4.3, 20.5);
@@ -1530,8 +2293,9 @@ const PHOTO_ANCHORS = [
 ];
 
 function createPhotoCard(mem){
+  if(mem.isGif && mem.gifData) initGifScratch(mem);
   const c = mkCanvas(PHOTO_CANVAS_W, PHOTO_CANVAS_H);
-  drawPolaroid(c, mem.img || null);
+  drawPolaroid(c, (mem.isGif && mem.gifScratch) ? mem.gifScratch : (mem.img || null));
   const tex = canvasTex(c);
   const mat = new THREE.MeshStandardMaterial({map:tex, roughness:.82, metalness:0, emissive:0xffffff, emissiveMap:tex, emissiveIntensity:.3, side:THREE.DoubleSide});
   const mesh = new THREE.Mesh(photoGeo, mat);
@@ -1542,13 +2306,176 @@ function createPhotoCard(mem){
   mem.canvas = c; mem.tex = tex; mem.mat = mat; mem.mesh = mesh; mem.holder = holder;
   mem.hover = 0; mem.hoverT = 0; mem.phase = (memories.length * 2.399) % 6.28; mem.delay = (memories.length * 0.37) % 0.25;
   mem.custom = !!mem.custom;
+  if(mem.isGif && mem.gifData) mem.gifAcc = Math.random() * 30;   /* stagger GIF start phases */
   mem.cPos = new THREE.Vector3(); mem.gPos = new THREE.Vector3();
   photoMeshes.push(mesh);
 }
 function refreshPhotoTexture(mem){
   if(!mem.canvas) return;
-  drawPolaroid(mem.canvas, mem.img || null);
+  const src = (mem.isGif && mem.gifScratch) ? mem.gifScratch : (mem.img || null);
+  drawPolaroid(mem.canvas, src);
   mem.tex.needsUpdate = true;
+}
+
+/* ---- animated GIF support (uploaded .gif files stay alive on the 3D cards, the enlarged showcase and the memory viewer) ----
+   Chromium's canvas drawImage() only hands back one frame of an animated <img>, so GIF bytes are decoded here into RGBA
+   ImageData frames (LZW + interlace + disposal 0-3 + transparency) and played by the main loop on the normal card texture. */
+function decodeGifBytes(u8){
+  if(!u8 || u8.length < 13) return null;
+  const sig = String.fromCharCode(u8[0],u8[1],u8[2],u8[3],u8[4],u8[5]);
+  if(sig !== 'GIF87a' && sig !== 'GIF89a') return null;
+  let p = 6;
+  const W = u8[p] | (u8[p+1] << 8), H = u8[p+2] | (u8[p+3] << 8); p += 4;
+  if(!W || !H || W > 4096 || H > 4096) return null;
+  const packed = u8[p++]; p += 2;
+  let gct = null;
+  if(packed & 0x80){ const n = (2 << (packed & 7)) * 3; gct = u8.subarray(p, p + n); p += n; }
+  const frames = []; let loop = 0;
+  let gce = { disposal: 0, transparent: -1, delay: 0 };
+
+  function lzw(minCode, data, need){
+    const clear = 1 << minCode, eoi = clear + 1;
+    let codeSize = minCode + 1, next = clear + 2, prev = -1, bitPos = 0;
+    const prefix = new Int16Array(4096).fill(-1), suffix = new Uint8Array(4096), first = new Uint8Array(4096);
+    for(let i = 0; i < clear; i++){ suffix[i] = i; first[i] = i; }
+    const out = new Uint8Array(need), stack = new Uint8Array(4096);
+    let op = 0; const nbits = data.length * 8;
+    while(op < need && bitPos + codeSize <= nbits){
+      let code = 0;
+      for(let i = 0; i < codeSize; i++){ const bp = bitPos + i; if(data[bp >> 3] & (1 << (bp & 7))) code |= 1 << i; }
+      bitPos += codeSize;
+      if(code === clear){ codeSize = minCode + 1; next = clear + 2; prev = -1; continue; }
+      if(code === eoi) break;
+      if(code > next || (code === next && prev < 0)) break;
+      if(code === next){
+        let cc = prev, sp = 0;
+        while(cc >= 0){ stack[sp++] = suffix[cc]; cc = prefix[cc]; }
+        while(sp > 0 && op < need) out[op++] = stack[--sp];
+        if(op < need) out[op++] = first[prev];
+        if(next < 4096){ prefix[next] = prev; suffix[next] = first[prev]; first[next] = first[prev]; next++; if(next === (1 << codeSize) && codeSize < 12) codeSize++; }
+      } else {
+        let cc = code, sp = 0;
+        while(cc >= 0){ stack[sp++] = suffix[cc]; cc = prefix[cc]; }
+        while(sp > 0 && op < need) out[op++] = stack[--sp];
+        if(prev >= 0 && next < 4096){ prefix[next] = prev; suffix[next] = first[code]; first[next] = first[prev]; next++; if(next === (1 << codeSize) && codeSize < 12) codeSize++; }
+      }
+      prev = code;
+    }
+    return out;
+  }
+
+  while(p < u8.length){
+    const b = u8[p++];
+    if(b === 0x3B) break;
+    if(b === 0x21){                               /* extension block */
+      const label = u8[p++];
+      if(label === 0xF9){                         /* graphic control: disposal / transparency / delay */
+        const size = u8[p++];
+        if(size >= 4){
+          const pk = u8[p], dl = u8[p+1] | (u8[p+2] << 8), ti = u8[p+3];
+          gce = { disposal: (pk >> 2) & 7, transparent: (pk & 1) ? ti : -1, delay: dl * 10 };
+        }
+        p += size;
+        while(p < u8.length && u8[p]) p += 1 + u8[p];
+        p++;
+      } else {                                    /* application / comment / plain-text: skip sub-blocks; read NETSCAPE loop count */
+        let firstSub = true; const app = [];
+        while(p < u8.length){
+          const n = u8[p++]; if(!n) break;
+          const sub = u8.subarray(p, p + n); p += n;
+          if(label === 0xFF && firstSub){ for(let i = 0; i < Math.min(11, sub.length); i++) app.push(String.fromCharCode(sub[i])); }
+          else if(label === 0xFF && String(app.join('')) === 'NETSCAPE2.0' && sub.length >= 3 && sub[0] === 1){ loop = sub[1] | (sub[2] << 8); }
+          firstSub = false;
+        }
+      }
+    } else if(b === 0x2C){                        /* image descriptor + LZW data */
+      if(p + 9 > u8.length) break;
+      const left = u8[p] | (u8[p+1] << 8), top = u8[p+2] | (u8[p+3] << 8), fw = u8[p+4] | (u8[p+5] << 8), fh = u8[p+6] | (u8[p+7] << 8);
+      const fp = u8[p+8]; p += 9;
+      let lct = null;
+      if(fp & 0x80){ const n = (2 << (fp & 7)) * 3; lct = u8.subarray(p, p + n); p += n; }
+      const interlaced = !!(fp & 0x40);
+      if(p >= u8.length) break;
+      const minCode = u8[p++];
+      const chunks = []; let total = 0;
+      while(p < u8.length){ const n = u8[p++]; if(!n) break; const ch = u8.subarray(p, p + n); chunks.push(ch); total += n; p += n; }
+      const data = new Uint8Array(total); let off = 0; for(const ch of chunks){ data.set(ch, off); off += ch.length; }
+      const idx = lzw(minCode, data, fw * fh);
+      frames.push({ left, top, fw, fh, palette: lct || gct, interlaced, idx, disposal: gce.disposal, transparent: gce.transparent, delay: gce.delay >= 20 ? gce.delay : 100 });
+      gce = { disposal: 0, transparent: -1, delay: 0 };
+      if(frames.length > 600) break;
+    } else break;
+  }
+  if(!frames.length) return null;
+  if(W * H * 4 * frames.length > 140 * 1024 * 1024) return null;   /* huge GIFs: keep the static first frame (viewer still animates natively) */
+
+  /* composite every frame on a full logical-screen RGBA buffer, honouring transparency & disposal methods */
+  const out = [];
+  let cur = new Uint8ClampedArray(W * H * 4);
+  for(const f of frames){
+    const before = f.disposal === 3 ? cur.slice() : null;
+    const pal = f.palette;
+    let rowMap = null;
+    if(f.interlaced){
+      rowMap = [];
+      for(let y = 0; y < f.fh; y += 8) rowMap.push(y);
+      for(let y = 4; y < f.fh; y += 8) rowMap.push(y);
+      for(let y = 2; y < f.fh; y += 4) rowMap.push(y);
+      for(let y = 1; y < f.fh; y += 2) rowMap.push(y);
+    }
+    for(let ry = 0; ry < f.fh; ry++){
+      const oy = f.top + (rowMap ? rowMap[ry] : ry);
+      if(oy < 0 || oy >= H) continue;
+      const rowOff = ry * f.fw;
+      for(let rx = 0; rx < f.fw; rx++){
+        const ox = f.left + rx; if(ox < 0 || ox >= W) continue;
+        const ci = f.idx[rowOff + rx];
+        if(ci === f.transparent || !pal || ci * 3 + 2 >= pal.length) continue;
+        const di = (oy * W + ox) * 4;
+        cur[di] = pal[ci*3]; cur[di+1] = pal[ci*3+1]; cur[di+2] = pal[ci*3+2]; cur[di+3] = 255;
+      }
+    }
+    out.push({ imgData: new ImageData(new Uint8ClampedArray(cur), W, H), delay: f.delay });
+    if(f.disposal === 2){                          /* restore to background: clear the frame's rectangle */
+      const x0 = Math.max(0, f.left), y0 = Math.max(0, f.top), x1 = Math.min(W, f.left + f.fw), y1 = Math.min(H, f.top + f.fh);
+      for(let y = y0; y < y1; y++){ const o = (y * W + x0) * 4; cur.fill(0, o, o + (x1 - x0) * 4); }
+    } else if(f.disposal === 3 && before){         /* restore to previous */
+      cur = before;
+    }
+  }
+  return { w: W, h: H, loop: loop, frames: out };
+}
+function decodeGifDataUrl(url){
+  try{
+    if(typeof url !== 'string' || url.indexOf('data:image/gif') !== 0) return null;
+    const bin = atob(url.slice(url.indexOf(',') + 1));
+    const u8 = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return decodeGifBytes(u8);
+  }catch(e){ console.warn('GIF decode failed', e); return null; }
+}
+function initGifScratch(mem){
+  const fr = mem.gifData && mem.gifData.frames;
+  if(!fr || !fr.length) return;
+  mem.gifScratch = mkCanvas(mem.gifData.w, mem.gifData.h);
+  mem.gifCtx = mem.gifScratch.getContext('2d');
+  mem.gifFrame = 0;
+  mem.gifCtx.putImageData(fr[0].imgData, 0, 0);
+}
+/* advance GIF memories on the simulation clock (~ frame delays from the file); redraws the polaroid canvas & texture only when the frame changes */
+function updateGifCards(dt){
+  for(let i = 0; i < memories.length; i++){
+    const m = memories[i];
+    if(!m.isGif || !m.gifData || !m.gifScratch || !m.canvas || !m.tex) continue;
+    const fr = m.gifData.frames; if(fr.length < 2) continue;
+    m.gifAcc = (m.gifAcc || 0) + dt * 1000;
+    let changed = false;
+    while(m.gifAcc >= fr[m.gifFrame].delay){ m.gifAcc -= fr[m.gifFrame].delay; m.gifFrame = (m.gifFrame + 1) % fr.length; changed = true; }
+    if(!changed) continue;
+    m.gifCtx.putImageData(fr[m.gifFrame].imgData, 0, 0);
+    drawPolaroid(m.canvas, m.gifScratch);
+    m.tex.needsUpdate = true;
+  }
 }
 function loadImageEl(src, cross){
   return new Promise((resolve, reject)=>{
@@ -1568,7 +2495,8 @@ function compressPhoto(img, maxW=620, q=.74){
 }
 let storageFull = false;
 function saveCustomPhotos(){
-  const items = memories.filter(m=>m.custom && m.img).map(m=>({id:m.id, title:m.title, data:compressPhoto(m.img)}));
+  /* GIFs keep their original animated data (compressing would flatten them to one frame) */
+  const items = memories.filter(m=>m.custom && m.img).map(m=>({id:m.id, title:m.title, gif:m.isGif ? 1 : 0, data: m.isGif ? m.url : compressPhoto(m.img)}));
   const ok = store.set('mc_v1_custom', items);
   if(!ok) storageFull = true;
   return ok;
@@ -1599,7 +2527,7 @@ function layoutPhotos(){
   });
 }
 
-/* init default memories */
+/* init default memories (none bundled — the tree starts empty and waits for the user's own photos) */
 (function initDefaultMemories(){
   for(const d of DEFAULT_PHOTOS){
     const mem = {id:d.id, title: (captions && typeof captions[d.id]==='string' && captions[d.id].trim()) ? captions[d.id] : d.title, url:d.url, img:null, custom:false};
@@ -1615,6 +2543,7 @@ for(const m of memories.slice()){
     loadImageEl(m.url, true).then(img=>{ m.img = img; refreshPhotoTexture(m); photosLoaded++; if(photosLoaded===DEFAULT_PHOTOS.length) document.body.dataset.photos='ready'; }).catch(()=>{});
   }
 }
+if(!DEFAULT_PHOTOS.length) document.body.dataset.photos = 'ready';
 
 /* load custom photos from storage */
 (function loadCustomMemories(){
@@ -1625,7 +2554,9 @@ for(const m of memories.slice()){
       if(!it || !it.data || typeof it.data !== 'string' || memories.length >= 30) continue;
       try{
         const img = await loadImageEl(it.data, false);
-        const mem = {id:String(it.id||('u_'+Math.random().toString(36).slice(2))), title:String(it.title||'New memory').slice(0,40), url:it.data, img, custom:true};
+        const isGif = /^data:image\/gif/i.test(it.data) || !!it.gif;
+        const gifData = isGif ? decodeGifDataUrl(it.data) : null;
+        const mem = {id:String(it.id||('u_'+Math.random().toString(36).slice(2))), title:String(it.title||'New memory').slice(0,40), url:it.data, img, custom:true, isGif, gifData};
         memories.push(mem); createPhotoCard(mem);
       }catch(e){}
     }
@@ -1682,12 +2613,17 @@ function applyLang(){
   // aria/title hints
   el.memCap.title = t('captionTip');
   el.btnMemory.title = ''; el.btnZoomIn.title = t('zoomTip'); el.btnZoomOut.title = t('zoomTip'); el.memClose.title = t('closeTip');
+  if(el.btnRecord){ el.btnRecord.title = t('recordBtn'); el.btnRecord.setAttribute('aria-label', t('recordBtn')); }
   el.memPrev.title = ''; el.memNext.title='';
   updateSoundIcon(); updateShowcaseUI(); refreshUI(true);
 }
 function updateMemCount(){
   const n = memories.length;
   el.memCount.textContent = lang === 'zh' ? `${n} ${t('memory')}` : `${n} ${n===1 ? t('memoryOne') : t('memory')}`;
+  /* empty tree: invite the user to add their own photos */
+  const empty = n === 0;
+  if(el.emptyHint) el.emptyHint.classList.toggle('show', empty && !state.greeting && !state.memOpen);
+  if(el.btnMemory) el.btnMemory.classList.toggle('dim', empty);
 }
 function refreshUI(force){
   const mode = currentMode();
@@ -1992,7 +2928,7 @@ function showcaseStartRetract(){
   }
 }
 function showcaseBlocked(){
-  return !showcase.on || state.greeting || state.memOpen || state.editorOpen || state.turbo
+  return !showcase.on || state.greeting || state.memOpen || state.editorOpen || state.turbo || !memories.length
       || state.exp > 0.015 || state.expEase > 0.015 || time < showcase.holdT;
 }
 /* drives state.spinAngle & showcase.present — returns how the caller should integrate spin this frame:
@@ -2243,6 +3179,7 @@ function applyMemTransform(){
   el.memWrap.classList.toggle('zoomed', state.memZoom > 1.001);
 }
 function openMemory(idx){
+  if(!memories.length) return;
   if(state.greeting) exitGreeting();
   if(state.editorOpen) closeEditor();
   state.memOpen = true; state.memIdx = clamp(idx, 0, memories.length-1);
@@ -2272,10 +3209,21 @@ function removeMemory(idx){
   spinGroup.remove(m.holder);
   m.geoDispose && m.geoDispose();
   m.tex.dispose(); m.mat.dispose();
+  if(m.isGif){ m.gifData = null; m.gifScratch = null; m.gifCtx = null; }
   const pi = photoMeshes.indexOf(m.mesh); if(pi>=0) photoMeshes.splice(pi,1);
+  const wasShown = (showcase.idx === idx);
   memories.splice(idx, 1);
-  layoutPhotos(); saveCustomPhotos(); updateMemCount();
+  layoutPhotos(); saveCustomPhotos();
+  if(wasShown || showcase.idx >= memories.length){ showcase.idx = -1; showcase.nextIdx = -1; showcaseStartRetract(); hideShowcaseCaption(); }
+  if(!memories.length){
+    state.memIdx = -1;
+    updateMemCount();
+    closeMemoryUI();
+    toast(t('removedPhoto'));
+    return;
+  }
   state.memIdx = clamp(idx, 0, memories.length-1);
+  updateMemCount();
   renderMemory();
   toast(t('removedPhoto'));
 }
@@ -2337,7 +3285,9 @@ async function handleFiles(fileList){
       const dataUrl = await fileToDataURL(f);
       const img = await loadImageEl(dataUrl, false);
       const title = (f.name || 'New memory').replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim().slice(0,40) || 'New memory';
-      const mem = {id:'u' + Date.now().toString(36) + '_' + added, title, url:dataUrl, img, custom:true};
+      const isGif = /^data:image\/gif/i.test(dataUrl) || f.type === 'image/gif' || /\.gif$/i.test(f.name || '');
+      const gifData = isGif ? decodeGifDataUrl(dataUrl) : null;    /* decode frames once — stored on the memory for the card animation */
+      const mem = {id:'u' + Date.now().toString(36) + '_' + added, title, url:dataUrl, img, custom:true, isGif, gifData};
       memories.push(mem); createPhotoCard(mem); added++;
     }catch(err){ console.warn('photo load failed', err); }
   }
@@ -2351,6 +3301,7 @@ async function handleFiles(fileList){
   el.fileInput.value = '';
 }
 el.btnUpload.addEventListener('click', ()=>{ el.fileInput.value=''; el.fileInput.click(); });
+if(el.emptyHint) el.emptyHint.addEventListener('click', ()=>{ el.fileInput.value=''; el.fileInput.click(); });
 el.fileInput.addEventListener('change', ()=>handleFiles(el.fileInput.files));
 let dragDepth = 0;
 window.addEventListener('dragenter', e=>{ if(e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes('Files')){ e.preventDefault(); dragDepth++; el.dropOverlay.classList.add('show'); } });
@@ -2367,7 +3318,7 @@ window.addEventListener('drop', e=>{
    ===================================================================== */
 el.expSlider.addEventListener('input', ()=>{ setExpansion(Number(el.expSlider.value)/100, false); });
 el.btnExpand.addEventListener('click', toggleExpand);
-el.btnMemory.addEventListener('click', ()=>{ if(!memories.length) return; openMemory(clamp(state.memIdx,0,memories.length-1)); });
+el.btnMemory.addEventListener('click', ()=>{ if(!memories.length){ toast(t('needPhoto')); return; } openMemory(clamp(state.memIdx,0,memories.length-1)); });
 function zoomView(d){ state.zoom = clamp(Math.round((state.zoom + d)*100)/100, 0.62, 1.72); }
 el.btnZoomIn.addEventListener('click', ()=>{ zoomView(-0.12); chime(620,.25,.03); });
 el.btnZoomOut.addEventListener('click', ()=>{ zoomView(0.12); chime(560,.25,.03); });
@@ -2539,6 +3490,7 @@ function onResize(){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  bgFx.uAspect.value = w / h;
   const pxScale = (h * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV/2)));
   if(snowUniforms) snowUniforms.uScale.value = pxScale;
   if(twinkleUniforms) twinkleUniforms.uScale.value = pxScale;
@@ -2595,6 +3547,12 @@ function animate(){
   /* beat halo behind the tree: swells on bass hits, eases off in galaxy mode */
   el.bgBeat.style.opacity = (Math.min(1, 0.14 + 0.62 * R.bassS + 0.5 * R.beat + 0.22 * R.levelS) * (1 - 0.35 * e)).toFixed(3);
   el.bgBeat.style.transform = 'scale(' + (1 + 0.10 * R.beat + 0.06 * R.bassS + 0.04 * e).toFixed(3) + ')';
+  /* keep the in-canvas backdrop (used for canvas recording) in lockstep with the CSS layers */
+  bgFx.uGreet.value = g;
+  bgFx.uRays.value = g * 0.5;
+  bgFx.uRaysRot.value = (time / 90 * 360) % 360;
+  bgFx.uBeat.value = Math.min(1, 0.14 + 0.62 * R.bassS + 0.5 * R.beat + 0.22 * R.levelS) * (1 - 0.35 * e);
+  bgFx.uBeatScale.value = 1 + 0.10 * R.beat + 0.06 * R.bassS + 0.04 * e;
 
   /* --- camera --- */
   state.zoomCur += (state.zoom - state.zoomCur) * Math.min(1, dt * 8);
@@ -2613,6 +3571,7 @@ function animate(){
   const autoSpin = state.autoRotate ? (0.055 + 0.035 * e) * (1 + 0.25 * g) : 0;
   const turboMul = 1 + state.turboMix * 11;
   const spinMode = updateShowcase(dt);
+  updateGifCards(dt);
   if(spinMode !== 'steer') state.spinAngle += (autoSpin * turboMul + state.spinVel) * dt;
   state.spinVel *= Math.exp(-dt * 2.2);
   spinGroup.rotation.y = state.spinAngle;
@@ -2791,7 +3750,6 @@ function animate(){
 /* =====================================================================
    25. Boot
    ===================================================================== */
-el.memImg.src = DEFAULT_PHOTOS[0].url;
 applyLang();
 renderWishCards();
 applyActiveWishToDom();
@@ -2806,8 +3764,41 @@ if(state.sound) playBgm();
 window.addEventListener('load', ()=>{ if(state.sound && bgmWanted && bgm.paused && !state.bgmPending) playBgm(); });
 document.addEventListener('DOMContentLoaded', ()=>{ if(state.sound && bgm && bgm.paused && !state.bgmPending) playBgm(); });
 
+/* =====================================================================
+   26. Canvas recorder (CanvasRecorder v1.0.1) — records the WebGL canvas + live background music, downloads as WebM
+   ===================================================================== */
+function recorderBeforeStart(){
+  /* runs inside the record click gesture: unlock/start the music and make sure the analyser graph is live so the audio track is captured */
+  if(state.sound && bgm){
+    try{
+      const ctx = ensureAudioCtx();
+      if(ctx && ctx.state === 'suspended'){ const r = ctx.resume(); if(r && r.then) r.then(()=>{ if(actx && actx.state === 'running') onAudioCtxRunning(); }); }
+    }catch(e){}
+    if(bgm.paused){ state.bgmPending = false; playBgm(); } else attachAudioGraph();
+    return new Promise(resolve=>{
+      let n = 0;
+      const iv = setInterval(()=>{
+        attachAudioGraph();
+        if((RHY.ok && actx && actx.state === 'running' && !bgm.paused) || ++n > 18){ clearInterval(iv); resolve(); }
+      }, 60);
+    });
+  }
+  return Promise.resolve();
+}
+const recorder = (typeof CanvasRecorder !== 'undefined' && CanvasRecorder.supported()) ? CanvasRecorder.attach({
+  trigger: el.btnRecord,
+  canvas: canvas,
+  audio: () => (RHY.ok && RHY.analyser && actx) ? { ctx: actx, node: RHY.analyser } : null,
+  beforeStart: recorderBeforeStart,
+  filename: 'magic-christmas',
+  durations: [10, 20, 0],
+  videoBitsPerSecond: 8000000,
+  ui: { title: '录制导出视频', hint: '录制当前画面与背景音乐，界面不会入镜；声音关闭时视频无声。停止后点「下载视频」保存 WebM。', accent: '#e9cb82' },
+  onDone(blob, info){ window.__lastRec = Object.assign({}, info, { blobSize: blob.size }); window.__lastRecBlob = blob; }
+}) : null;
+
 /* gentle debug hook (used by automated checks) */
-window.__mc = {state, freeze(v){ state.freeze = !!v; }, bgm, playBgm, pauseBgm, updateSoundIcon, showcase, RHY, stepShowcase: showcaseSim, setShowcase, updateShowcase, showcaseStartRotate, showcaseStartPresent, showcaseStartRetract, setExpansion, openMemory, closeMemoryUI, enterGreeting, exitGreeting, setActiveWish, toggleExpand, triggerTurbo, memories, wishes:()=>wishes, snap(){ if(state.tween) state.tween=null; state.expCur=state.exp; state.expEase=state.expCur<0.5?2*state.expCur*state.expCur:1-Math.pow(-2*state.expCur+2,2)/2; state.greetCur=state.greeting?1:0; state.zoomCur=state.zoom; state.tiltCur=state.tilt; if(state.turbo) state.turboMix=1; }};
+window.__mc = {state, freeze(v){ state.freeze = !!v; }, bgm, playBgm, pauseBgm, updateSoundIcon, showcase, RHY, recorder, stepShowcase: showcaseSim, setShowcase, updateShowcase, updateGifCards, showcaseStartRotate, showcaseStartPresent, showcaseStartRetract, setExpansion, openMemory, closeMemoryUI, enterGreeting, exitGreeting, setActiveWish, toggleExpand, triggerTurbo, memories, wishes:()=>wishes, snap(){ if(state.tween) state.tween=null; state.expCur=state.exp; state.expEase=state.expCur<0.5?2*state.expCur*state.expCur:1-Math.pow(-2*state.expCur+2,2)/2; state.greetCur=state.greeting?1:0; state.zoomCur=state.zoom; state.tiltCur=state.tilt; if(state.turbo) state.turboMix=1; }};
 </script>
 </body>
 </html>
