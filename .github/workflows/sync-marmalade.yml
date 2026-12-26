@@ -1,0 +1,32 @@
+name: Sync Marmalade HTML
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-marmalade.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and verify HTML
+        run: |
+          curl -fsSL --retry 3 --retry-delay 2 -o "围巾橘猫-3D角色库.html" "https://aka.doubaocdn.com/s/2s8PELKdEL"
+          echo "6d3debd6e4ea01f4f0b454dca8d6263f4085310e2c680148bb3d6714379823e1  围巾橘猫-3D角色库.html" | sha256sum -c -
+
+      - name: Commit HTML
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-files --error-unmatch "围巾橘猫-3D角色库.html" >/dev/null 2>&1; then
+            if git diff --quiet -- "围巾橘猫-3D角色库.html"; then echo "HTML already synced"; exit 0; fi
+          fi
+          git add "围巾橘猫-3D角色库.html"
+          git commit -m "feat: 新增《围巾橘猫·3D角色模型库》网页程序"
+          git push
