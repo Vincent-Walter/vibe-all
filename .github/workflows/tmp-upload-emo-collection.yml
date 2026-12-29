@@ -1,0 +1,39 @@
+name: tmp-upload-emo-collection
+
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-upload-emo-collection.yml
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download and verify files
+        run: |
+          curl -fsSL --retry 3 --retry-delay 3 --max-time 600 -o "mp3/EMO歌曲合集-音频.mp3" "https://aka.doubaocdn.com/s/ZiZQAYLBM1"
+          curl -fsSL --retry 3 --retry-delay 3 --max-time 120 -o "lrc/EMO歌曲合集-歌词.lrc" "https://aka.doubaocdn.com/s/RYNm8zuDnt"
+          ls -l "mp3/EMO歌曲合集-音频.mp3" "lrc/EMO歌曲合集-歌词.lrc"
+          echo "f0cf641230c30efdbf331de5178dd7f6  mp3/EMO歌曲合集-音频.mp3" | md5sum -c -
+          echo "f3ad22fe270093a3d703d5dce6e46557  lrc/EMO歌曲合集-歌词.lrc" | md5sum -c -
+
+      - name: Commit and push
+        run: |
+          git config user.name "Vincent"
+          git config user.email "80312336+Vincent-Walter@users.noreply.github.com"
+          git rm -q .github/workflows/tmp-upload-emo-collection.yml
+          git add "mp3/EMO歌曲合集-音频.mp3" "lrc/EMO歌曲合集-歌词.lrc"
+          git commit -m "add: EMO歌曲合集 音频与歌词"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then echo "pushed"; exit 0; fi
+            git pull --rebase origin main || true
+            sleep 3
+          done
+          echo "push failed"
+          exit 1
